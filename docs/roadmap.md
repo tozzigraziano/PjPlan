@@ -1,7 +1,7 @@
 # Project Planner – Roadmap di Sviluppo
 
 ## Stato Avanzamento
-- [ ] **Fase 1:** Setup progetto, struttura repository e Schema Database
+- [x] **Fase 1:** Setup progetto, struttura repository e Schema Database
 - [ ] **Fase 2:** Autenticazione, Gestione Utenti e Permessi Dinamici
 - [ ] **Fase 3:** Core Backend – Anagrafiche, Progetti, Task, Slot e Consuntivo
 - [ ] **Fase 4:** Core Frontend – Navigazione, Permessi UI, Gerarchia Progetti e Slot Drag-and-Drop

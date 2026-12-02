@@ -16,5 +16,11 @@
 - **Avanzamento e barre visive:** `remaining_hours = max(0, planned_hours - logged_hours)` e `completion_pct` calcolato da `logged_hours / planned_hours` (evidenziando l'eccedenza se il task aperto supera `planned_hours`). Mostra sempre le tre barre: durata totale, durata assegnata, durata completata.
 
 ## 4. Comandi e Convenzioni
-- **Comandi:** `[inserisci comandi build, migrate, test e avvio del progetto]`. Assicurati di seguire le istruzioni presenti in `docs/project-specs.md` per eventuali comandi specifici del progetto.
+- **Comandi:**
+  - Setup: `npm run install:all` (oppure `npm install` in `backend/` e in `frontend/`); copia `backend/.env.example` in `backend/.env` e imposta i valori.
+  - Backend (`cd backend`): `npm run build` (tsc), `npm run lint` (tsc --noEmit), `npm test` (vitest), `npm run dev` (tsx watch), `npm start` (node dist/server.js).
+  - Prisma (`cd backend`): `npm run prisma:validate` (`npx prisma validate`), `npm run prisma:generate` (`npx prisma generate`), `npm run prisma:migrate` (`npx prisma migrate dev`, richiede PostgreSQL raggiungibile via `DATABASE_URL`).
+  - Frontend (`cd frontend`): `npm run build` (tsc -b && vite build), `npm run lint` (oxlint), `npm run dev` (Vite, proxy `/api` → `http://localhost:3000`), `npm run preview`.
+  - Root: `npm run build`, `npm run lint`, `npm test` eseguono i rispettivi script su backend e frontend.
+  - Assicurati di seguire le istruzioni presenti in `docs/project-specs.md` per eventuali comandi specifici del progetto.
 - **Convenzioni:** non inventare funzionalità o campi non previsti in `docs/project-specs.md`; mantieni modifiche mirate e verifica compilazione/test dopo ogni intervento.

@@ -1,6 +1,7 @@
 ---
 name: Project Orchestrator
 description: Supervisiona lo sviluppo incrementale del Project Planner eseguendo una fase alla volta tramite sub-agenti e verificando build e test.
+model: Claude Sonnet 5.5
 tools: ['read', 'search', 'edit', 'execute/runInTerminal', 'execute/getTerminalOutput', 'read/terminalLastCommand', 'read/terminalSelection', 'agent']
 ---
 

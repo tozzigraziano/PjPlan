@@ -1,0 +1,808 @@
+// Project Planner multi-utente - schema database (docs/project-specs.md, sezione 7)
+// Nessuna tabella di interruzione/pausa: le interruzioni si gestiscono modificando le date di allocation_slots.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------------------
+// Enums
+// ---------------------------------------------------------------------------
+
+enum UserRole {
+  admin
+  project_manager
+  department_manager
+  resource
+
+  @@map("user_role")
+}
+
+enum AbsenceType {
+  ferie
+  malattia
+  permesso
+  altro
+
+  @@map("absence_type")
+}
+
+enum LeaveType {
+  ferie
+  permesso
+  malattia
+  altro
+
+  @@map("leave_type")
+}
+
+enum LeaveStatus {
+  pending
+  approved
+  rejected
+
+  @@map("leave_status")
+}
+
+enum PlantType {
+  sede_aziendale
+  cliente
+
+  @@map("plant_type")
+}
+
+enum ProjectStatus {
+  open
+  closed
+
+  @@map("project_status")
+}
+
+enum TaskStatus {
+  open
+  in_progress
+  completed
+  paused
+  cancelled
+
+  @@map("task_status")
+}
+
+enum LocationType {
+  sede
+  cliente
+  remoto
+
+  @@map("location_type")
+}
+
+enum IssueSource {
+  client
+  internal
+
+  @@map("issue_source")
+}
+
+enum Severity {
+  bassa
+  media
+  alta
+  critica
+
+  @@map("severity")
+}
+
+enum IssueStatus {
+  aperta
+  in_corso @map("in-corso")
+  chiusa
+
+  @@map("issue_status")
+}
+
+// ---------------------------------------------------------------------------
+// Utenti e permessi
+// ---------------------------------------------------------------------------
+
+model User {
+  id             Int       @id @default(autoincrement())
+  email          String    @unique
+  passwordHash   String    @map("password_hash")
+  role           UserRole
+  resourceId     Int?      @map("resource_id")
+  isActive       Boolean   @default(true) @map("is_active")
+  failedAttempts Int       @default(0) @map("failed_attempts")
+  lockedUntil    DateTime? @map("locked_until")
+  lastLogin      DateTime? @map("last_login")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  resource Resource? @relation(fields: [resourceId], references: [id], onDelete: SetNull)
+
+  absencesRequested   Absence[]        @relation("AbsenceRequestedBy")
+  absencesApproved    Absence[]        @relation("AbsenceApprovedBy")
+  permitsRequested    Permit[]         @relation("PermitRequestedBy")
+  permitsApproved     Permit[]         @relation("PermitApprovedBy")
+  leaveRequests       LeaveRequest[]
+  managedProjects     Project[]
+  ownedTasks          Task[]
+  timeLogsCreated     TimeLog[]
+  assignedIssues      ClientIssue[]
+  uploadedAttachments Attachment[]
+  projectUpdates      ProjectUpdate[]
+  taskComments        TaskComment[]
+  commentMentions     CommentMention[]
+  notifications       Notification[]
+
+  @@index([resourceId])
+  @@index([role])
+  @@map("users")
+}
+
+model RolePermission {
+  id          Int      @id @default(autoincrement())
+  role        UserRole
+  resourceKey String   @map("resource_key")
+  canRead     Boolean  @default(false) @map("can_read")
+  canCreate   Boolean  @default(false) @map("can_create")
+  canUpdate   Boolean  @default(false) @map("can_update")
+  canDelete   Boolean  @default(false) @map("can_delete")
+  canApprove  Boolean  @default(false) @map("can_approve")
+  canExport   Boolean  @default(false) @map("can_export")
+  dataScope   String?  @map("data_scope")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@unique([role, resourceKey])
+  @@index([resourceKey])
+  @@map("role_permissions")
+}
+
+// ---------------------------------------------------------------------------
+// Risorse e disponibilità
+// ---------------------------------------------------------------------------
+
+model ResourceType {
+  id          Int      @id @default(autoincrement())
+  name        String   @unique
+  color       String?
+  description String?
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  resources Resource[]
+
+  @@map("resource_types")
+}
+
+model Resource {
+  id             Int      @id @default(autoincrement())
+  firstName      String   @map("first_name")
+  lastName       String   @map("last_name")
+  resourceTypeId Int      @map("resource_type_id")
+  roleLabel      String?  @map("role_label")
+  department     String?
+  color          String?
+  icon           String?
+  hidden         Boolean  @default(false)
+  sortOrder      Int      @default(0) @map("sort_order")
+  hoursPerDay    Float    @default(8) @map("hours_per_day")
+  workingDays    Json     @default("[1,2,3,4,5]") @map("working_days")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  resourceType ResourceType @relation(fields: [resourceTypeId], references: [id], onDelete: Restrict)
+
+  users                User[]
+  travelBlocks         ResourceTravelBlock[]
+  absences             Absence[]
+  permits              Permit[]
+  leaveRequests        LeaveRequest[]
+  allocationSlots      AllocationSlot[]
+  timeLogs             TimeLog[]
+  projectInterventions ProjectIntervention[]
+  meetingResources     MeetingResource[]
+
+  @@index([resourceTypeId])
+  @@index([sortOrder])
+  @@map("resources")
+}
+
+model ResourceTravelBlock {
+  id         Int      @id @default(autoincrement())
+  resourceId Int      @map("resource_id")
+  startDate  DateTime @map("start_date") @db.Date
+  endDate    DateTime @map("end_date") @db.Date
+  notes      String?
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  resource Resource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+
+  @@index([resourceId])
+  @@index([startDate, endDate])
+  @@map("resource_travel_blocks")
+}
+
+model Absence {
+  id          Int         @id @default(autoincrement())
+  resourceId  Int         @map("resource_id")
+  startDate   DateTime    @map("start_date") @db.Date
+  endDate     DateTime    @map("end_date") @db.Date
+  type        AbsenceType
+  approved    Boolean     @default(false)
+  requestedBy Int?        @map("requested_by")
+  approvedBy  Int?        @map("approved_by")
+  notes       String?
+  createdAt   DateTime    @default(now()) @map("created_at")
+  updatedAt   DateTime    @updatedAt @map("updated_at")
+
+  resource        Resource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+  requestedByUser User?    @relation("AbsenceRequestedBy", fields: [requestedBy], references: [id], onDelete: SetNull)
+  approvedByUser  User?    @relation("AbsenceApprovedBy", fields: [approvedBy], references: [id], onDelete: SetNull)
+
+  @@index([resourceId])
+  @@index([requestedBy])
+  @@index([approvedBy])
+  @@index([startDate, endDate])
+  @@map("absences")
+}
+
+model Permit {
+  id          Int      @id @default(autoincrement())
+  resourceId  Int      @map("resource_id")
+  date        DateTime @db.Date
+  startTime   DateTime @map("start_time") @db.Time(0)
+  endTime     DateTime @map("end_time") @db.Time(0)
+  approved    Boolean  @default(false)
+  requestedBy Int?     @map("requested_by")
+  approvedBy  Int?     @map("approved_by")
+  notes       String?
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  resource        Resource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+  requestedByUser User?    @relation("PermitRequestedBy", fields: [requestedBy], references: [id], onDelete: SetNull)
+  approvedByUser  User?    @relation("PermitApprovedBy", fields: [approvedBy], references: [id], onDelete: SetNull)
+
+  @@index([resourceId])
+  @@index([requestedBy])
+  @@index([approvedBy])
+  @@index([date])
+  @@map("permits")
+}
+
+model LeaveRequest {
+  id          Int         @id @default(autoincrement())
+  resourceId  Int         @map("resource_id")
+  requestedBy Int         @map("requested_by")
+  type        LeaveType
+  startDate   DateTime    @map("start_date") @db.Date
+  endDate     DateTime?   @map("end_date") @db.Date
+  startTime   DateTime?   @map("start_time") @db.Time(0)
+  endTime     DateTime?   @map("end_time") @db.Time(0)
+  status      LeaveStatus @default(pending)
+  notes       String?
+  adminNotes  String?     @map("admin_notes")
+  createdAt   DateTime    @default(now()) @map("created_at")
+  updatedAt   DateTime    @updatedAt @map("updated_at")
+
+  resource        Resource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+  requestedByUser User     @relation(fields: [requestedBy], references: [id], onDelete: Cascade)
+
+  @@index([resourceId])
+  @@index([requestedBy])
+  @@index([status])
+  @@index([startDate, endDate])
+  @@map("leave_requests")
+}
+
+// ---------------------------------------------------------------------------
+// Clienti, sedi e festività
+// ---------------------------------------------------------------------------
+
+model Client {
+  id        Int      @id @default(autoincrement())
+  name      String
+  contacts  Json?
+  notes     String?
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  addresses ClientAddress[]
+  plants    Plant[]
+  projects  Project[]
+
+  @@index([name])
+  @@map("clients")
+}
+
+model ClientAddress {
+  id         Int      @id @default(autoincrement())
+  clientId   Int      @map("client_id")
+  label      String?
+  address    String
+  city       String?
+  postalCode String?  @map("postal_code")
+  country    String?
+  lat        Float?
+  lng        Float?
+  notes      String?
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  tasks Task[]
+
+  @@index([clientId])
+  @@map("client_addresses")
+}
+
+model Plant {
+  id        Int       @id @default(autoincrement())
+  type      PlantType
+  clientId  Int?      @map("client_id")
+  name      String
+  address   String?
+  lat       Float?
+  lng       Float?
+  notes     String?
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+
+  client Client? @relation(fields: [clientId], references: [id], onDelete: SetNull)
+
+  localHolidays LocalHoliday[]
+  tasks         Task[]
+
+  @@index([clientId])
+  @@map("plants")
+}
+
+model LocalHoliday {
+  id          Int      @id @default(autoincrement())
+  countryCode String?  @map("country_code")
+  plantId     Int?     @map("plant_id")
+  date        DateTime @db.Date
+  name        String
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  plant Plant? @relation(fields: [plantId], references: [id], onDelete: Cascade)
+
+  @@index([plantId])
+  @@index([date])
+  @@index([countryCode])
+  @@map("local_holidays")
+}
+
+// ---------------------------------------------------------------------------
+// Progetti e sotto-moduli
+// ---------------------------------------------------------------------------
+
+model Project {
+  id               Int           @id @default(autoincrement())
+  clientId         Int?          @map("client_id")
+  projectManagerId Int?          @map("project_manager_id")
+  name             String
+  description      String?
+  code             String?
+  startDate        DateTime?     @map("start_date") @db.Date
+  endDate          DateTime?     @map("end_date") @db.Date
+  status           ProjectStatus @default(open)
+  notes            String?
+  generalInfo      String?       @map("general_info")
+  sortOrder        Int           @default(0) @map("sort_order")
+  createdAt        DateTime      @default(now()) @map("created_at")
+  updatedAt        DateTime      @updatedAt @map("updated_at")
+
+  client         Client? @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  projectManager User?   @relation(fields: [projectManagerId], references: [id], onDelete: SetNull)
+
+  revisions     ProjectRevision[]
+  milestones    Milestone[]
+  tasks         Task[]
+  interventions ProjectIntervention[]
+  issues        ClientIssue[]
+  attachments   Attachment[]
+  meetings      Meeting[]
+  offers        Offer[]
+  updates       ProjectUpdate[]
+
+  @@index([clientId])
+  @@index([projectManagerId])
+  @@index([status])
+  @@index([startDate, endDate])
+  @@map("projects")
+}
+
+model ProjectRevision {
+  id        Int      @id @default(autoincrement())
+  projectId Int      @map("project_id")
+  code      String
+  title     String?
+  notes     String?
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  tasks Task[]
+
+  @@index([projectId])
+  @@map("project_revisions")
+}
+
+model Milestone {
+  id        Int      @id @default(autoincrement())
+  projectId Int      @map("project_id")
+  name      String
+  date      DateTime @db.Date
+  notes     String?
+  completed Boolean  @default(false)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  linkedTasks Task[]
+
+  @@index([projectId])
+  @@index([date])
+  @@map("milestones")
+}
+
+model Task {
+  id                Int          @id @default(autoincrement())
+  projectId         Int          @map("project_id")
+  revisionId        Int?         @map("revision_id")
+  taskOwnerId       Int?         @map("task_owner_id")
+  name              String
+  description       String?
+  startDate         DateTime?    @map("start_date") @db.Date
+  dueDate           DateTime?    @map("due_date") @db.Date
+  timeSlotStart     DateTime?    @map("time_slot_start") @db.Time(0)
+  timeSlotEnd       DateTime?    @map("time_slot_end") @db.Time(0)
+  plannedHours      Float        @default(0) @map("planned_hours")
+  loggedHours       Float        @default(0) @map("logged_hours")
+  remainingHours    Float        @default(0) @map("remaining_hours")
+  completionPct     Int          @default(0) @map("completion_pct")
+  status            TaskStatus   @default(open)
+  locationType      LocationType @default(sede) @map("location_type")
+  addressId         Int?         @map("address_id")
+  plantId           Int?         @map("plant_id")
+  flexibleDate      Boolean      @default(false) @map("flexible_date")
+  saturdayWork      Boolean      @default(false) @map("saturday_work")
+  sundayWork        Boolean      @default(false) @map("sunday_work")
+  holidayWork       Boolean      @default(false) @map("holiday_work")
+  annotation        String?
+  notes             String?
+  linkedMilestoneId Int?         @map("linked_milestone_id")
+  startLinkedTo     Int?         @map("start_linked_to")
+  endLinkedTo       Int?         @map("end_linked_to")
+  sortOrder         Int          @default(0) @map("sort_order")
+  createdAt         DateTime     @default(now()) @map("created_at")
+  updatedAt         DateTime     @updatedAt @map("updated_at")
+
+  project              Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  revision             ProjectRevision? @relation(fields: [revisionId], references: [id], onDelete: SetNull)
+  taskOwner            User?            @relation(fields: [taskOwnerId], references: [id], onDelete: SetNull)
+  address              ClientAddress?   @relation(fields: [addressId], references: [id], onDelete: SetNull)
+  plant                Plant?           @relation(fields: [plantId], references: [id], onDelete: SetNull)
+  linkedMilestone      Milestone?       @relation(fields: [linkedMilestoneId], references: [id], onDelete: SetNull)
+  startLinkedToTask    Task?            @relation("TaskStartLink", fields: [startLinkedTo], references: [id], onDelete: SetNull)
+  endLinkedToTask      Task?            @relation("TaskEndLink", fields: [endLinkedTo], references: [id], onDelete: SetNull)
+  startLinkedFromTasks Task[]           @relation("TaskStartLink")
+  endLinkedFromTasks   Task[]           @relation("TaskEndLink")
+
+  allocationSlots AllocationSlot[]
+  timeLogs        TimeLog[]
+  linkedIssues    ClientIssue[]
+  attachments     Attachment[]
+  comments        TaskComment[]
+
+  @@index([projectId])
+  @@index([revisionId])
+  @@index([taskOwnerId])
+  @@index([addressId])
+  @@index([plantId])
+  @@index([linkedMilestoneId])
+  @@index([startLinkedTo])
+  @@index([endLinkedTo])
+  @@index([status])
+  @@index([startDate, dueDate])
+  @@map("tasks")
+}
+
+model AllocationSlot {
+  id             Int      @id @default(autoincrement())
+  taskId         Int      @map("task_id")
+  resourceId     Int      @map("resource_id")
+  startDate      DateTime @map("start_date") @db.Date
+  endDate        DateTime @map("end_date") @db.Date
+  allocatedHours Float    @map("allocated_hours")
+  loadPct        Int      @default(100) @map("load_pct")
+  allowSaturday  Boolean  @default(false) @map("allow_saturday")
+  allowSunday    Boolean  @default(false) @map("allow_sunday")
+  allowHolidays  Boolean  @default(false) @map("allow_holidays")
+  notes          String?
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  task     Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  resource Resource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+
+  timeLogs TimeLog[]
+
+  @@index([taskId])
+  @@index([resourceId])
+  @@index([startDate, endDate])
+  @@index([resourceId, startDate, endDate])
+  @@map("allocation_slots")
+}
+
+model TimeLog {
+  id         Int      @id @default(autoincrement())
+  taskId     Int      @map("task_id")
+  resourceId Int      @map("resource_id")
+  slotId     Int?     @map("slot_id")
+  date       DateTime @db.Date
+  hours      Float
+  notes      String?
+  createdBy  Int      @map("created_by")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  task          Task            @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  resource      Resource        @relation(fields: [resourceId], references: [id], onDelete: Restrict)
+  slot          AllocationSlot? @relation(fields: [slotId], references: [id], onDelete: SetNull)
+  createdByUser User            @relation(fields: [createdBy], references: [id], onDelete: Restrict)
+
+  @@index([taskId])
+  @@index([resourceId])
+  @@index([slotId])
+  @@index([createdBy])
+  @@index([date])
+  @@map("time_logs")
+}
+
+model ProjectIntervention {
+  id          Int      @id @default(autoincrement())
+  projectId   Int      @map("project_id")
+  resourceId  Int?     @map("resource_id")
+  date        DateTime @db.Date
+  description String
+  hours       Float?
+  notes       String?
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  project  Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  resource Resource? @relation(fields: [resourceId], references: [id], onDelete: SetNull)
+
+  @@index([projectId])
+  @@index([resourceId])
+  @@index([date])
+  @@map("project_interventions")
+}
+
+model ClientIssue {
+  id               Int         @id @default(autoincrement())
+  projectId        Int         @map("project_id")
+  title            String
+  description      String?
+  source           IssueSource @default(client)
+  severity         Severity    @default(media)
+  status           IssueStatus @default(aperta)
+  assignedToUserId Int?        @map("assigned_to_user_id")
+  linkedTaskId     Int?        @map("linked_task_id")
+  dueDate          DateTime?   @map("due_date") @db.Date
+  createdAt        DateTime    @default(now()) @map("created_at")
+  updatedAt        DateTime    @updatedAt @map("updated_at")
+
+  project        Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  assignedToUser User?   @relation(fields: [assignedToUserId], references: [id], onDelete: SetNull)
+  linkedTask     Task?   @relation(fields: [linkedTaskId], references: [id], onDelete: SetNull)
+
+  @@index([projectId])
+  @@index([assignedToUserId])
+  @@index([linkedTaskId])
+  @@index([status])
+  @@index([dueDate])
+  @@map("client_issues")
+}
+
+model Attachment {
+  id         Int      @id @default(autoincrement())
+  projectId  Int?     @map("project_id")
+  taskId     Int?     @map("task_id")
+  title      String
+  fileName   String?  @map("file_name")
+  fileUrl    String?  @map("file_url")
+  notes      String?
+  uploadedBy Int      @map("uploaded_by")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  project        Project? @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  task           Task?    @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  uploadedByUser User     @relation(fields: [uploadedBy], references: [id], onDelete: Restrict)
+
+  @@index([projectId])
+  @@index([taskId])
+  @@index([uploadedBy])
+  @@map("attachments")
+}
+
+model Meeting {
+  id        Int       @id @default(autoincrement())
+  projectId Int?      @map("project_id")
+  title     String
+  date      DateTime  @db.Date
+  startTime DateTime? @map("start_time") @db.Time(0)
+  endTime   DateTime? @map("end_time") @db.Time(0)
+  recurrent Boolean   @default(false)
+  dayOfWeek Int?      @map("day_of_week")
+  agenda    String?
+  minutes   String?
+  notes     String?
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+
+  project Project? @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  participants MeetingResource[]
+
+  @@index([projectId])
+  @@index([date])
+  @@map("meetings")
+}
+
+model MeetingResource {
+  meetingId  Int      @map("meeting_id")
+  resourceId Int      @map("resource_id")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  meeting  Meeting  @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  resource Resource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+
+  @@id([meetingId, resourceId])
+  @@index([resourceId])
+  @@map("meeting_resources")
+}
+
+model Offer {
+  id        Int      @id @default(autoincrement())
+  projectId Int      @map("project_id")
+  title     String
+  notes     String?
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  lines OfferLine[]
+
+  @@index([projectId])
+  @@map("offers")
+}
+
+model OfferLine {
+  id             Int      @id @default(autoincrement())
+  offerId        Int      @map("offer_id")
+  phase          String
+  estimatedHours Float    @default(0) @map("estimated_hours")
+  unitCost       Decimal  @default(0) @map("unit_cost") @db.Decimal(12, 2)
+  sortOrder      Int      @default(0) @map("sort_order")
+  notes          String?
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  offer Offer @relation(fields: [offerId], references: [id], onDelete: Cascade)
+
+  @@index([offerId])
+  @@map("offer_lines")
+}
+
+model ProjectUpdate {
+  id        Int      @id @default(autoincrement())
+  projectId Int      @map("project_id")
+  authorId  Int      @map("author_id")
+  title     String
+  content   String?
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  author  User    @relation(fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@index([projectId])
+  @@index([authorId])
+  @@map("project_updates")
+}
+
+// ---------------------------------------------------------------------------
+// Commenti, menzioni e notifiche
+// ---------------------------------------------------------------------------
+
+model TaskComment {
+  id        Int      @id @default(autoincrement())
+  taskId    Int      @map("task_id")
+  authorId  Int      @map("author_id")
+  content   String
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  task   Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  author User @relation(fields: [authorId], references: [id], onDelete: Restrict)
+
+  mentions CommentMention[]
+
+  @@index([taskId])
+  @@index([authorId])
+  @@map("task_comments")
+}
+
+model CommentMention {
+  id        Int      @id @default(autoincrement())
+  commentId Int      @map("comment_id")
+  userId    Int      @map("user_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  comment TaskComment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  user    User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([commentId, userId])
+  @@index([userId])
+  @@map("comment_mentions")
+}
+
+model Notification {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @map("user_id")
+  type      String
+  message   String
+  link      String?
+  isRead    Boolean  @default(false) @map("is_read")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead])
+  @@index([createdAt])
+  @@map("notifications")
+}
+
+// ---------------------------------------------------------------------------
+// Template e impostazioni
+// ---------------------------------------------------------------------------
+
+model Template {
+  id          Int      @id @default(autoincrement())
+  name        String
+  description String?
+  tasks       Json     @default("[]")
+  milestones  Json     @default("[]")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@map("templates")
+}
+
+model Setting {
+  key       String   @id
+  value     Json?
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("settings")
+}
