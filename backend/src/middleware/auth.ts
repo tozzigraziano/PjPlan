@@ -16,6 +16,8 @@ declare global {
   namespace Express {
     interface Request {
       user?: AuthUser;
+      /** data_scope della riga role_permissions verificata da requirePermission (es. 'own'). */
+      dataScope?: string | null;
     }
   }
 }
@@ -23,6 +25,8 @@ declare global {
 export interface AuthMiddleware {
   authenticate: RequestHandler;
   requirePermission: (resourceKey: string, action: PermissionAction) => RequestHandler;
+  /** Verifica puntuale di un permesso dentro un handler (es. chiavi dinamiche resource_type:<id>). */
+  assertPermission: (user: AuthUser, resourceKey: string, action: PermissionAction) => Promise<void>;
 }
 
 export function createAuthMiddleware(deps: { env: Env; prisma: PrismaClient }): AuthMiddleware {
@@ -43,16 +47,24 @@ export function createAuthMiddleware(deps: { env: Env; prisma: PrismaClient }): 
   };
 
   // I permessi sono letti dal DB a ogni richiesta (nessuna cache): le modifiche a role_permissions sono immediate
+  const loadGranted = async (role: UserRole, resourceKey: string, action: PermissionAction) => {
+    const row = await prisma.rolePermission.findUnique({ where: { role_resourceKey: { role, resourceKey } } });
+    if (!row || !row[ACTION_COLUMN[action]]) throw forbidden();
+    return row;
+  };
+
   const requirePermission =
     (resourceKey: string, action: PermissionAction): RequestHandler =>
     async (req: Request, _res: Response, next: NextFunction) => {
       if (!req.user) throw unauthorized();
-      const row = await prisma.rolePermission.findUnique({
-        where: { role_resourceKey: { role: req.user.role, resourceKey } },
-      });
-      if (!row || !row[ACTION_COLUMN[action]]) throw forbidden();
+      const row = await loadGranted(req.user.role, resourceKey, action);
+      req.dataScope = row.dataScope;
       next();
     };
 
-  return { authenticate, requirePermission };
+  const assertPermission = async (user: AuthUser, resourceKey: string, action: PermissionAction) => {
+    await loadGranted(user.role, resourceKey, action);
+  };
+
+  return { authenticate, requirePermission, assertPermission };
 }

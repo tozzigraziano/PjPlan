@@ -33,8 +33,10 @@ function fixtureHash(): Promise<string> {
 
 /** Svuota il DB, ricarica i permessi di default del seed e crea un utente per ruolo (password PASSWORD). */
 export async function resetDb(): Promise<void> {
+  // CASCADE svuota anche le tabelle che referenziano queste (task, slot, time_logs, assenze, ...)
   await prisma.$executeRawUnsafe(
-    'TRUNCATE TABLE "refresh_tokens", "users", "role_permissions", "resources", "resource_types" RESTART IDENTITY CASCADE',
+    'TRUNCATE TABLE "refresh_tokens", "users", "role_permissions", "resources", "resource_types", "clients", ' +
+      '"plants", "local_holidays", "projects", "templates", "settings" RESTART IDENTITY CASCADE',
   );
   await seedPermissions(prisma);
   const passwordHash = await fixtureHash();
@@ -65,3 +67,40 @@ export async function login(app: Express, email: string, password = PASSWORD): P
 }
 
 export const loginAs = (app: Express, role: UserRole): Promise<Session> => login(app, USERS[role]);
+
+/** Crea un tipo risorsa e abilita per i ruoli indicati tutte le azioni sulla relativa chiave resource_type:<id>. */
+export async function createResourceType(name = 'Tecnico', roles: UserRole[] = ['admin']) {
+  const type = await prisma.resourceType.create({ data: { name } });
+  await prisma.rolePermission.createMany({
+    data: roles.map((role) => ({
+      role,
+      resourceKey: `resource_type:${type.id}`,
+      canRead: true,
+      canCreate: true,
+      canUpdate: true,
+      canDelete: true,
+    })),
+  });
+  return type;
+}
+
+/** Risorsa di test (8 ore/giorno, lun-ven salvo diversa indicazione). */
+export async function createResource(
+  resourceTypeId: number,
+  data: { firstName?: string; hoursPerDay?: number; workingDays?: number[] } = {},
+) {
+  return prisma.resource.create({
+    data: {
+      firstName: data.firstName ?? 'Mario',
+      lastName: 'Rossi',
+      resourceTypeId,
+      hoursPerDay: data.hoursPerDay ?? 8,
+      workingDays: data.workingDays ?? [1, 2, 3, 4, 5],
+    },
+  });
+}
+
+/** Collega l'utente di test del ruolo indicato a una risorsa (users.resource_id). */
+export async function linkUserToResource(role: UserRole, resourceId: number): Promise<void> {
+  await prisma.user.update({ where: { email: USERS[role] }, data: { resourceId } });
+}

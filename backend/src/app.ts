@@ -8,10 +8,21 @@ import { prisma as defaultPrisma } from './lib/prisma';
 import { sendError } from './lib/response';
 import { errorHandler } from './middleware/errorHandler';
 import { createAuthRouter } from './routes/auth';
+import { createClientsRouter } from './routes/clients';
 import { healthRouter } from './routes/health';
+import { createHolidaysRouter } from './routes/holidays';
+import { createLeaveRequestsRouter } from './routes/leaveRequests';
 import { createPermissionsRouter } from './routes/permissions';
+import { createPlantsRouter } from './routes/plants';
+import { createProjectsRouter } from './routes/projects';
+import { createResourcesRouter } from './routes/resources';
 import { createResourceTypesRouter } from './routes/resourceTypes';
+import { createSlotsRouter } from './routes/slots';
+import { createProjectTasksRouter, createTasksRouter } from './routes/tasks';
+import { createTemplatesRouter } from './routes/templates';
+import { createTimeLogsRouter } from './routes/timeLogs';
 import { createUsersRouter } from './routes/users';
+import { createUtilsRouter } from './routes/utils';
 
 export function createApp(overrides: Partial<AppDeps> = {}): Express {
   const deps: AppDeps = {
@@ -32,6 +43,18 @@ export function createApp(overrides: Partial<AppDeps> = {}): Express {
   api.use('/users', createUsersRouter(deps));
   api.use('/permissions', createPermissionsRouter(deps));
   api.use('/resource-types', createResourceTypesRouter(deps));
+  api.use('/clients', createClientsRouter(deps));
+  api.use('/plants', createPlantsRouter(deps));
+  api.use('/resources', createResourcesRouter(deps));
+  api.use('/leave-requests', createLeaveRequestsRouter(deps));
+  api.use('/holidays', createHolidaysRouter(deps));
+  api.use('/templates', createTemplatesRouter(deps));
+  api.use('/projects/:projectId/tasks', createProjectTasksRouter(deps));
+  api.use('/projects', createProjectsRouter(deps));
+  api.use('/tasks/:taskId/slots', createSlotsRouter(deps));
+  api.use('/tasks/:taskId/time-logs', createTimeLogsRouter(deps));
+  api.use('/tasks', createTasksRouter(deps));
+  api.use('/utils', createUtilsRouter(deps));
   app.use('/api/v1', api);
 
   app.use((_req, res) => {

@@ -14,12 +14,30 @@ export const ACTION_COLUMN = {
   export: 'canExport',
 } as const satisfies Record<PermissionAction, string>;
 
-// Chiavi di sezione usate dai middleware sugli endpoint della Fase 2
+// Chiavi di sezione (resource_key di role_permissions) usate dai middleware sugli endpoint
 export const SECTION = {
   users: 'users',
   permissions: 'permissions',
   resourceTypes: 'resource_types',
+  resources: 'resources',
+  absences: 'absences',
+  permits: 'permits',
+  travelBlocks: 'travel_blocks',
+  leaveRequests: 'leave_requests',
+  clients: 'clients',
+  plants: 'plants',
+  holidays: 'holidays',
+  projects: 'projects',
+  revisions: 'revisions',
+  milestones: 'milestones',
+  tasks: 'tasks',
+  allocationSlots: 'allocation_slots',
+  timeLogs: 'time_logs',
+  templates: 'templates',
 } as const;
+
+/** data_scope che limita le righe ai dati della risorsa collegata all'utente (users.resource_id). */
+export const OWN_SCOPE = 'own';
 
 const RESOURCE_TYPE_PREFIX = 'resource_type:';
 

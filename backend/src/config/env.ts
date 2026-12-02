@@ -17,6 +17,13 @@ const envSchema = z.object({
   // Flag Secure del cookie di refresh: se assente vale true solo con NODE_ENV=production
   COOKIE_SECURE: z.enum(['true', 'false']).optional(),
   CORS_ORIGIN: z.string().default('http://localhost:5173'),
+  // Paese delle festività nazionali di default (ISO 3166-1 alpha-2), se non impostato nel setting "default_country"
+  DEFAULT_COUNTRY: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-Z]{2}$/, 'Use an ISO 3166-1 alpha-2 country code such as IT')
+    .default('IT'),
   LOG_LEVEL: z.enum(['error', 'warn', 'info', 'http', 'verbose', 'debug', 'silly']).default('info'),
 });
 

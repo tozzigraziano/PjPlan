@@ -1,0 +1,283 @@
+import { Router, type Request, type Response } from 'express';
+import { LocationType, TaskStatus, type Prisma, type Task } from '@prisma/client';
+import { z } from 'zod';
+import type { AppDeps } from '../deps';
+import { toDbDate, toDbTime } from '../lib/dates';
+import { SECTION } from '../lib/permissions';
+import { computeProgress } from '../lib/progress';
+import { sendOk } from '../lib/response';
+import { serializeTask } from '../lib/serializers';
+import {
+  dateSchema,
+  hoursSchema,
+  idParamSchema,
+  idSchema,
+  markdownSchema,
+  nameSchema,
+  orderSchema,
+  paramIdSchema,
+  sortOrderSchema,
+  textSchema,
+  timeSchema,
+} from '../lib/validate';
+import { createAuthMiddleware } from '../middleware/auth';
+import type { Db } from '../services/calendar';
+import {
+  assertProjectOpen,
+  findOpenProject,
+  findProject,
+  findTask,
+  lockTask,
+  serializeTaskWithAllocation,
+  serializeTasks,
+  validateTaskRefs,
+  type TaskRefs,
+} from '../services/tasks';
+
+const nullableId = idSchema.nullable().optional();
+
+// logged_hours, remaining_hours e completion_pct non sono scrivibili: derivano dai time_logs
+const taskFields = {
+  revision_id: nullableId,
+  task_owner_id: nullableId,
+  name: nameSchema,
+  description: markdownSchema.optional(),
+  start_date: dateSchema.nullable().optional(),
+  due_date: dateSchema.nullable().optional(),
+  time_slot_start: timeSchema.nullable().optional(),
+  time_slot_end: timeSchema.nullable().optional(),
+  planned_hours: hoursSchema.optional(),
+  status: z.enum(TaskStatus).optional(),
+  location_type: z.enum(LocationType).optional(),
+  address_id: nullableId,
+  plant_id: nullableId,
+  flexible_date: z.boolean().optional(),
+  saturday_work: z.boolean().optional(),
+  sunday_work: z.boolean().optional(),
+  holiday_work: z.boolean().optional(),
+  annotation: textSchema(10_000).optional(),
+  notes: markdownSchema.optional(),
+  linked_milestone_id: nullableId,
+  start_linked_to: nullableId,
+  end_linked_to: nullableId,
+  sort_order: sortOrderSchema.optional(),
+};
+const createTaskSchema = z.strictObject(taskFields);
+const updateTaskSchema = z.strictObject({ ...taskFields, name: nameSchema.optional() });
+type TaskBody = z.infer<typeof updateTaskSchema>;
+
+const copyTaskSchema = z.strictObject({ name: nameSchema.optional() });
+
+const listQuerySchema = z.object({
+  revision_id: paramIdSchema.optional(),
+  status: z.enum(TaskStatus).optional(),
+  task_owner_id: paramIdSchema.optional(),
+});
+
+const projectParamsSchema = z.object({ projectId: paramIdSchema });
+
+const merge = <T, U>(value: T | null | undefined, convert: (v: T) => U, current: U | null): U | null =>
+  value === undefined ? current : value === null ? null : convert(value);
+const same = <T>(v: T): T => v;
+
+/** Stato risultante dei riferimenti del task (valori del body sovrapposti a quelli attuali). */
+function mergeRefs(body: TaskBody, current?: Task): TaskRefs {
+  return {
+    revisionId: merge(body.revision_id, same, current?.revisionId ?? null),
+    taskOwnerId: merge(body.task_owner_id, same, current?.taskOwnerId ?? null),
+    startDate: merge(body.start_date, toDbDate, current?.startDate ?? null),
+    dueDate: merge(body.due_date, toDbDate, current?.dueDate ?? null),
+    timeSlotStart: merge(body.time_slot_start, toDbTime, current?.timeSlotStart ?? null),
+    timeSlotEnd: merge(body.time_slot_end, toDbTime, current?.timeSlotEnd ?? null),
+    locationType: body.location_type ?? current?.locationType ?? 'sede',
+    addressId: merge(body.address_id, same, current?.addressId ?? null),
+    plantId: merge(body.plant_id, same, current?.plantId ?? null),
+    linkedMilestoneId: merge(body.linked_milestone_id, same, current?.linkedMilestoneId ?? null),
+    startLinkedTo: merge(body.start_linked_to, same, current?.startLinkedTo ?? null),
+    endLinkedTo: merge(body.end_linked_to, same, current?.endLinkedTo ?? null),
+  };
+}
+
+async function nextTaskSortOrder(db: Db, projectId: number): Promise<number> {
+  const { _max } = await db.task.aggregate({ where: { projectId }, _max: { sortOrder: true } });
+  return (_max.sortOrder ?? -1) + 1;
+}
+
+/** Tutti i campi del task (tranne id/timestamp) come input di creazione: usato per la copia. */
+function copyData(task: Task, name: string, sortOrder: number): Prisma.TaskUncheckedCreateInput {
+  const progress = computeProgress(task.plannedHours, 0, 'open');
+  return {
+    projectId: task.projectId,
+    revisionId: task.revisionId,
+    taskOwnerId: task.taskOwnerId,
+    name,
+    description: task.description,
+    startDate: task.startDate,
+    dueDate: task.dueDate,
+    timeSlotStart: task.timeSlotStart,
+    timeSlotEnd: task.timeSlotEnd,
+    plannedHours: task.plannedHours,
+    loggedHours: 0,
+    remainingHours: progress.remaining_hours,
+    completionPct: progress.completion_pct,
+    status: 'open',
+    locationType: task.locationType,
+    addressId: task.addressId,
+    plantId: task.plantId,
+    flexibleDate: task.flexibleDate,
+    saturdayWork: task.saturdayWork,
+    sundayWork: task.sundayWork,
+    holidayWork: task.holidayWork,
+    annotation: task.annotation,
+    notes: task.notes,
+    linkedMilestoneId: task.linkedMilestoneId,
+    startLinkedTo: task.startLinkedTo,
+    endLinkedTo: task.endLinkedTo,
+    sortOrder,
+  };
+}
+
+/** GET/POST /projects/:projectId/tasks */
+export function createProjectTasksRouter(deps: AppDeps): Router {
+  const { prisma } = deps;
+  const router = Router({ mergeParams: true });
+  const { authenticate, requirePermission } = createAuthMiddleware(deps);
+
+  router.use(authenticate);
+
+  router.get('/', requirePermission(SECTION.tasks, 'read'), async (req: Request, res: Response) => {
+    const { projectId } = projectParamsSchema.parse(req.params);
+    const query = listQuerySchema.parse(req.query);
+    await findProject(prisma, projectId);
+    const tasks = await prisma.task.findMany({
+      where: { projectId, revisionId: query.revision_id, status: query.status, taskOwnerId: query.task_owner_id },
+      orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+    });
+    sendOk(res, await serializeTasks(prisma, tasks));
+  });
+
+  router.post('/', requirePermission(SECTION.tasks, 'create'), async (req: Request, res: Response) => {
+    const { projectId } = projectParamsSchema.parse(req.params);
+    const body = createTaskSchema.parse(req.body);
+    const task = await prisma.$transaction(async (tx) => {
+      const project = await findOpenProject(tx, projectId);
+      const refs = mergeRefs(body);
+      await validateTaskRefs(tx, project, refs);
+      const plannedHours = body.planned_hours ?? 0;
+      const status = body.status ?? 'open';
+      const progress = computeProgress(plannedHours, 0, status);
+      return tx.task.create({
+        data: {
+          ...refs,
+          projectId,
+          name: body.name,
+          description: body.description ?? null,
+          plannedHours,
+          loggedHours: 0,
+          remainingHours: progress.remaining_hours,
+          completionPct: progress.completion_pct,
+          status,
+          flexibleDate: body.flexible_date ?? false,
+          saturdayWork: body.saturday_work ?? false,
+          sundayWork: body.sunday_work ?? false,
+          holidayWork: body.holiday_work ?? false,
+          annotation: body.annotation ?? null,
+          notes: body.notes ?? null,
+          sortOrder: body.sort_order ?? (await nextTaskSortOrder(tx, projectId)),
+        },
+      });
+    });
+    sendOk(res, serializeTask(task, 0), 201);
+  });
+
+  return router;
+}
+
+/** GET/PUT/DELETE /tasks/:id, POST /tasks/:id/copy, PUT /tasks/:id/order */
+export function createTasksRouter(deps: AppDeps): Router {
+  const { prisma } = deps;
+  const router = Router();
+  const { authenticate, requirePermission } = createAuthMiddleware(deps);
+
+  router.use(authenticate);
+
+  router.get('/:id', requirePermission(SECTION.tasks, 'read'), async (req: Request, res: Response) => {
+    const { id } = idParamSchema.parse(req.params);
+    const task = await findTask(prisma, id);
+    sendOk(res, await serializeTaskWithAllocation(prisma, task));
+  });
+
+  // Cambiando planned_hours o status si ricalcolano subito remaining_hours e completion_pct
+  router.put('/:id', requirePermission(SECTION.tasks, 'update'), async (req: Request, res: Response) => {
+    const { id } = idParamSchema.parse(req.params);
+    const body = updateTaskSchema.parse(req.body);
+    const task = await prisma.$transaction(async (tx) => {
+      await lockTask(tx, id);
+      const current = await findTask(tx, id);
+      assertProjectOpen(current.project);
+      const refs = mergeRefs(body, current);
+      await validateTaskRefs(tx, current.project, refs, id);
+      const plannedHours = body.planned_hours ?? current.plannedHours;
+      const status = body.status ?? current.status;
+      const progress = computeProgress(plannedHours, current.loggedHours, status);
+      return tx.task.update({
+        where: { id },
+        data: {
+          ...refs,
+          name: body.name,
+          description: body.description,
+          plannedHours,
+          remainingHours: progress.remaining_hours,
+          completionPct: progress.completion_pct,
+          status,
+          flexibleDate: body.flexible_date,
+          saturdayWork: body.saturday_work,
+          sundayWork: body.sunday_work,
+          holidayWork: body.holiday_work,
+          annotation: body.annotation,
+          notes: body.notes,
+          sortOrder: body.sort_order,
+        },
+      });
+    });
+    sendOk(res, await serializeTaskWithAllocation(prisma, task));
+  });
+
+  // Slot e time_logs del task sono eliminati in cascata
+  router.delete('/:id', requirePermission(SECTION.tasks, 'delete'), async (req: Request, res: Response) => {
+    const { id } = idParamSchema.parse(req.params);
+    await prisma.$transaction(async (tx) => {
+      await lockTask(tx, id);
+      const current = await findTask(tx, id);
+      assertProjectOpen(current.project);
+      await tx.task.delete({ where: { id } });
+    });
+    sendOk(res, { deleted: true });
+  });
+
+  // Duplicazione esplicita di un task (stessi dati, nessuno slot né ore consuntivate): non serve a spezzare il lavoro
+  router.post('/:id/copy', requirePermission(SECTION.tasks, 'create'), async (req: Request, res: Response) => {
+    const { id } = idParamSchema.parse(req.params);
+    const body = copyTaskSchema.parse(req.body ?? {});
+    const copy = await prisma.$transaction(async (tx) => {
+      const source = await findTask(tx, id);
+      assertProjectOpen(source.project);
+      const sortOrder = await nextTaskSortOrder(tx, source.projectId);
+      return tx.task.create({ data: copyData(source, body.name ?? source.name, sortOrder) });
+    });
+    sendOk(res, serializeTask(copy, 0), 201);
+  });
+
+  router.put('/:id/order', requirePermission(SECTION.tasks, 'update'), async (req: Request, res: Response) => {
+    const { id } = idParamSchema.parse(req.params);
+    const { sort_order } = orderSchema.parse(req.body);
+    const task = await prisma.$transaction(async (tx) => {
+      const current = await findTask(tx, id);
+      assertProjectOpen(current.project);
+      return tx.task.update({ where: { id }, data: { sortOrder: sort_order } });
+    });
+    sendOk(res, await serializeTaskWithAllocation(prisma, task));
+  });
+
+  return router;
+}

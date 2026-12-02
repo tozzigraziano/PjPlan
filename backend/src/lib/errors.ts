@@ -18,3 +18,4 @@ export const forbidden = (message = 'Insufficient permissions', code = 'FORBIDDE
 export const notFound = (message = 'Resource not found', code = 'NOT_FOUND'): AppError =>
   new AppError(404, code, message);
 export const conflict = (message: string, code = 'CONFLICT'): AppError => new AppError(409, code, message);
+export const unprocessable = (message: string, code = 'UNPROCESSABLE'): AppError => new AppError(422, code, message);
