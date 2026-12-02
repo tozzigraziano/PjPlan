@@ -34,6 +34,16 @@ export const SECTION = {
   allocationSlots: 'allocation_slots',
   timeLogs: 'time_logs',
   templates: 'templates',
+  interventions: 'interventions',
+  issues: 'issues',
+  attachments: 'attachments',
+  meetings: 'meetings',
+  offers: 'offers',
+  projectUpdates: 'project_updates',
+  taskComments: 'task_comments',
+  notifications: 'notifications',
+  settings: 'settings',
+  importExport: 'import_export',
 } as const;
 
 /** data_scope che limita le righe ai dati della risorsa collegata all'utente (users.resource_id). */

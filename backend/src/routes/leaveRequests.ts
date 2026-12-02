@@ -2,7 +2,7 @@ import { Router, type Request, type Response } from 'express';
 import { LeaveStatus, LeaveType, type LeaveRequest } from '@prisma/client';
 import { z } from 'zod';
 import type { AppDeps } from '../deps';
-import { timeToMinutes, toDbDate, toDbTime } from '../lib/dates';
+import { timeToMinutes, toDbDate, toDbTime, toISODate } from '../lib/dates';
 import { conflict, forbidden, notFound, unprocessable } from '../lib/errors';
 import { SECTION } from '../lib/permissions';
 import { sendOk } from '../lib/response';
@@ -72,8 +72,25 @@ const mergeValue = (value: string | null | undefined, convert: (v: string) => Da
 const alreadyDecided = (request: Pick<LeaveRequest, 'status'>) =>
   conflict(`The leave request is already ${request.status}`, 'LEAVE_REQUEST_ALREADY_DECIDED');
 
+/** Notifica al richiedente l'esito (approvata/rifiutata) della richiesta, salvo che l'abbia deciso lui stesso. */
+function decisionNotification(request: LeaveRequest, actorId: number) {
+  if (request.requestedBy === actorId) return [];
+  const period = request.endDate
+    ? `${toISODate(request.startDate)} - ${toISODate(request.endDate)}`
+    : toISODate(request.startDate);
+  const outcome = request.status === 'approved' ? 'approved' : 'rejected';
+  return [
+    {
+      userId: request.requestedBy,
+      type: `leave_${outcome}`,
+      message: `Your ${request.type} request (${period}) was ${outcome}`,
+      link: '/leave-requests',
+    },
+  ];
+}
+
 export function createLeaveRequestsRouter(deps: AppDeps): Router {
-  const { prisma } = deps;
+  const { prisma, notifier } = deps;
   const router = Router();
   const { authenticate, requirePermission } = createAuthMiddleware(deps);
 
@@ -212,6 +229,7 @@ export function createLeaveRequestsRouter(deps: AppDeps): Router {
         });
         return { request, absence: serializeAbsence(absence), permit: null };
       });
+      await notifier.notify(decisionNotification(result.request, req.user!.id));
       sendOk(res, {
         leave_request: serializeLeaveRequest(result.request),
         absence: result.absence,
@@ -233,6 +251,7 @@ export function createLeaveRequestsRouter(deps: AppDeps): Router {
       });
       const request = await findRequest(req, id);
       if (count === 0) throw alreadyDecided(request);
+      await notifier.notify(decisionNotification(request, req.user!.id));
       sendOk(res, { leave_request: serializeLeaveRequest(request), absence: null, permit: null });
     },
   );

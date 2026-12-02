@@ -4,6 +4,6 @@
     "rootDir": ".",
     "noEmit": true
   },
-  "include": ["src/**/*.ts", "tests/**/*.ts", "prisma/seed.ts", "vitest.config.mts"],
+  "include": ["src/**/*.ts", "tests/**/*.ts", "prisma/seed.ts", "scripts/**/*.ts", "vitest.config.mts"],
   "exclude": ["node_modules", "dist"]
 }

@@ -213,6 +213,37 @@ describe('GET /auth/me', () => {
   });
 });
 
+describe('GET /auth/me/permissions', () => {
+  it("returns only the current role's permission rows, without requiring permissions:read", async () => {
+    const session = await login(app, USERS.resource);
+    const res = await request(app).get(`${api}/me/permissions`).set(session.auth);
+    expect(res.status).toBe(200);
+    const rows = res.body.data as { role: string; resource_key: string; can_read: boolean; data_scope: string | null }[];
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.every((row) => row.role === 'resource')).toBe(true);
+    expect(rows.find((row) => row.resource_key === 'time_logs')).toMatchObject({
+      can_read: true,
+      can_create: true,
+      can_delete: false,
+      data_scope: 'own',
+    });
+    expect(rows.find((row) => row.resource_key === 'users')).toMatchObject({ can_read: false });
+    // la matrice completa resta riservata
+    expect((await request(app).get('/api/v1/permissions').set(session.auth)).status).toBe(403);
+  });
+
+  it('reflects permission changes immediately and requires authentication', async () => {
+    const session = await login(app, USERS.resource);
+    await prisma.rolePermission.update({
+      where: { role_resourceKey: { role: 'resource', resourceKey: 'clients' } },
+      data: { canRead: true },
+    });
+    const res = await request(app).get(`${api}/me/permissions`).set(session.auth);
+    expect(res.body.data.find((row: { resource_key: string }) => row.resource_key === 'clients').can_read).toBe(true);
+    expect((await request(app).get(`${api}/me/permissions`)).status).toBe(401);
+  });
+});
+
 describe('PUT /auth/change-password', () => {
   const newPassword = 'Another-Pass-456';
 

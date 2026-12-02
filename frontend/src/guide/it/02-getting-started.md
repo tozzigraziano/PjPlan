@@ -1,0 +1,59 @@
+# Introduzione e primi passi
+
+## A cosa serve {#overview}
+
+Project Planner è un'applicazione web condivisa per pianificare progetti, task e risorse. Tutti gli utenti autorizzati lavorano sugli stessi dati e vedono gli aggiornamenti degli altri. Funziona da computer, tablet e smartphone, con tema chiaro o scuro e interfaccia in italiano o in inglese.
+
+L'idea centrale è il **monte ore**: ogni task nasce con le ore pianificate, le risorse vengono assegnate a periodi di calendario (gli *slot*) e le ore realmente lavorate vengono registrate nel consuntivo. L'avanzamento si legge confrontando queste tre quantità ([Task e modello orario](#tasks-hours)).
+
+## Accesso e sessione {#login}
+
+1. Apri l'indirizzo dell'applicazione: se non hai una sessione valida vieni portato alla pagina di accesso.
+2. Inserisci email e password e premi «Accedi». Dopo l'accesso arrivi alla Dashboard; gli utenti con ruolo «Risorsa» che hanno una risorsa collegata arrivano a «Le mie assegnazioni».
+3. Se i dati sono errati compare il messaggio «Email o password non validi.»: l'applicazione non rivela se l'email esiste.
+
+**Blocco dopo tentativi falliti.** Dopo 5 tentativi consecutivi falliti l'account viene bloccato temporaneamente (15 minuti per impostazione predefinita; il valore è configurato sul server). Durante il blocco anche la password corretta viene rifiutata e il messaggio indica i minuti di attesa. Per sbloccare subito un utente, un amministratore usa «Reimposta password» nella pagina «Utenti»: l'account viene sbloccato e tutte le sue sessioni vengono chiuse ([Gestione utenti](#roles-permissions-users)).
+
+**Sessione.** La sessione si rinnova da sola; se non è più valida vieni riportato alla pagina di accesso con il messaggio «La sessione è scaduta: accedi di nuovo.». Ricaricare la pagina non ti disconnette. Il pulsante «Esci» (icona in alto a destra) chiude la sessione.
+
+**Cambiare password.** Clicca sul tuo indirizzo email in alto a destra e scegli «Cambia password». La nuova password deve avere almeno 8 caratteri. Dopo il cambio le altre sessioni aperte con il tuo utente vengono chiuse. Al primo avvio dell'installazione esiste un amministratore iniziale con una password di partenza: cambiala subito.
+
+## Tema e lingua {#theme-language}
+
+- **Lingua:** i pulsanti IT / EN nell'header (presenti anche nella pagina di accesso) cambiano la lingua dell'interfaccia, di questa guida e dei testi delle notifiche. La lingua dei report PDF/email si sceglie a parte nel pannello «Report».
+- **Tema:** il pulsante con sole/luna passa dal tema chiaro a quello scuro.
+- Le due preferenze sono salvate nel browser. Alla prima visita il tema segue l'impostazione del sistema operativo e la lingua è inglese se il browser è in inglese, italiana altrimenti.
+
+## Struttura dell'interfaccia {#layout}
+
+- **Header fisso:** nome dell'applicazione (riporta alla pagina iniziale), selettore lingua, tema, campanella delle notifiche ([Notifiche](#comments-notifications-bell)), menu utente, «Esci» e il collegamento alla guida (icona libro).
+- **Menu laterale**, organizzato in gruppi: «Lavoro» (Dashboard, Le mie assegnazioni, Pianificazione, Progetti), «Viste» (Gantt, Bacheca Kanban, Carico risorse, Calendario controlli, Avvisi, Revisione attività, Annotazioni, Mappa attività), «Anagrafiche» (Clienti, Risorse, Ferie e permessi, Festività, Template) e «Amministrazione» (Utenti, Permessi, Tipi risorsa, Import/Export). Un gruppo senza voci utilizzabili non compare.
+- **Percorso (breadcrumb)** sopra il titolo: mostra dove ti trovi (ad esempio Clienti › cliente › progetto › task) e permette di risalire.
+- **Tablet e smartphone:** il menu si apre con il pulsante a tre righe nell'header e si richiude dopo ogni scelta; tabelle e pianificazione scorrono in orizzontale.
+- **Accessibilità:** il primo collegamento raggiungibile con il tasto Tab è «Vai al contenuto»; gli stati sono indicati da etichette di testo oltre che dal colore; le barre dei task hanno un'alternativa testuale.
+
+**Il menu dipende dai permessi.** Vedi solo le voci per cui il tuo ruolo ha almeno il permesso di lettura sulle sezioni coinvolte. I permessi vengono riletti quando la finestra torna in primo piano. Se apri a mano un indirizzo non consentito compare «Accesso negato»; se il ruolo non ha alcuna sezione compare un avviso che invita a contattare un amministratore. Il server resta comunque l'autorità: nascondere una voce non è l'unica protezione.
+
+## Scorciatoie da tastiera {#shortcuts}
+
+Premi <kbd>g</kbd> e, entro circa un secondo, una seconda lettera per andare a una sezione. Premi <kbd>?</kbd> per aprire l'elenco delle scorciatoie.
+
+| Scorciatoia | Destinazione |
+| --- | --- |
+| <kbd>g</kbd> <kbd>d</kbd> | Dashboard |
+| <kbd>g</kbd> <kbd>m</kbd> | Le mie assegnazioni |
+| <kbd>g</kbd> <kbd>l</kbd> | Pianificazione |
+| <kbd>g</kbd> <kbd>p</kbd> | Progetti |
+| <kbd>g</kbd> <kbd>t</kbd> | Gantt |
+| <kbd>g</kbd> <kbd>k</kbd> | Bacheca Kanban |
+| <kbd>g</kbd> <kbd>a</kbd> | Avvisi |
+| <kbd>g</kbd> <kbd>c</kbd> | Clienti |
+| <kbd>g</kbd> <kbd>r</kbd> | Risorse |
+| <kbd>g</kbd> <kbd>f</kbd> | Ferie e permessi |
+| <kbd>g</kbd> <kbd>h</kbd> | Festività |
+
+Le scorciatoie funzionano solo per le voci che il tuo ruolo può usare e non sono attive mentre scrivi in un campo o quando è aperta una finestra di dialogo. Altre azioni da tastiera sono descritte nei capitoli della pianificazione ([Da tastiera](#slot-planning-keyboard)) e del Kanban ([Bacheca Kanban](#advanced-views-kanban)). Il tasto <kbd>Esc</kbd> chiude le finestre di dialogo e il pannello delle notifiche.
+
+## Ricerca e filtri {#search}
+
+**Non esiste una ricerca globale.** Ogni elenco ha il proprio campo di ricerca o i propri filtri: Progetti, Clienti, Risorse, Revisione attività, Annotazioni e il pannello dei task da assegnare nella Pianificazione. Le viste avanzate offrono filtri per progetto, risorsa, responsabile o stato. In molte pagine (Pianificazione, Gantt, Kanban, Revisione attività, Annotazioni) i filtri finiscono nell'indirizzo della pagina: puoi salvarlo tra i preferiti o condividerlo. Questa guida ha una ricerca propria, nella colonna a sinistra, che filtra le sezioni e evidenzia le parole trovate; la guida si apre dall'icona a libro nell'header, segue la lingua scelta e il pulsante «Stampa» permette di stamparla o di salvarla in PDF dal browser.

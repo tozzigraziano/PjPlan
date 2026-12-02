@@ -1,0 +1,293 @@
+/* ---------- Guida utente (/guide) ---------- caricato solo con la pagina della guida */
+.guide-layout {
+  display: grid;
+  grid-template-columns: 17rem minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.guide-side {
+  position: sticky;
+  top: calc(var(--header-h) + 1rem);
+  max-height: calc(100vh - var(--header-h) - 2rem);
+  overflow-y: auto;
+  padding: 0.75rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+.guide-search {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.guide-search input {
+  flex: 1;
+  min-width: 0;
+}
+.guide-search input[type='search']::-webkit-search-cancel-button {
+  display: none;
+  -webkit-appearance: none;
+}
+.guide-toc-toggle {
+  display: none;
+  margin-top: 0.5rem;
+}
+.guide-toc ol,
+.guide-toc ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.guide-toc ol {
+  margin-top: 0.75rem;
+}
+.guide-toc a {
+  display: block;
+  padding: 0.3rem 0.5rem;
+  border-radius: var(--radius-sm);
+  color: var(--color-text);
+  font-size: 0.9rem;
+  line-height: 1.3;
+  text-decoration: none;
+}
+.guide-toc a:hover {
+  background: var(--color-surface-2);
+}
+.guide-toc a.active {
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+  font-weight: 650;
+}
+.guide-toc ul {
+  margin: 0.15rem 0 0.4rem 0.6rem;
+  padding-left: 0.4rem;
+  border-left: 2px solid var(--color-border);
+}
+.guide-toc ul a {
+  color: var(--color-muted);
+  font-size: 0.82rem;
+}
+
+.guide-content {
+  min-width: 0;
+  max-width: 54rem;
+}
+.guide-results {
+  margin-bottom: 1rem;
+  padding: 0.75rem 1rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+.guide-results p {
+  margin: 0 0 0.4rem;
+}
+.guide-results ul {
+  margin: 0;
+  padding-left: 1.1rem;
+  display: grid;
+  gap: 0.35rem;
+}
+.guide-snippet {
+  display: block;
+}
+
+.guide-section {
+  margin-bottom: 1rem;
+  padding: 1rem 1.5rem 0.75rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  scroll-margin-top: calc(var(--header-h) + 1rem);
+}
+.guide-content .guide-md {
+  font-size: 0.96rem;
+  line-height: 1.6;
+  overflow-wrap: break-word;
+}
+.guide-content .guide-md h2,
+.guide-content .guide-md h3,
+.guide-content .guide-md h4 {
+  scroll-margin-top: calc(var(--header-h) + 1rem);
+}
+.guide-content .guide-md h2 {
+  margin: 0 0 0.75rem;
+  padding-bottom: 0.4rem;
+  font-size: 1.45rem;
+  line-height: 1.25;
+  border-bottom: 2px solid var(--color-border);
+}
+.guide-content .guide-md h3 {
+  margin: 1.6rem 0 0.5rem;
+  font-size: 1.15rem;
+  line-height: 1.3;
+}
+.guide-content .guide-md h4 {
+  margin: 1.2rem 0 0.4rem;
+  font-size: 1rem;
+}
+.guide-content .guide-md p,
+.guide-content .guide-md ul,
+.guide-content .guide-md ol {
+  margin: 0.55rem 0;
+}
+.guide-content .guide-md li {
+  margin: 0.25rem 0;
+}
+.guide-content .guide-md a {
+  color: var(--color-primary);
+}
+.guide-content .guide-md code {
+  padding: 0.1em 0.35em;
+  font-size: 0.88em;
+  overflow-wrap: anywhere;
+}
+.guide-content .guide-md table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  margin: 0.75rem 0;
+  font-size: 0.9rem;
+}
+.guide-content .guide-md th {
+  background: var(--color-surface-2);
+  text-align: left;
+}
+.guide-content .guide-md th,
+.guide-content .guide-md td {
+  padding: 0.4rem 0.6rem;
+  vertical-align: top;
+}
+.guide-content .guide-md blockquote {
+  margin: 0.9rem 0;
+  padding: 0.6rem 1rem;
+  background: var(--color-info-soft);
+  border-left: 4px solid var(--color-primary);
+  border-radius: var(--radius-sm);
+  color: var(--color-text);
+}
+.guide-content .guide-md blockquote p {
+  margin: 0.25rem 0;
+}
+.guide-md mark,
+.guide-results mark {
+  padding: 0 0.15em;
+  background: var(--color-warning-soft);
+  color: inherit;
+  border-radius: 3px;
+  outline: 1px solid var(--color-warning);
+}
+.guide-top {
+  display: inline-block;
+  margin: 0.5rem 0 0.25rem;
+  font-size: 0.8rem;
+  color: var(--color-muted);
+}
+
+@media (max-width: 900px) {
+  .guide-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+  }
+  .guide-side {
+    position: static;
+    max-height: none;
+  }
+  .guide-toc-toggle {
+    display: inline-flex;
+  }
+  .guide-toc {
+    display: none;
+  }
+  .guide-side.open .guide-toc {
+    display: block;
+  }
+  .guide-section {
+    padding: 0.85rem 1rem 0.5rem;
+  }
+  /* i codici nelle tabelle non si spezzano a metà parola: è la tabella a scorrere in orizzontale */
+  .guide-content .guide-md td code {
+    white-space: nowrap;
+  }
+}
+
+@media print {
+  html.is-guide .app-header,
+  html.is-guide .sidebar,
+  html.is-guide .sidebar-scrim,
+  html.is-guide .breadcrumb,
+  html.is-guide .skip-link,
+  html.is-guide .guide-side,
+  html.is-guide .guide-print,
+  html.is-guide .guide-top,
+  html.is-guide .guide-results,
+  html.is-guide .toasts {
+    display: none !important;
+  }
+  html.is-guide,
+  html.is-guide body {
+    background: #fff;
+    color: #000;
+    font-size: 11pt;
+  }
+  html.is-guide .app-body {
+    padding-top: 0;
+  }
+  html.is-guide .app-main {
+    margin-left: 0;
+    padding: 0;
+  }
+  html.is-guide .page-header {
+    margin-bottom: 0.5rem;
+  }
+  html.is-guide .guide-layout {
+    display: block;
+  }
+  html.is-guide .guide-content {
+    max-width: none;
+  }
+  html.is-guide .guide-section {
+    padding: 0;
+    margin-bottom: 1.2rem;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+  html.is-guide .guide-md h2 {
+    break-before: page;
+    color: #000;
+    border-bottom-color: #000;
+  }
+  html.is-guide .guide-section:first-of-type .guide-md h2 {
+    break-before: auto;
+  }
+  html.is-guide .guide-md h2,
+  html.is-guide .guide-md h3,
+  html.is-guide .guide-md h4 {
+    break-after: avoid;
+  }
+  html.is-guide .guide-md table,
+  html.is-guide .guide-md blockquote,
+  html.is-guide .guide-md pre {
+    break-inside: avoid;
+  }
+  html.is-guide .guide-md table {
+    display: table;
+    overflow: visible;
+  }
+  html.is-guide .guide-md a {
+    color: #000;
+    text-decoration: underline;
+  }
+  html.is-guide .guide-md a[href^='http']::after {
+    content: ' (' attr(href) ')';
+    font-size: 0.85em;
+    word-break: break-all;
+  }
+  html.is-guide .guide-md blockquote {
+    background: transparent;
+    border: 1px solid #888;
+    border-left-width: 4px;
+  }
+}

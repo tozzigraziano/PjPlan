@@ -24,6 +24,8 @@ const envSchema = z.object({
     .toUpperCase()
     .regex(/^[A-Z]{2}$/, 'Use an ISO 3166-1 alpha-2 country code such as IT')
     .default('IT'),
+  // Dimensione massima (MB) del body di POST /import (dump JSON); le altre rotte usano il limite di default di Express
+  IMPORT_MAX_BODY_MB: z.coerce.number().positive().max(500).default(50),
   LOG_LEVEL: z.enum(['error', 'warn', 'info', 'http', 'verbose', 'debug', 'silly']).default('info'),
 });
 

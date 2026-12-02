@@ -5,8 +5,11 @@
   "description": "Project Planner multi-utente (backend + frontend)",
   "scripts": {
     "install:all": "npm install --prefix backend && npm install --prefix frontend",
+    "dev:stack": "npm run dev:stack --prefix backend",
+    "dev:web": "npm run dev --prefix frontend",
     "build": "npm run build --prefix backend && npm run build --prefix frontend",
     "lint": "npm run lint --prefix backend && npm run lint --prefix frontend",
-    "test": "npm test --prefix backend"
+    "test": "npm test --prefix backend && npm test --prefix frontend",
+    "e2e": "npm run e2e --prefix frontend"
   }
 }

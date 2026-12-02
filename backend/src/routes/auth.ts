@@ -7,7 +7,7 @@ import { AppError, badRequest, unauthorized } from '../lib/errors';
 import { hasReachedLimit, isLocked, lockExpiry } from '../lib/lock';
 import { hashPassword, passwordSchema, verifyPassword } from '../lib/password';
 import { sendOk } from '../lib/response';
-import { serializeUser } from '../lib/serializers';
+import { serializePermission, serializeUser } from '../lib/serializers';
 import { durationToSeconds } from '../lib/duration';
 import {
   generateRefreshToken,
@@ -167,6 +167,16 @@ export function createAuthRouter(deps: AppDeps): Router {
   router.get('/me', authenticate, async (req: Request, res: Response) => {
     const user = await prisma.user.findUniqueOrThrow({ where: { id: req.user!.id } });
     sendOk(res, serializeUser(user));
+  });
+
+  // Permessi del ruolo dell'utente corrente (sola lettura): servono alla SPA per filtrare menu e azioni.
+  // GET /permissions espone l'intera matrice ma richiede il permesso "permissions:read" (di norma solo admin).
+  router.get('/me/permissions', authenticate, async (req: Request, res: Response) => {
+    const rows = await prisma.rolePermission.findMany({
+      where: { role: req.user!.role },
+      orderBy: { resourceKey: 'asc' },
+    });
+    sendOk(res, rows.map(serializePermission));
   });
 
   router.put('/change-password', authenticate, async (req: Request, res: Response) => {

@@ -67,7 +67,7 @@ export const DEFAULT_PERMISSIONS: Record<UserRole, Partial<Record<Section, Flags
   // project_manager: gestisce clienti, progetti, task, slot e consuntivi; sola lettura sulle risorse
   project_manager: {
     resource_types: 'r',
-    resources: 'r',
+    resources: 're',
     absences: 'r',
     permits: 'r',
     travel_blocks: 'r',
@@ -79,7 +79,7 @@ export const DEFAULT_PERMISSIONS: Record<UserRole, Partial<Record<Section, Flags
     revisions: 'rcud',
     milestones: 'rcud',
     tasks: 'rcude',
-    allocation_slots: 'rcud',
+    allocation_slots: 'rcude',
     time_logs: 'rcud',
     interventions: 'rcud',
     issues: 'rcud',
@@ -107,7 +107,7 @@ export const DEFAULT_PERMISSIONS: Record<UserRole, Partial<Record<Section, Flags
     revisions: 'r',
     milestones: 'r',
     tasks: 'r',
-    allocation_slots: 'rcud',
+    allocation_slots: 'rcude',
     time_logs: 'r',
     interventions: 'r',
     issues: 'r',

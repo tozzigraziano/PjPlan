@@ -26,6 +26,7 @@ import {
   computeSlotCapacity,
   overAllocationWarning,
 } from '../services/slots';
+import { slotConflictNotifications } from '../services/taskAlerts';
 import type { Db } from '../services/calendar';
 import {
   allocatedHoursByTask,
@@ -89,7 +90,7 @@ const withWarnings = (warnings: SlotIssue[], extra: SlotIssue | null) => (extra 
  * le ore non più coperte tornano automaticamente "non assegnate" (nessuna tabella di interruzione).
  */
 export function createSlotsRouter(deps: AppDeps): Router {
-  const { env, prisma } = deps;
+  const { env, prisma, notifier } = deps;
   const router = Router({ mergeParams: true });
   const { authenticate, requirePermission } = createAuthMiddleware(deps);
 
@@ -154,8 +155,10 @@ export function createSlotsRouter(deps: AppDeps): Router {
         },
       });
       const summary = await taskSummary(tx, task);
-      return { slot, evaluation, summary };
+      return { slot, evaluation, summary, task };
     });
+    const warnings = withWarnings(result.evaluation.warnings, result.summary.overAllocation);
+    await notifier.notify(await slotConflictNotifications(prisma, result.task, body.resource_id, warnings, req.user!.id));
     sendOk(
       res,
       {
@@ -163,7 +166,7 @@ export function createSlotsRouter(deps: AppDeps): Router {
         task: result.summary.task,
         usable_days: result.evaluation.usable_days,
         capacity_hours: result.evaluation.capacity_hours,
-        warnings: withWarnings(result.evaluation.warnings, result.summary.overAllocation),
+        warnings,
       },
       201,
     );
@@ -236,14 +239,21 @@ export function createSlotsRouter(deps: AppDeps): Router {
           },
         });
         const summary = await taskSummary(tx, task);
-        return { slot: updated, evaluation, summary };
+        return { slot: updated, evaluation, summary, task, planningChanged: planningChanged || body.allocated_hours !== undefined };
       });
+      const warnings = withWarnings(result.evaluation.warnings, result.summary.overAllocation);
+      // Solo se la modifica incide sulla pianificazione (non per una semplice modifica delle note)
+      if (result.planningChanged) {
+        await notifier.notify(
+          await slotConflictNotifications(prisma, result.task, result.slot.resourceId, warnings, req.user!.id),
+        );
+      }
       sendOk(res, {
         slot: serializeSlot(result.slot),
         task: result.summary.task,
         usable_days: result.evaluation.usable_days,
         capacity_hours: result.evaluation.capacity_hours,
-        warnings: withWarnings(result.evaluation.warnings, result.summary.overAllocation),
+        warnings,
       });
     },
   );

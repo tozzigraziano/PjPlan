@@ -1,0 +1,885 @@
+/* ---------- Fase 5b2: viste avanzate (dashboard, Gantt, Kanban, carico risorse, avvisi, revisione, mappa, calendario) ---------- */
+:root {
+  --chart-open: #2563eb;
+  --chart-in-progress: #0891b2;
+  --chart-completed: #15803d;
+  --chart-paused: #d97706;
+  --chart-cancelled: #94a3b8;
+  --heat-low: color-mix(in srgb, var(--color-success) 20%, var(--color-surface));
+  --heat-mid: color-mix(in srgb, var(--color-success) 42%, var(--color-surface));
+  --heat-high: color-mix(in srgb, var(--color-warning) 42%, var(--color-surface));
+  --heat-over: color-mix(in srgb, var(--color-danger) 38%, var(--color-surface));
+}
+:root[data-theme='dark'] {
+  --chart-open: #6d9bff;
+  --chart-in-progress: #22d3ee;
+  --chart-completed: #4ade80;
+  --chart-paused: #fbbf24;
+  --chart-cancelled: #64748b;
+}
+
+.nav-badge {
+  margin-left: auto;
+  min-width: 1.35rem;
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  background: var(--color-danger);
+  color: var(--color-on-primary);
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.35rem;
+  text-align: center;
+}
+:root[data-theme='dark'] .nav-badge {
+  color: #1b0b0b;
+}
+
+/* ----- Dashboard ----- */
+.widget-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 0.85rem;
+  align-items: start;
+}
+.widget {
+  min-width: 0;
+  padding: 0.85rem 1rem 1rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.widget h2 {
+  margin: 0 0 0.5rem;
+  font-size: 0.95rem;
+}
+.widget-wide {
+  grid-column: 1 / -1;
+}
+.widget-chart-row {
+  display: grid;
+  grid-template-columns: minmax(120px, 180px) minmax(0, 1fr);
+  gap: 1rem;
+  align-items: center;
+}
+.kpi-big {
+  margin: 0 0 0.4rem;
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.chart-box {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+.chart-legend,
+.widget-list {
+  list-style: none;
+  margin: 0.4rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.85rem;
+}
+.chart-legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+.chart-legend li strong {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.legend-swatch {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+.widget-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.25rem 0;
+  border-bottom: 1px solid var(--color-border);
+}
+.widget-list li:last-child {
+  border-bottom: 0;
+}
+.widget-list a {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.widget-list .badge {
+  flex: none;
+  margin-left: 0;
+}
+.widget-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-top: 0.6rem;
+  font-size: 0.85rem;
+}
+.customize-panel {
+  margin-bottom: 0.85rem;
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+}
+.customize-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.35rem;
+  width: min(100%, 440px);
+}
+.customize-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.3rem 0.5rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-2);
+}
+.customize-moves {
+  display: inline-flex;
+  gap: 0.25rem;
+}
+
+/* ----- Gantt di progetto ----- */
+.gantt-scroll {
+  overflow: auto;
+  max-height: calc(100vh - var(--header-h) - 12rem);
+  min-height: 160px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+.gantt {
+  --label-w: 230px;
+  min-width: calc(var(--label-w) + var(--days) * var(--day-w));
+  font-size: 0.8rem;
+}
+.gantt-head {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  background: var(--color-surface);
+}
+.gantt-row {
+  display: grid;
+  grid-template-columns: var(--label-w) minmax(0, 1fr);
+  min-height: 34px;
+  border-bottom: 1px solid var(--cell-line);
+}
+.gantt-head .gantt-row {
+  min-height: 26px;
+}
+.gantt-label {
+  position: sticky;
+  left: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+  padding: 0.2rem 0.55rem;
+  background: var(--color-surface);
+  border-right: 1px solid var(--cell-line-strong);
+}
+.gantt-head .gantt-label {
+  z-index: 7;
+}
+.gantt-group .gantt-label,
+.gantt-group .gantt-track {
+  background-color: var(--color-surface-2);
+}
+.gantt-task-link {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.gantt-track {
+  position: relative;
+  display: grid;
+  align-items: center;
+  /* oggi, fine settimana e separatori di settimana: i giorni sono colonne uguali, la finestra è a settimane intere */
+  background-image:
+    linear-gradient(var(--color-primary), var(--color-primary)),
+    linear-gradient(to left, var(--cell-line-strong) 1px, transparent 1px),
+    linear-gradient(to right, transparent calc(100% * 5 / 7), var(--cell-nonworking) calc(100% * 5 / 7));
+  background-size: 2px 100%, calc(100% / var(--weeks)) 100%, calc(100% / var(--weeks)) 100%;
+  background-repeat: no-repeat, repeat-x, repeat-x;
+  background-position: calc(var(--today-pct, -10%) - 1px) 0, 0 0, 0 0;
+}
+.gantt-head .gantt-track {
+  background: none;
+  align-items: stretch;
+}
+.gantt-track > * {
+  grid-row: 1;
+}
+.gantt-today-flag {
+  position: absolute;
+  top: 100%;
+  z-index: 8;
+  transform: translateX(-50%);
+  padding: 0 0.4rem;
+  border-radius: 0 0 4px 4px;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-size: 0.65rem;
+  font-weight: 700;
+  line-height: 1.2rem;
+  white-space: nowrap;
+}
+.gantt-bar {
+  --bar-c: var(--chart-open);
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  min-width: 6px;
+  height: 22px;
+  overflow: hidden;
+  border: 1px solid var(--bar-c);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--bar-c) 20%, var(--color-surface));
+  color: var(--color-text);
+  text-decoration: none;
+}
+.gantt-bar:hover {
+  background: color-mix(in srgb, var(--bar-c) 34%, var(--color-surface));
+}
+.gantt-bar.status-in_progress {
+  --bar-c: var(--chart-in-progress);
+}
+.gantt-bar.status-completed {
+  --bar-c: var(--chart-completed);
+}
+.gantt-bar.status-paused {
+  --bar-c: var(--chart-paused);
+}
+.gantt-bar.status-cancelled {
+  --bar-c: var(--chart-cancelled);
+  opacity: 0.7;
+}
+.gantt-bar.from-slots {
+  border-style: dashed;
+}
+.gantt-bar.is-excess {
+  box-shadow: inset -3px 0 0 var(--bar-excess);
+}
+.gantt-bar.clip-start {
+  border-left-style: dotted;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+.gantt-bar.clip-end {
+  border-right-style: dotted;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.gantt-fill {
+  position: absolute;
+  left: 0;
+  height: 3px;
+}
+.gantt-fill-alloc {
+  bottom: 3px;
+  background: var(--bar-allocated);
+}
+.gantt-fill-logged {
+  bottom: 0;
+  background: var(--bar-logged);
+}
+.gantt-bar-text {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  padding: 0 0.35rem 3px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gantt-slotspan {
+  z-index: 1;
+  align-self: end;
+  height: 3px;
+  margin-bottom: 1px;
+  border-radius: 2px;
+  background: var(--bar-allocated);
+  opacity: 0.75;
+}
+.gantt-group-bar {
+  z-index: 2;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--color-muted);
+  opacity: 0.7;
+}
+.gantt-milestone {
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  justify-self: start;
+  margin-left: -6px;
+  white-space: nowrap;
+}
+.gantt-milestone .diamond {
+  width: 12px;
+  height: 12px;
+  transform: rotate(45deg);
+  background: var(--color-warning);
+  border: 1px solid var(--color-surface);
+}
+.gantt-milestone.done .diamond {
+  background: var(--color-success);
+}
+.gantt-milestone-name {
+  padding: 0 0.25rem;
+  border-radius: 3px;
+  background: var(--color-surface);
+  font-size: 0.72rem;
+}
+.swatch-gantt-alloc {
+  background: var(--bar-allocated);
+}
+.swatch-gantt-logged {
+  background: var(--bar-logged);
+}
+.swatch-gantt-excess {
+  background: var(--bar-excess);
+}
+.swatch-gantt-slots {
+  border-style: dashed;
+}
+.swatch-gantt-slotspan {
+  height: 4px;
+  background: var(--bar-allocated);
+  opacity: 0.75;
+}
+
+/* ----- Kanban ----- */
+.kanban-board {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(215px, 1fr));
+  gap: 0.75rem;
+  align-items: start;
+  overflow-x: auto;
+  padding-bottom: 0.5rem;
+}
+.kanban-column {
+  min-height: 160px;
+  padding: 0.6rem;
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+.kanban-column.drag-over {
+  background: var(--color-primary-soft);
+  outline: 2px dashed var(--color-primary);
+  outline-offset: -2px;
+}
+.kanban-column-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 0 0.55rem;
+}
+.kanban-cards {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.kanban-card {
+  display: grid;
+  gap: 0.3rem;
+  padding: 0.55rem 0.65rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow);
+}
+.kanban-card p {
+  margin: 0;
+}
+.kanban-card.draggable {
+  cursor: grab;
+}
+.kanban-card.draggable:hover {
+  border-color: var(--color-primary);
+}
+.kanban-card.is-busy {
+  opacity: 0.6;
+}
+.kanban-card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.3rem;
+  font-weight: 600;
+}
+.kanban-card .badge {
+  margin-left: 0;
+}
+.kanban-status select,
+.select-inline {
+  width: 100%;
+  font: inherit;
+  font-size: 0.85rem;
+}
+.select-inline {
+  width: auto;
+}
+.lock-inline {
+  margin-left: 0.25rem;
+}
+
+/* ----- Carico risorse (mappa di calore) ----- */
+.heat-wrap {
+  max-height: calc(100vh - var(--header-h) - 14rem);
+}
+.heat-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.8rem;
+}
+.heat-table th,
+.heat-table td {
+  padding: 0;
+  border-bottom: 1px solid var(--cell-line);
+  border-right: 1px solid var(--cell-line);
+}
+.heat-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  padding: 0.4rem 0.4rem;
+  background: var(--color-surface);
+  color: var(--color-muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-align: center;
+  text-transform: capitalize;
+  white-space: nowrap;
+}
+.heat-table .heat-resource {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  min-width: 170px;
+  padding: 0.35rem 0.6rem;
+  background: var(--color-surface);
+  text-align: left;
+  font-weight: 600;
+}
+.heat-table thead .heat-resource {
+  z-index: 4;
+}
+.heat-resource a {
+  color: var(--color-text);
+  text-decoration: none;
+}
+.heat-resource .badge {
+  margin-left: 0.4rem;
+}
+.heat-cell a {
+  display: grid;
+  min-width: 64px;
+  height: 100%;
+  padding: 0.3rem 0.35rem;
+  color: var(--color-text);
+  text-align: center;
+  text-decoration: none;
+  line-height: 1.2;
+}
+.heat-cell a:hover {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+.heat-value {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.heat-capacity,
+.heat-pct {
+  font-size: 0.7rem;
+  color: var(--color-muted);
+  font-variant-numeric: tabular-nums;
+}
+.heat-total {
+  min-width: 90px;
+  padding: 0.3rem 0.5rem !important;
+  text-align: center;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.heat-idle {
+  background: var(--color-surface-2);
+}
+.heat-low {
+  background: var(--heat-low);
+}
+.heat-mid {
+  background: var(--heat-mid);
+}
+.heat-high {
+  background: var(--heat-high);
+}
+.heat-over {
+  background: var(--heat-over);
+}
+.swatch.heat-idle,
+.swatch.heat-low,
+.swatch.heat-mid,
+.swatch.heat-high,
+.swatch.heat-over {
+  border: 1px solid var(--color-border-strong);
+}
+
+/* ----- Avvisi ----- */
+.alert-groups {
+  display: grid;
+  gap: 0.85rem;
+}
+.alert-group-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 0.5rem;
+}
+.alert-list {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.alert-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  padding: 0.5rem 0.65rem;
+  border-left: 4px solid var(--color-warning);
+  border-radius: var(--radius-sm);
+  background: var(--color-warning-soft);
+}
+.alert-item.alert-danger {
+  border-left-color: var(--color-danger);
+  background: var(--color-danger-soft);
+}
+.alert-item .icon {
+  margin-top: 0.15rem;
+  color: var(--color-warning);
+}
+.alert-item.alert-danger .icon {
+  color: var(--color-danger);
+}
+.alert-body {
+  min-width: 0;
+}
+.alert-body p {
+  margin: 0;
+}
+.alert-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.9rem;
+  margin-top: 0.15rem !important;
+}
+
+/* ----- Revisione attività e annotazioni ----- */
+.review-table th[scope='row'] {
+  font-weight: 600;
+  text-align: left;
+}
+.review-table .sort-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.review-table .row-excess {
+  box-shadow: inset 3px 0 0 var(--bar-excess);
+}
+.annotation-text {
+  margin: 0.4rem 0 0;
+  padding: 0.5rem 0.7rem;
+  border-left: 3px solid var(--color-primary);
+  background: var(--color-surface-2);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+}
+.annotation-editor textarea {
+  width: 100%;
+  font: inherit;
+}
+.annotation-list .card {
+  display: grid;
+  gap: 0.4rem;
+}
+
+/* ----- Mappa ----- */
+.map-container {
+  z-index: 0;
+  height: 440px;
+  margin-bottom: 0.5rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+.map-container .leaflet-popup-content {
+  margin: 0.6rem 0.8rem;
+  color: #1b2430;
+  font-family: var(--font);
+}
+.map-container .leaflet-popup-content a {
+  color: #1d4ed8;
+}
+.map-popup p {
+  margin: 0 0 0.25rem;
+}
+.map-popup ul {
+  margin: 0 0 0.35rem;
+  padding-left: 1.1rem;
+}
+.map-plant-icon {
+  width: 20px;
+  height: 20px;
+  border: 2px solid #fff;
+  border-radius: 4px;
+  background: var(--chart-paused);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.5);
+}
+.map-list-title {
+  margin: 1rem 0 0.4rem;
+}
+.link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-primary);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* ----- Calendario controlli ----- */
+.cal-type-task_due {
+  --type-c: var(--chart-open);
+}
+.cal-type-milestone {
+  --type-c: var(--chart-paused);
+}
+.cal-type-meeting {
+  --type-c: var(--chart-in-progress);
+}
+.cal-type-absence {
+  --type-c: var(--color-danger);
+}
+.cal-type-travel {
+  --type-c: var(--cell-travel);
+}
+.cal-type-holiday {
+  --type-c: var(--chart-completed);
+}
+.calendar-types {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1rem;
+  margin: 0 0 0.6rem;
+  padding: 0;
+  border: 0;
+}
+.cal-type {
+  padding-left: 0.5rem;
+  border-left: 4px solid var(--type-c);
+}
+.calendar-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  background: var(--color-surface);
+}
+.calendar-table th {
+  padding: 0.4rem;
+  border: 1px solid var(--cell-line-strong);
+  color: var(--color-muted);
+  font-size: 0.75rem;
+  text-transform: capitalize;
+}
+.cal-cell {
+  position: relative;
+  height: 112px;
+  padding: 2px 3px;
+  vertical-align: top;
+  border: 1px solid var(--cell-line-strong);
+}
+.cal-cell.outside {
+  background: var(--cell-nonworking);
+}
+.cal-cell.outside .cal-day-number {
+  color: var(--color-muted);
+}
+.cal-cell.is-today {
+  background: var(--cell-today);
+}
+.cal-cell.is-selected {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+.cal-day-number {
+  display: inline-block;
+  min-width: 1.6rem;
+  padding: 0 0.3rem;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.cal-cell.is-today .cal-day-number {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+.cal-items {
+  display: grid;
+  gap: 2px;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.cal-chip,
+.cal-more {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  padding: 1px 4px;
+  border: 0;
+  font: inherit;
+  font-size: 0.72rem;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.cal-chip {
+  border-left: 3px solid var(--type-c);
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--type-c) 16%, var(--color-surface));
+  color: var(--color-text);
+}
+.cal-chip.done {
+  opacity: 0.6;
+  text-decoration: line-through;
+}
+.cal-more {
+  background: none;
+  color: var(--color-primary);
+}
+.cal-count {
+  display: none;
+}
+.day-panel {
+  margin-top: 0.85rem;
+}
+.day-list {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cal-badge {
+  display: inline-block;
+  padding: 0 0.45rem;
+  border-left: 4px solid var(--type-c);
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--type-c) 16%, var(--color-surface));
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+/* ----- Responsive delle viste ----- */
+@media (max-width: 900px) {
+  .widget-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .gantt {
+    --label-w: 150px;
+  }
+  .gantt-label {
+    flex-wrap: wrap;
+  }
+  .gantt-task-link {
+    flex: 1 1 100%;
+  }
+  .gantt-scroll {
+    max-height: none;
+  }
+}
+@media (max-width: 640px) {
+  .widget-chart-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .kanban-board {
+    grid-template-columns: repeat(5, 82vw);
+    scroll-snap-type: x proximity;
+  }
+  .kanban-column {
+    scroll-snap-align: start;
+  }
+  .map-container {
+    height: 320px;
+  }
+  .cal-cell {
+    height: 58px;
+    padding: 1px;
+  }
+  .cal-items {
+    display: none;
+  }
+  .cal-count {
+    display: inline-block;
+    min-width: 1.1rem;
+    margin-left: 0.15rem;
+    border-radius: 999px;
+    background: var(--color-primary);
+    color: var(--color-on-primary);
+    font-size: 0.68rem;
+    font-weight: 700;
+    line-height: 1.1rem;
+    text-align: center;
+  }
+  .heat-table .heat-resource {
+    min-width: 110px;
+  }
+}

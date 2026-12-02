@@ -1,0 +1,541 @@
+// Modelli tipizzati che rispecchiano il JSON (snake_case) dell'API /api/v1 (backend/src/lib/serializers.ts).
+
+export type ISODate = string; // "YYYY-MM-DD"
+export type ISOTime = string; // "HH:MM"
+export type Timestamp = string;
+
+export const ROLES = ['admin', 'project_manager', 'department_manager', 'resource'] as const;
+export type Role = (typeof ROLES)[number];
+
+export const ACTIONS = ['read', 'create', 'update', 'delete', 'approve', 'export'] as const;
+export type PermissionAction = (typeof ACTIONS)[number];
+
+export interface User {
+  id: number;
+  email: string;
+  role: Role;
+  resource_id: number | null;
+  is_active: boolean;
+  failed_attempts: number;
+  locked_until: Timestamp | null;
+  last_login: Timestamp | null;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+
+export interface PermissionRow {
+  role: Role;
+  resource_key: string;
+  can_read: boolean;
+  can_create: boolean;
+  can_update: boolean;
+  can_delete: boolean;
+  can_approve: boolean;
+  can_export: boolean;
+  data_scope: string | null;
+}
+
+export interface ResourceType {
+  id: number;
+  name: string;
+  color: string | null;
+  description: string | null;
+  permission_key: string;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+
+export interface Client {
+  id: number;
+  name: string;
+  contacts: unknown;
+  notes: string | null;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+
+export interface ClientAddress {
+  id: number;
+  client_id: number;
+  label: string | null;
+  address: string;
+  city: string | null;
+  postal_code: string | null;
+  country: string | null;
+  lat: number | null;
+  lng: number | null;
+  notes: string | null;
+}
+
+export type PlantType = 'sede_aziendale' | 'cliente';
+
+export interface Plant {
+  id: number;
+  type: PlantType;
+  client_id: number | null;
+  name: string;
+  address: string | null;
+  lat: number | null;
+  lng: number | null;
+  notes: string | null;
+}
+
+export interface Resource {
+  id: number;
+  first_name: string;
+  last_name: string;
+  resource_type_id: number;
+  role_label: string | null;
+  department: string | null;
+  color: string | null;
+  icon: string | null;
+  hidden: boolean;
+  sort_order: number;
+  hours_per_day: number;
+  /** 0 = domenica ... 6 = sabato */
+  working_days: number[];
+}
+
+export const ABSENCE_TYPES = ['ferie', 'malattia', 'permesso', 'altro'] as const;
+export type AbsenceType = (typeof ABSENCE_TYPES)[number];
+
+export interface Absence {
+  id: number;
+  resource_id: number;
+  start_date: ISODate;
+  end_date: ISODate;
+  type: AbsenceType;
+  approved: boolean;
+  requested_by: number | null;
+  approved_by: number | null;
+  notes: string | null;
+}
+
+export interface Permit {
+  id: number;
+  resource_id: number;
+  date: ISODate;
+  start_time: ISOTime;
+  end_time: ISOTime;
+  approved: boolean;
+  requested_by: number | null;
+  approved_by: number | null;
+  notes: string | null;
+}
+
+export interface TravelBlock {
+  id: number;
+  resource_id: number;
+  start_date: ISODate;
+  end_date: ISODate;
+  notes: string | null;
+}
+
+export type LeaveStatus = 'pending' | 'approved' | 'rejected';
+
+export interface LeaveRequest {
+  id: number;
+  resource_id: number;
+  requested_by: number;
+  type: AbsenceType;
+  start_date: ISODate;
+  end_date: ISODate | null;
+  start_time: ISOTime | null;
+  end_time: ISOTime | null;
+  status: LeaveStatus;
+  notes: string | null;
+  admin_notes: string | null;
+  created_at: Timestamp;
+}
+
+export interface LeaveDecision {
+  leave_request: LeaveRequest;
+  absence: Absence | null;
+  permit: Permit | null;
+}
+
+export interface NationalHoliday {
+  date: ISODate;
+  name: string;
+}
+
+export interface NationalHolidays {
+  country: string;
+  year: number;
+  holidays: NationalHoliday[];
+}
+
+export interface LocalHoliday {
+  id: number;
+  country_code: string | null;
+  plant_id: number | null;
+  date: ISODate;
+  name: string;
+}
+
+export interface TemplateTask {
+  name: string;
+  description?: string | null;
+  planned_hours?: number;
+  location_type?: LocationType;
+  time_slot_start?: ISOTime | null;
+  time_slot_end?: ISOTime | null;
+  flexible_date?: boolean;
+  saturday_work?: boolean;
+  sunday_work?: boolean;
+  holiday_work?: boolean;
+  annotation?: string | null;
+  notes?: string | null;
+}
+
+export interface TemplateMilestone {
+  name: string;
+  offset_days?: number;
+  notes?: string | null;
+}
+
+export interface Template {
+  id: number;
+  name: string;
+  description: string | null;
+  tasks: TemplateTask[];
+  milestones: TemplateMilestone[];
+}
+
+export type ProjectStatus = 'open' | 'closed';
+
+export interface Project {
+  id: number;
+  client_id: number | null;
+  project_manager_id: number | null;
+  name: string;
+  description: string | null;
+  code: string | null;
+  start_date: ISODate | null;
+  end_date: ISODate | null;
+  status: ProjectStatus;
+  notes: string | null;
+  general_info: string | null;
+  sort_order: number;
+  /** Calcolate dal backend come somma sui task del progetto */
+  planned_hours: number;
+  logged_hours: number;
+  remaining_hours: number;
+}
+
+export interface Revision {
+  id: number;
+  project_id: number;
+  code: string;
+  title: string | null;
+  notes: string | null;
+}
+
+export interface Milestone {
+  id: number;
+  project_id: number;
+  name: string;
+  date: ISODate;
+  notes: string | null;
+  completed: boolean;
+}
+
+export const TASK_STATUSES = ['open', 'in_progress', 'completed', 'paused', 'cancelled'] as const;
+export type TaskStatus = (typeof TASK_STATUSES)[number];
+
+export const LOCATION_TYPES = ['sede', 'cliente', 'remoto'] as const;
+export type LocationType = (typeof LOCATION_TYPES)[number];
+
+export interface Task {
+  id: number;
+  project_id: number;
+  revision_id: number | null;
+  task_owner_id: number | null;
+  name: string;
+  description: string | null;
+  start_date: ISODate | null;
+  due_date: ISODate | null;
+  time_slot_start: ISOTime | null;
+  time_slot_end: ISOTime | null;
+  planned_hours: number;
+  logged_hours: number;
+  remaining_hours: number;
+  completion_pct: number;
+  allocated_hours: number;
+  unallocated_hours: number;
+  over_planned: boolean;
+  excess_hours: number;
+  status: TaskStatus;
+  location_type: LocationType;
+  address_id: number | null;
+  plant_id: number | null;
+  flexible_date: boolean;
+  saturday_work: boolean;
+  sunday_work: boolean;
+  holiday_work: boolean;
+  annotation: string | null;
+  notes: string | null;
+  linked_milestone_id: number | null;
+  start_linked_to: number | null;
+  end_linked_to: number | null;
+  sort_order: number;
+}
+
+export interface Slot {
+  id: number;
+  task_id: number;
+  resource_id: number;
+  start_date: ISODate;
+  end_date: ISODate;
+  allocated_hours: number;
+  load_pct: number;
+  allow_saturday: boolean;
+  allow_sunday: boolean;
+  allow_holidays: boolean;
+  notes: string | null;
+}
+
+export interface SlotIssue {
+  code: string;
+  message: string;
+  dates?: ISODate[];
+  slot_ids?: number[];
+}
+
+export interface SlotWriteResult {
+  slot: Slot;
+  task: Task;
+  usable_days: number;
+  capacity_hours: number;
+  warnings: SlotIssue[];
+}
+
+export interface SlotEvaluation {
+  usable_days: number;
+  capacity_hours: number;
+  errors: SlotIssue[];
+  warnings: SlotIssue[];
+  allocated_hours: number;
+}
+
+export interface TimeLog {
+  id: number;
+  task_id: number;
+  resource_id: number;
+  slot_id: number | null;
+  date: ISODate;
+  hours: number;
+  notes: string | null;
+  created_by: number;
+}
+
+export interface TimeLogWriteResult {
+  time_log: TimeLog;
+  task: Task;
+}
+
+export interface DeletedWithTask {
+  deleted: true;
+  task: Task;
+}
+
+// ---------- Sotto-moduli del progetto (Fase 5) ----------
+
+export interface Intervention {
+  id: number;
+  project_id: number;
+  resource_id: number | null;
+  date: ISODate;
+  description: string;
+  hours: number | null;
+  notes: string | null;
+}
+
+export const ISSUE_SOURCES = ['client', 'internal'] as const;
+export type IssueSource = (typeof ISSUE_SOURCES)[number];
+export const ISSUE_SEVERITIES = ['bassa', 'media', 'alta', 'critica'] as const;
+export type IssueSeverity = (typeof ISSUE_SEVERITIES)[number];
+export const ISSUE_STATUSES = ['aperta', 'in-corso', 'chiusa'] as const;
+export type IssueStatus = (typeof ISSUE_STATUSES)[number];
+
+export interface Issue {
+  id: number;
+  project_id: number;
+  title: string;
+  description: string | null;
+  source: IssueSource;
+  severity: IssueSeverity;
+  status: IssueStatus;
+  assigned_to_user_id: number | null;
+  linked_task_id: number | null;
+  due_date: ISODate | null;
+}
+
+export interface IssueTaskResult {
+  issue: Issue;
+  task: Task;
+}
+
+/** Il backend conserva solo i metadati: file_url è un riferimento (URL http/https/file o percorso), non un file. */
+export interface Attachment {
+  id: number;
+  project_id: number | null;
+  task_id: number | null;
+  title: string;
+  file_name: string | null;
+  file_url: string | null;
+  notes: string | null;
+  uploaded_by: number;
+  created_at: Timestamp;
+}
+
+export interface Meeting {
+  id: number;
+  project_id: number | null;
+  title: string;
+  date: ISODate;
+  start_time: ISOTime | null;
+  end_time: ISOTime | null;
+  recurrent: boolean;
+  /** 0 = domenica ... 6 = sabato (solo riunioni ricorrenti) */
+  day_of_week: number | null;
+  agenda: string | null;
+  minutes: string | null;
+  notes: string | null;
+  resource_ids: number[];
+}
+
+export interface OfferLine {
+  id: number;
+  offer_id: number;
+  phase: string;
+  estimated_hours: number;
+  unit_cost: number;
+  sort_order: number;
+  notes: string | null;
+}
+
+export interface Offer {
+  id: number;
+  project_id: number;
+  title: string;
+  notes: string | null;
+  total_hours: number;
+  total_cost: number;
+  lines: OfferLine[];
+  created_at: Timestamp;
+}
+
+export interface ProjectUpdate {
+  id: number;
+  project_id: number;
+  author_id: number;
+  title: string;
+  content: string | null;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+
+export interface CommentMention {
+  user_id: number;
+  email: string;
+}
+
+export interface TaskComment {
+  id: number;
+  task_id: number;
+  author_id: number;
+  author_email: string;
+  content: string;
+  mentions: CommentMention[];
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+
+export interface NotificationItem {
+  id: number;
+  user_id: number;
+  type: string;
+  /** Testo in inglese generato dal backend: la UI lo localizza in base a `type`. */
+  message: string;
+  link: string | null;
+  is_read: boolean;
+  created_at: Timestamp;
+}
+
+export interface EmailPayload {
+  subject: string;
+  recipients: string[];
+  html: string;
+}
+
+// ---------- Avvisi (GET /utils/warnings) ----------
+
+interface WarningTaskBase {
+  task_id: number;
+  task_name: string;
+  project_id: number;
+  project_name: string;
+  status: TaskStatus;
+  task_owner_id: number | null;
+}
+
+export interface ImminentDeadlineWarning extends WarningTaskBase {
+  due_date: ISODate;
+  /** Negativo se scaduto. */
+  days_left: number;
+  overdue: boolean;
+  remaining_hours: number;
+}
+
+export interface OverPlannedWarning extends WarningTaskBase {
+  planned_hours: number;
+  logged_hours: number;
+  excess_hours: number;
+}
+
+export type SlotConflictType = 'SLOT_OVERLAP' | 'RESOURCE_OVERLOAD';
+
+export interface SlotConflictWarning {
+  type: SlotConflictType;
+  resource_id: number;
+  resource_name: string;
+  dates: ISODate[];
+  slot_ids: number[];
+}
+
+export interface TravelConflictWarning {
+  resource_id: number;
+  resource_name: string;
+  slot_id: number;
+  task_id: number;
+  task_name: string;
+  dates: ISODate[];
+}
+
+export interface Warnings {
+  generated_at: Timestamp;
+  from: ISODate;
+  to: ISODate;
+  days: number;
+  imminent_deadlines: ImminentDeadlineWarning[];
+  over_planned_tasks: OverPlannedWarning[];
+  slot_conflicts: SlotConflictWarning[];
+  travel_conflicts: TravelConflictWarning[];
+}
+
+export interface CountrySetting {
+  key: string;
+  value: string;
+  is_default: boolean;
+  updated_at: Timestamp | null;
+}
+
+/** Dump JSON di GET /export (formato versionato, vedi backend/src/services/dataTransfer.ts). */
+export interface ExportDump {
+  format: string;
+  version: number;
+  [key: string]: unknown;
+}
+
+export type ImportSummary = Record<string, number>;

@@ -98,7 +98,7 @@ function mergeRefs(body: TaskBody, current?: Task): TaskRefs {
   };
 }
 
-async function nextTaskSortOrder(db: Db, projectId: number): Promise<number> {
+export async function nextTaskSortOrder(db: Db, projectId: number): Promise<number> {
   const { _max } = await db.task.aggregate({ where: { projectId }, _max: { sortOrder: true } });
   return (_max.sortOrder ?? -1) + 1;
 }

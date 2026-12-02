@@ -1,20 +1,30 @@
 import type {
   Absence,
   AllocationSlot,
+  Attachment,
   Client,
   ClientAddress,
+  ClientIssue,
   LeaveRequest,
   LocalHoliday,
+  Meeting,
+  MeetingResource,
   Milestone,
+  Notification,
+  Offer,
+  OfferLine,
   Permit,
   Plant,
   Project,
+  ProjectIntervention,
   ProjectRevision,
+  ProjectUpdate,
   Resource,
   ResourceTravelBlock,
   ResourceType,
   RolePermission,
   Task,
+  TaskComment,
   Template,
   TimeLog,
   User,
@@ -345,5 +355,143 @@ export function serializeTimeLog(log: TimeLog) {
     created_by: log.createdBy,
     created_at: log.createdAt,
     updated_at: log.updatedAt,
+  };
+}
+
+export function serializeIntervention(item: ProjectIntervention) {
+  return {
+    id: item.id,
+    project_id: item.projectId,
+    resource_id: item.resourceId,
+    date: day(item.date),
+    description: item.description,
+    hours: item.hours,
+    notes: item.notes,
+    created_at: item.createdAt,
+    updated_at: item.updatedAt,
+  };
+}
+
+export function serializeIssue(issue: ClientIssue) {
+  return {
+    id: issue.id,
+    project_id: issue.projectId,
+    title: issue.title,
+    description: issue.description,
+    source: issue.source,
+    severity: issue.severity,
+    status: issue.status === 'in_corso' ? 'in-corso' : issue.status,
+    assigned_to_user_id: issue.assignedToUserId,
+    linked_task_id: issue.linkedTaskId,
+    due_date: day(issue.dueDate),
+    created_at: issue.createdAt,
+    updated_at: issue.updatedAt,
+  };
+}
+
+export function serializeAttachment(attachment: Attachment) {
+  return {
+    id: attachment.id,
+    project_id: attachment.projectId,
+    task_id: attachment.taskId,
+    title: attachment.title,
+    file_name: attachment.fileName,
+    file_url: attachment.fileUrl,
+    notes: attachment.notes,
+    uploaded_by: attachment.uploadedBy,
+    created_at: attachment.createdAt,
+    updated_at: attachment.updatedAt,
+  };
+}
+
+export function serializeProjectUpdate(update: ProjectUpdate) {
+  return {
+    id: update.id,
+    project_id: update.projectId,
+    author_id: update.authorId,
+    title: update.title,
+    content: update.content,
+    created_at: update.createdAt,
+    updated_at: update.updatedAt,
+  };
+}
+
+export function serializeOfferLine(line: OfferLine) {
+  return {
+    id: line.id,
+    offer_id: line.offerId,
+    phase: line.phase,
+    estimated_hours: line.estimatedHours,
+    unit_cost: line.unitCost.toNumber(),
+    sort_order: line.sortOrder,
+    notes: line.notes,
+    created_at: line.createdAt,
+    updated_at: line.updatedAt,
+  };
+}
+
+/** Totali dell'offerta: ore stimate e costo (somma di estimated_hours × unit_cost delle righe). */
+export function serializeOffer(offer: Offer, lines: OfferLine[]) {
+  return {
+    id: offer.id,
+    project_id: offer.projectId,
+    title: offer.title,
+    notes: offer.notes,
+    total_hours: round2(lines.reduce((sum, line) => sum + line.estimatedHours, 0)),
+    total_cost: round2(lines.reduce((sum, line) => sum + line.estimatedHours * line.unitCost.toNumber(), 0)),
+    lines: lines.map(serializeOfferLine),
+    created_at: offer.createdAt,
+    updated_at: offer.updatedAt,
+  };
+}
+
+export function serializeMeeting(meeting: Meeting & { participants: Pick<MeetingResource, 'resourceId'>[] }) {
+  return {
+    id: meeting.id,
+    project_id: meeting.projectId,
+    title: meeting.title,
+    date: day(meeting.date),
+    start_time: time(meeting.startTime),
+    end_time: time(meeting.endTime),
+    recurrent: meeting.recurrent,
+    day_of_week: meeting.dayOfWeek,
+    agenda: meeting.agenda,
+    minutes: meeting.minutes,
+    notes: meeting.notes,
+    resource_ids: meeting.participants.map((p) => p.resourceId).sort((a, b) => a - b),
+    created_at: meeting.createdAt,
+    updated_at: meeting.updatedAt,
+  };
+}
+
+export function serializeComment(
+  comment: TaskComment & {
+    author: Pick<User, 'id' | 'email'>;
+    mentions: { user: Pick<User, 'id' | 'email'> }[];
+  },
+) {
+  return {
+    id: comment.id,
+    task_id: comment.taskId,
+    author_id: comment.authorId,
+    author_email: comment.author.email,
+    content: comment.content,
+    mentions: comment.mentions
+      .map((mention) => ({ user_id: mention.user.id, email: mention.user.email }))
+      .sort((a, b) => a.user_id - b.user_id),
+    created_at: comment.createdAt,
+    updated_at: comment.updatedAt,
+  };
+}
+
+export function serializeNotification(notification: Notification) {
+  return {
+    id: notification.id,
+    user_id: notification.userId,
+    type: notification.type,
+    message: notification.message,
+    link: notification.link,
+    is_read: notification.isRead,
+    created_at: notification.createdAt,
   };
 }

@@ -23,3 +23,8 @@ Thumbs.db
 
 # Test database (embedded PostgreSQL)
 .test-db/
+
+# Local dev / e2e embedded PostgreSQL data
+.dev-db/
+.e2e-db/
+

@@ -1,11 +1,12 @@
 import 'dotenv/config';
-import { createApp } from './app';
 import { loadEnv } from './config/env';
+import { createApp } from './app';
+import { createHttpServer } from './http';
 import { logger } from './lib/logger';
 
 const env = loadEnv();
 const app = createApp();
 
-app.listen(env.PORT, () => {
-  logger.info(`API server listening on port ${env.PORT} (prefix /api/v1)`);
+createHttpServer(app).listen(env.PORT, () => {
+  logger.info(`API server listening on port ${env.PORT} (prefix /api/v1, WebSocket /api/v1/ws)`);
 });
