@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import { z } from 'zod';
+import { DURATION_PATTERN } from '../lib/duration';
 
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -7,14 +8,23 @@ const envSchema = z.object({
   DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
   JWT_ACCESS_SECRET: z.string().min(1, 'JWT_ACCESS_SECRET is required'),
   JWT_REFRESH_SECRET: z.string().min(1, 'JWT_REFRESH_SECRET is required'),
-  JWT_ACCESS_TTL: z.string().default('15m'),
-  JWT_REFRESH_TTL: z.string().default('7d'),
+  JWT_ACCESS_TTL: z.string().regex(DURATION_PATTERN, 'Use a duration such as 15m').default('15m'),
+  JWT_REFRESH_TTL: z.string().regex(DURATION_PATTERN, 'Use a duration such as 7d').default('7d'),
   BCRYPT_COST: z.coerce.number().int().min(12).default(12),
+  // Blocco temporaneo dopo LOGIN_MAX_ATTEMPTS tentativi falliti consecutivi
+  LOGIN_MAX_ATTEMPTS: z.coerce.number().int().min(1).default(5),
+  LOGIN_LOCK_MINUTES: z.coerce.number().int().min(1).default(15),
+  // Flag Secure del cookie di refresh: se assente vale true solo con NODE_ENV=production
+  COOKIE_SECURE: z.enum(['true', 'false']).optional(),
   CORS_ORIGIN: z.string().default('http://localhost:5173'),
   LOG_LEVEL: z.enum(['error', 'warn', 'info', 'http', 'verbose', 'debug', 'silly']).default('info'),
 });
 
 export type Env = z.infer<typeof envSchema>;
+
+export function isCookieSecure(env: Pick<Env, 'NODE_ENV' | 'COOKIE_SECURE'>): boolean {
+  return env.COOKIE_SECURE !== undefined ? env.COOKIE_SECURE === 'true' : env.NODE_ENV === 'production';
+}
 
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   const parsed = envSchema.safeParse(source);

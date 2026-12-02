@@ -2,7 +2,7 @@
 
 ## Stato Avanzamento
 - [x] **Fase 1:** Setup progetto, struttura repository e Schema Database
-- [ ] **Fase 2:** Autenticazione, Gestione Utenti e Permessi Dinamici
+- [x] **Fase 2:** Autenticazione, Gestione Utenti e Permessi Dinamici
 - [ ] **Fase 3:** Core Backend – Anagrafiche, Progetti, Task, Slot e Consuntivo
 - [ ] **Fase 4:** Core Frontend – Navigazione, Permessi UI, Gerarchia Progetti e Slot Drag-and-Drop
 - [ ] **Fase 5:** Sotto-moduli Progetto, Viste Avanzate, Reportistica, Notifiche e Guida Utente

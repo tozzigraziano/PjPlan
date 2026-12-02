@@ -18,8 +18,9 @@
 ## 4. Comandi e Convenzioni
 - **Comandi:**
   - Setup: `npm run install:all` (oppure `npm install` in `backend/` e in `frontend/`); copia `backend/.env.example` in `backend/.env` e imposta i valori.
-  - Backend (`cd backend`): `npm run build` (tsc), `npm run lint` (tsc --noEmit), `npm test` (vitest), `npm run dev` (tsx watch), `npm start` (node dist/server.js).
-  - Prisma (`cd backend`): `npm run prisma:validate` (`npx prisma validate`), `npm run prisma:generate` (`npx prisma generate`), `npm run prisma:migrate` (`npx prisma migrate dev`, richiede PostgreSQL raggiungibile via `DATABASE_URL`).
+  - Backend (`cd backend`): `npm run build` (tsc), `npm run lint` (tsc su `src`, `tests` e `prisma/seed.ts`, senza emit), `npm test` (vitest: test unitari + integrazione), `npm run dev` (tsx watch), `npm start` (node dist/server.js).
+  - Test di integrazione: `npm test` avvia da solo un PostgreSQL reale (pacchetto `embedded-postgres`, senza Docker né DB installato) in `tests/global-setup.ts` su una porta libera, applica lo schema con `prisma db push` e lo elimina a fine run (dati temporanei in `backend/.test-db/`, ignorata da git). Non serve configurare `DATABASE_URL`; i file di test girano in sequenza perché condividono il DB. Dopo ogni modifica a `schema.prisma` esegui `npm run prisma:generate`.
+  - Prisma (`cd backend`): `npm run prisma:validate` (`npx prisma validate`), `npm run prisma:generate` (`npx prisma generate`), `npm run prisma:migrate` (`npx prisma migrate dev`, richiede PostgreSQL raggiungibile via `DATABASE_URL`; la Fase 2 ha aggiunto la tabella `refresh_tokens`, quindi serve una nuova migrazione), `npm run prisma:seed` (`prisma db seed`: idempotente, crea l'admin `ADMIN_EMAIL`/`ADMIN_PASSWORD` — default di sviluppo `admin@example.com` / `ChangeMe!2026`, da cambiare subito — e i permessi di default dei 4 ruoli).
   - Frontend (`cd frontend`): `npm run build` (tsc -b && vite build), `npm run lint` (oxlint), `npm run dev` (Vite, proxy `/api` → `http://localhost:3000`), `npm run preview`.
   - Root: `npm run build`, `npm run lint`, `npm test` eseguono i rispettivi script su backend e frontend.
   - Assicurati di seguire le istruzioni presenti in `docs/project-specs.md` per eventuali comandi specifici del progetto.
