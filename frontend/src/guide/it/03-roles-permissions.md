@@ -52,13 +52,13 @@ Ogni sezione ha una chiave. La tabella spiega cosa controlla e a quali azioni si
 | `templates` | Template | Template di progetto |
 | `interventions` | Interventi | Interventi eseguiti sul progetto |
 | `issues` | Segnalazioni cliente | Segnalazioni e loro collegamento ai task |
-| `attachments` | Allegati | Allegati (collegamenti) di progetto e task |
+| `attachments` | Allegati | Allegati di progetto e task: file caricati sul server e collegamenti |
 | `meetings` | Riunioni | Minute delle riunioni |
 | `offers` | Offerte | Offerte e righe offerta |
 | `project_updates` | Aggiornamenti progetto | Aggiornamenti di progetto |
 | `task_comments` | Commenti task | Commenti ai task e @menzioni |
 | `notifications` | Notifiche | Campanella; la modifica permette di segnare come lette |
-| `settings` | Impostazioni | Paese predefinito delle festività (la modifica è riservata, di norma, all'amministratore) |
+| `settings` | Impostazioni | Pagina «Impostazioni applicazione» (allegati) e paese predefinito delle festività (la modifica è riservata, di norma, all'amministratore) |
 | `import_export` | Import/Export | Pagina Import/Export: «Esportazione» = esporta JSON, «Creazione» = importa |
 
 ## Tipi risorsa e chiavi `resource_type:<id>` {#resource-types}

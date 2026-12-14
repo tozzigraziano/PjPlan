@@ -3,6 +3,8 @@ import { api } from './http';
 import type {
   Absence,
   Attachment,
+  AppSetting,
+  AttachmentsConfig,
   Client,
   ClientAddress,
   CountrySetting,
@@ -26,6 +28,7 @@ import type {
   Permit,
   Plant,
   Project,
+  ProjectResource,
   ProjectUpdate,
   Resource,
   ResourceType,
@@ -41,6 +44,7 @@ import type {
   TravelBlock,
   User,
   Warnings,
+  CalculateDatesResult,
 } from './types';
 
 type Body = Record<string, unknown>;
@@ -154,6 +158,8 @@ export const projectsApi = {
   create: (body: Body) => api.post<Project>('/projects', body),
   update: (id: number, body: Body) => api.put<Project>(`/projects/${id}`, body),
   remove: (id: number) => api.del<Deleted>(`/projects/${id}`),
+  copy: (id: number, body: Body) => api.post<Project>(`/projects/${id}/copy`, body),
+  resources: (id: number) => api.get<ProjectResource[]>(`/projects/${id}/resources`),
   revisions: (id: number) => api.get<Revision[]>(`/projects/${id}/revisions`),
   createRevision: (id: number, body: Body) => api.post<Revision>(`/projects/${id}/revisions`, body),
   updateRevision: (id: number, childId: number, body: Body) =>
@@ -213,14 +219,20 @@ export const issuesApi = {
 export const attachmentsApi = {
   list: (projectId: number, taskId?: number) =>
     api.get<Attachment[]>(`/projects/${projectId}/attachments`, taskId ? { task_id: taskId } : undefined),
-  create: (projectId: number, body: Body) => api.post<Attachment>(`/projects/${projectId}/attachments`, body),
-  update: (projectId: number, id: number, body: Body) =>
+  /** `body` è JSON oppure FormData (campi di testo + `file`) per caricare un file. */
+  create: (projectId: number, body: Body | FormData) => api.post<Attachment>(`/projects/${projectId}/attachments`, body),
+  update: (projectId: number, id: number, body: Body | FormData) =>
     api.put<Attachment>(`/projects/${projectId}/attachments/${id}`, body),
+  /** Scarico autenticato del file conservato (`download_url` dell'allegato, relativo all'API). */
+  download: (downloadUrl: string, fallbackName: string) => fetchFile(downloadUrl, {}, fallbackName),
+  config: () => api.get<AttachmentsConfig>('/attachments/config'),
   remove: (projectId: number, id: number) => api.del<Deleted>(`/projects/${projectId}/attachments/${id}`),
 };
 
 export const utilsApi = {
   warnings: (params?: { from?: string; days?: number }) => api.get<Warnings>('/utils/warnings', params),
+  calculateDates: (body: { project_id: number } | { task_id: number }) =>
+    api.post<CalculateDatesResult>('/utils/calculate-dates', body),
 };
 
 export const meetingsApi = {
@@ -269,6 +281,8 @@ export const notificationsApi = {
 export const settingsApi = {
   getDefaultCountry: () => api.get<CountrySetting>('/settings/default_country'),
   setDefaultCountry: (value: string) => api.put<CountrySetting>('/settings/default_country', { value }),
+  get: <T>(key: string) => api.get<AppSetting<T>>(`/settings/${key}`),
+  set: <T>(key: string, value: T) => api.put<AppSetting<T>>(`/settings/${key}`, { value }),
 };
 
 export type ReportKind = 'projects' | 'tasks' | 'resources';

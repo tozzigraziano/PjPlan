@@ -154,6 +154,14 @@ export const MENU: MenuItem[] = [
     requires: [read(SECTION.resourceTypes)],
   },
   {
+    id: 'settings',
+    to: '/admin/settings',
+    labelKey: 'nav.settings',
+    icon: 'sliders',
+    group: 'admin',
+    requires: [read(SECTION.settings)],
+  },
+  {
     id: 'data',
     to: '/admin/data',
     labelKey: 'nav.data',

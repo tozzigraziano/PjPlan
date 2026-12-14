@@ -214,8 +214,6 @@ export function createIssuesRouter(deps: AppDeps): Router {
           addressId: null,
           plantId: null,
           linkedMilestoneId: null,
-          startLinkedTo: null,
-          endLinkedTo: null,
         });
         const task = await tx.task.create({
           data: {

@@ -60,8 +60,8 @@ export function groupWarnings(warnings: Warnings): AlertGroup[] {
     slot_conflicts: warnings.slot_conflicts.map((w) => ({
       key: `slot-${w.type}-${w.resource_id}`,
       severity: 'warning',
-      messageKey: w.type === 'SLOT_OVERLAP' ? 'alerts.slot.overlap' : 'alerts.slot.overload',
-      kindKey: w.type === 'SLOT_OVERLAP' ? 'alerts.kind.SLOT_OVERLAP' : 'alerts.kind.RESOURCE_OVERLOAD',
+      messageKey: 'alerts.slot.overload',
+      kindKey: 'alerts.kind.RESOURCE_OVERLOAD',
       params: { resource: w.resource_name, dates: preview(w.dates), days: w.dates.length },
       to: planningLink(w.resource_id, w.dates[0]),
       extraLinks: [{ to: `/resources/${w.resource_id}`, kind: 'resource' }],

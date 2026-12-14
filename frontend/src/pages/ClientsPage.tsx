@@ -9,9 +9,10 @@ import { Modal } from '../components/Modal';
 import { AsyncContent, EmptyState, Field, PageHeader, ProjectStatusBadge } from '../components/ui';
 import { useI18n } from '../i18n';
 import { formatHours } from '../lib/dates';
-import { contactsText, formatAddress } from '../lib/format';
+import { contactsText, coordinateText, formatAddress, parseCoordinate } from '../lib/format';
 import { notifyError } from '../lib/errors';
 import { SECTION } from '../lib/permissions';
+import { compareProjects } from '../lib/projectSort';
 import { useAsync } from '../lib/useAsync';
 import { useCan } from '../stores/auth';
 import { useLookupStore } from '../stores/lookups';
@@ -134,17 +135,28 @@ function AddressDialog({
     address: address?.address ?? '',
     city: address?.city ?? '',
     postal_code: address?.postal_code ?? '',
+    province: address?.province ?? '',
     country: address?.country ?? '',
+    lat: coordinateText(address?.lat),
+    lng: coordinateText(address?.lng),
     notes: address?.notes ?? '',
   });
   const [busy, setBusy] = useState(false);
   const set = (key: keyof typeof form) => (event: { target: { value: string } }) => setForm({ ...form, [key]: event.target.value });
+  const lat = parseCoordinate(form.lat, 90);
+  const lng = parseCoordinate(form.lng, 180);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    if (!lat.ok || !lng.ok) return;
     setBusy(true);
     try {
-      const body = Object.fromEntries(Object.entries(form).map(([key, value]) => [key, key === 'address' ? value : value.trim() || null]));
+      const { lat: _lat, lng: _lng, ...text } = form;
+      const body = {
+        ...Object.fromEntries(Object.entries(text).map(([key, value]) => [key, key === 'address' ? value : value.trim() || null])),
+        lat: lat.value,
+        lng: lng.value,
+      };
       const saved = address
         ? await clientsApi.updateAddress(clientId, address.id, body)
         : await clientsApi.createAddress(clientId, body);
@@ -172,8 +184,17 @@ function AddressDialog({
         <Field label={t('addresses.postalCode')}>
           <input value={form.postal_code} onChange={set('postal_code')} maxLength={20} />
         </Field>
+        <Field label={t('addresses.province')}>
+          <input value={form.province} onChange={set('province')} maxLength={100} />
+        </Field>
         <Field label={t('addresses.country')}>
           <input value={form.country} onChange={set('country')} maxLength={100} />
+        </Field>
+        <Field label={t('addresses.lat')} hint={lat.ok ? t('addresses.coordinatesHint') : t('addresses.latInvalid')}>
+          <input value={form.lat} onChange={set('lat')} inputMode="decimal" placeholder="45.4642" aria-invalid={!lat.ok} />
+        </Field>
+        <Field label={t('addresses.lng')} hint={lng.ok ? undefined : t('addresses.lngInvalid')}>
+          <input value={form.lng} onChange={set('lng')} inputMode="decimal" placeholder="9.1900" aria-invalid={!lng.ok} />
         </Field>
         <Field label={t('common.notes')} className="span-2">
           <textarea value={form.notes} onChange={set('notes')} rows={2} />
@@ -182,7 +203,7 @@ function AddressDialog({
           <button type="button" className="btn" onClick={onClose} disabled={busy}>
             {t('common.cancel')}
           </button>
-          <button type="submit" className="btn btn-primary" disabled={busy}>
+          <button type="submit" className="btn btn-primary" disabled={busy || !lat.ok || !lng.ok}>
             {t('common.save')}
           </button>
         </div>
@@ -285,6 +306,11 @@ export function ClientDetailPage() {
                           <div>
                             <strong>{address.label ?? t('addresses.address')}</strong>
                             <p className="text-muted text-small">{formatAddress(address)}</p>
+                            <p className="text-muted text-small">
+                              {address.lat !== null && address.lng !== null
+                                ? t('addresses.coordinates', { lat: address.lat, lng: address.lng })
+                                : t('addresses.noCoordinates')}
+                            </p>
                           </div>
                           <div className="row-actions">
                             {canUpdate && (
@@ -323,7 +349,7 @@ export function ClientDetailPage() {
                     <EmptyState>{t('projects.emptyForClient')}</EmptyState>
                   ) : (
                     <ul className="simple-list">
-                      {list.map((project) => (
+                      {[...list].sort(compareProjects).map((project) => (
                         <li key={project.id}>
                           <Link to={`/projects/${project.id}`} className="list-link">
                             <Icon name="folder" /> {project.code ? `${project.code} · ` : ''}

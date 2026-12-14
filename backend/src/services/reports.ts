@@ -6,7 +6,7 @@ import { round2 } from '../lib/progress';
 import type { Report, ReportBlock, ReportLang } from '../lib/report';
 import { labelsFor, type LabelKey } from '../lib/reportLabels';
 import type { Db } from './calendar';
-import { allocatedHoursByTask } from './tasks';
+import { allocatedHoursByTask, projectHoursByProject } from './tasks';
 
 export const PROJECT_SECTIONS = ['hours', 'tasks', 'assignments', 'comments', 'attachments'] as const;
 export const TASK_SECTIONS = ['hours', 'assignments', 'comments', 'attachments'] as const;
@@ -49,13 +49,32 @@ function projectTeamFilters(projectId: number, projectManagerId: number | null):
   ];
 }
 
-async function emailsOf(db: Db, filters: Prisma.UserWhereInput[]): Promise<string[]> {
-  const users = await db.user.findMany({ where: { isActive: true, OR: filters }, select: { email: true } });
-  return [...new Set(users.map((user) => user.email))].sort();
+const uniqueEmails = (emails: (string | null | undefined)[]): string[] => {
+  const seen = new Map<string, string>();
+  for (const email of emails) {
+    const trimmed = email?.trim();
+    if (trimmed && !seen.has(trimmed.toLowerCase())) seen.set(trimmed.toLowerCase(), trimmed);
+  }
+  return [...seen.values()].sort();
+};
+
+/** Email degli utenti attivi che soddisfano uno dei filtri, più quelle (opzionali) delle risorse indicate. */
+async function emailsOf(
+  db: Db,
+  filters: Prisma.UserWhereInput[],
+  resourceFilters: Prisma.ResourceWhereInput[] = [],
+): Promise<string[]> {
+  const [users, resources] = await Promise.all([
+    db.user.findMany({ where: { isActive: true, OR: filters }, select: { email: true } }),
+    resourceFilters.length > 0
+      ? db.resource.findMany({ where: { email: { not: null }, OR: resourceFilters }, select: { email: true } })
+      : Promise.resolve([]),
+  ]);
+  return uniqueEmails([...users.map((user) => user.email), ...resources.map((resource) => resource.email)]);
 }
 
 export async function projectRecipients(db: Db, projectId: number, projectManagerId: number | null): Promise<string[]> {
-  return emailsOf(db, projectTeamFilters(projectId, projectManagerId));
+  return emailsOf(db, projectTeamFilters(projectId, projectManagerId), [{ allocationSlots: { some: { task: { projectId } } } }]);
 }
 
 /** Team di task: team del progetto + responsabile del task + utenti delle risorse con slot sul task. */
@@ -64,16 +83,20 @@ export async function taskRecipients(
   task: { id: number; projectId: number; taskOwnerId: number | null },
   projectManagerId: number | null,
 ): Promise<string[]> {
-  return emailsOf(db, [
-    ...projectTeamFilters(task.projectId, projectManagerId),
-    ...(task.taskOwnerId !== null ? [{ id: task.taskOwnerId }] : []),
-    { resource: { allocationSlots: { some: { taskId: task.id } } } },
-  ]);
+  return emailsOf(
+    db,
+    [
+      ...projectTeamFilters(task.projectId, projectManagerId),
+      ...(task.taskOwnerId !== null ? [{ id: task.taskOwnerId }] : []),
+      { resource: { allocationSlots: { some: { taskId: task.id } } } },
+    ],
+    [{ allocationSlots: { some: { task: { projectId: task.projectId } } } }],
+  );
 }
 
-/** Destinatario dell'email di una risorsa: gli utenti attivi collegati alla risorsa. */
+/** Destinatari dell'email di una risorsa: gli utenti attivi collegati e l'email della risorsa (se presente). */
 export async function resourceRecipients(db: Db, resourceId: number): Promise<string[]> {
-  return emailsOf(db, [{ resourceId }]);
+  return emailsOf(db, [{ resourceId }], [{ id: resourceId }]);
 }
 
 // --- Progetto ------------------------------------------------------------------------------------------------
@@ -90,11 +113,15 @@ export async function buildProjectReport(
     include: { client: { select: { name: true } }, projectManager: { select: { email: true } } },
   });
   if (!project) throw notFound('Project not found');
-  const tasks = await db.task.findMany({
-    where: { projectId },
-    include: { taskOwner: { select: { email: true } } },
-    orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
-  });
+  const [dates, tasks] = await Promise.all([
+    projectHoursByProject(db, [projectId]),
+    db.task.findMany({
+      where: { projectId },
+      include: { taskOwner: { select: { email: true } } },
+      orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+    }),
+  ]);
+  const computed = dates.get(projectId);
   const taskIds = tasks.map((task) => task.id);
 
   const blocks: ReportBlock[] = [
@@ -102,10 +129,11 @@ export async function buildProjectReport(
       type: 'fields',
       rows: [
         [t.code, project.code ?? ''],
+        ...(project.clientCode ? [[t.clientCode, project.clientCode] as [string, string]] : []),
         [t.client, project.client?.name ?? ''],
         [t.manager, project.projectManager?.email ?? ''],
         [t.status, project.status === 'open' ? t.open : t.closed],
-        [t.period, [day(project.startDate), day(project.endDate)].filter(Boolean).join(' - ')],
+        [t.period, [day(computed?.startDate ?? null), day(computed?.endDate ?? null)].filter(Boolean).join(' - ')],
       ],
     },
   ];
@@ -298,7 +326,7 @@ export async function buildResourceReport(
               day(slot.startDate),
               day(slot.endDate),
               hoursText(slot.allocatedHours),
-              `${slot.loadPct}%`,
+              loadText(slot),
               slot.notes ?? '',
             ]),
           },
@@ -392,7 +420,7 @@ async function slotsBlocks(
             day(slot.startDate),
             day(slot.endDate),
             hoursText(slot.allocatedHours),
-            `${slot.loadPct}%`,
+            loadText(slot),
             slot.notes ?? '',
           ]),
         },
@@ -402,6 +430,10 @@ async function slotsBlocks(
     ),
   ];
 }
+
+/** Carico dello slot; con straordinario dichiarato aggiunge "+Nh" (ore extra al giorno). */
+const loadText = (slot: { loadPct: number; overtimeHoursPerDay: number }): string =>
+  slot.overtimeHoursPerDay > 0 ? `${slot.loadPct}% (+${hoursText(slot.overtimeHoursPerDay)}h)` : `${slot.loadPct}%`;
 
 async function commentsBlocks(
   db: Db,

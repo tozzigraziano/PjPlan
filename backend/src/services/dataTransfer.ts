@@ -16,7 +16,8 @@
 import { LocationType, Prisma, TaskStatus } from '@prisma/client';
 import { z } from 'zod';
 import { toDbDate, toDbTime, toISODate, formatTime } from '../lib/dates';
-import { unprocessable } from '../lib/errors';
+import { conflict, unprocessable } from '../lib/errors';
+import { findLinkCycle, type LinkEdge } from '../lib/taskLinks';
 import { ROLES, resourceTypeKey } from '../lib/permissions';
 import { computeProgress } from '../lib/progress';
 import {
@@ -29,6 +30,7 @@ import {
 } from '../lib/validate';
 import { templateMilestoneSchema, templateTaskSchema } from '../routes/templates';
 import { workingDaysSchema, type Db } from './calendar';
+import { lockProjectCodes, normalizeProjectCode, projectCodeKey } from './projects';
 import { recalcTaskProgress } from './tasks';
 
 export const EXPORT_FORMAT = 'pjplan-export';
@@ -64,6 +66,7 @@ export async function buildExport(db: Db) {
           tasks: {
             include: {
               allocationSlots: byId,
+              links: { orderBy: { id: 'asc' } },
               timeLogs: byId,
               comments: { include: { mentions: { select: { userId: true } } }, orderBy: { id: 'asc' } },
             },
@@ -92,6 +95,7 @@ export async function buildExport(db: Db) {
       first_name: r.firstName,
       last_name: r.lastName,
       role_label: r.roleLabel,
+      email: r.email,
       department: r.department,
       color: r.color,
       icon: r.icon,
@@ -130,6 +134,7 @@ export async function buildExport(db: Db) {
         address: a.address,
         city: a.city,
         postal_code: a.postalCode,
+        province: a.province,
         country: a.country,
         lat: a.lat,
         lng: a.lng,
@@ -160,8 +165,7 @@ export async function buildExport(db: Db) {
       name: p.name,
       description: p.description,
       code: p.code,
-      start_date: day(p.startDate),
-      end_date: day(p.endDate),
+      client_code: p.clientCode,
       status: p.status,
       notes: p.notes,
       general_info: p.generalInfo,
@@ -199,8 +203,8 @@ export async function buildExport(db: Db) {
         annotation: t.annotation,
         notes: t.notes,
         linked_milestone_id: t.linkedMilestoneId,
-        start_linked_to: t.startLinkedTo,
-        end_linked_to: t.endLinkedTo,
+        start_linked_to_ids: t.links.filter((l) => l.kind === 'start').map((l) => l.linkedTaskId),
+        end_linked_to_ids: t.links.filter((l) => l.kind === 'end').map((l) => l.linkedTaskId),
         sort_order: t.sortOrder,
         slots: t.allocationSlots.map((s) => ({
           id: s.id,
@@ -209,6 +213,7 @@ export async function buildExport(db: Db) {
           end_date: day(s.endDate),
           allocated_hours: s.allocatedHours,
           load_pct: s.loadPct,
+          overtime_hours_per_day: s.overtimeHoursPerDay,
           allow_saturday: s.allowSaturday,
           allow_sunday: s.allowSunday,
           allow_holidays: s.allowHolidays,
@@ -249,7 +254,9 @@ export async function buildExport(db: Db) {
         task_id: a.taskId,
         title: a.title,
         file_name: a.fileName,
-        file_url: a.fileUrl,
+        // I file conservati dal server non fanno parte del dump (e il loro percorso è del server): restano i metadati
+        file_url: a.storedPath ? null : a.fileUrl,
+        file_stored: a.storedPath !== null,
         notes: a.notes,
         uploaded_by_email: email(a.uploadedBy),
       })),
@@ -324,6 +331,7 @@ const resourceSchema = z.object({
   first_name: z.string().trim().min(1).max(100),
   last_name: z.string().trim().min(1).max(100),
   role_label: text(100),
+  email: z.string().trim().max(254).nullable().optional(),
   department: text(100),
   color: text(30),
   icon: text(100),
@@ -342,6 +350,7 @@ const addressSchema = z.object({
   address: z.string().trim().min(1).max(500),
   city: text(200),
   postal_code: text(30),
+  province: text(100),
   country: text(100),
   lat: latSchema.optional(),
   lng: lngSchema.optional(),
@@ -375,6 +384,7 @@ const slotSchema = withRange(
     end_date: dateSchema,
     allocated_hours: z.number().finite().gt(0).max(100_000),
     load_pct: z.number().int().min(1).max(100).optional(),
+    overtime_hours_per_day: z.number().finite().min(0).max(24).optional(),
     allow_saturday: z.boolean().optional(),
     allow_sunday: z.boolean().optional(),
     allow_holidays: z.boolean().optional(),
@@ -421,6 +431,8 @@ const taskSchema = z.object({
   linked_milestone_id: fileId.nullable().optional(),
   start_linked_to: fileId.nullable().optional(),
   end_linked_to: fileId.nullable().optional(),
+  start_linked_to_ids: z.array(fileId).default([]),
+  end_linked_to_ids: z.array(fileId).default([]),
   sort_order: sortOrderSchema.optional(),
   slots: z.array(slotSchema).default([]),
   time_logs: z.array(timeLogSchema).default([]),
@@ -434,6 +446,8 @@ const projectSchema = z.object({
   name: label,
   description: text(),
   code: text(50),
+  client_code: text(100),
+  // Le date del progetto sono calcolate da task e milestone: i vecchi file le contengono ancora e vengono ignorate
   start_date: dateSchema.nullable().optional(),
   end_date: dateSchema.nullable().optional(),
   status: z.enum(['open', 'closed']).optional(),
@@ -479,6 +493,8 @@ const projectSchema = z.object({
         title: label,
         file_name: text(255),
         file_url: text(2000),
+        // Informativo: nel file originale c'era un file conservato dal server, non incluso nel dump
+        file_stored: z.boolean().optional(),
         notes: text(),
         uploaded_by_email: emailRef,
       }),
@@ -582,6 +598,30 @@ const toTime = (value: string | null | undefined): Date | null => (value ? toDbT
 
 export type ImportSummary = Record<string, number>;
 
+/** Il codice progetto è univoco: l'import (tutto o niente) fallisce con 409 se un codice è doppio nel file o già in uso. */
+async function assertImportedProjectCodesFree(tx: Prisma.TransactionClient, codes: (string | null | undefined)[]): Promise<void> {
+  const wanted = codes.map(normalizeProjectCode).filter((code): code is string => code !== null);
+  if (wanted.length === 0) return;
+  await lockProjectCodes(tx);
+  const existing = new Set(
+    (await tx.project.findMany({ where: { code: { not: null } }, select: { code: true } })).map((row) => projectCodeKey(row.code!)),
+  );
+  const seen = new Set<string>();
+  const clashes = new Set<string>();
+  for (const code of wanted) {
+    const key = projectCodeKey(code);
+    if (existing.has(key) || seen.has(key)) clashes.add(code);
+    seen.add(key);
+  }
+  if (clashes.size > 0) {
+    const list = [...clashes].slice(0, 10).join(', ');
+    throw conflict(
+      `Project codes already in use or repeated in the file (nothing was imported): ${list}${clashes.size > 10 ? ', ...' : ''}`,
+      'PROJECT_CODE_EXISTS',
+    );
+  }
+}
+
 export async function importData(tx: Prisma.TransactionClient, data: ImportData, importerId: number): Promise<ImportSummary> {
   const summary: ImportSummary = {};
   const count = (key: string, n = 1) => {
@@ -630,6 +670,7 @@ export async function importData(tx: Prisma.TransactionClient, data: ImportData,
         firstName: resource.first_name,
         lastName: resource.last_name,
         roleLabel: nullIfEmpty(resource.role_label),
+        email: resource.email?.trim() || null,
         department: nullIfEmpty(resource.department),
         color: nullIfEmpty(resource.color),
         icon: nullIfEmpty(resource.icon),
@@ -691,6 +732,7 @@ export async function importData(tx: Prisma.TransactionClient, data: ImportData,
           address: address.address,
           city: nullIfEmpty(address.city),
           postalCode: nullIfEmpty(address.postal_code),
+          province: nullIfEmpty(address.province),
           country: nullIfEmpty(address.country),
           lat: nullIfEmpty(address.lat),
           lng: nullIfEmpty(address.lng),
@@ -746,8 +788,10 @@ export async function importData(tx: Prisma.TransactionClient, data: ImportData,
   const projectIds: IdMap = new Map();
   const taskIds: IdMap = new Map();
   const tasksWithLogs = new Set<number>();
-  const pendingLinks: { id: number; start: number | null | undefined; end: number | null | undefined }[] = [];
+  const pendingLinks: { id: number; projectId: number; start: number[]; end: number[] }[] = [];
   const pendingIssueLinks: { id: number; taskFileId: number }[] = [];
+
+  await assertImportedProjectCodesFree(tx, data.projects.map((project) => project.code));
 
   for (const project of data.projects) {
     const created = await tx.project.create({
@@ -756,9 +800,8 @@ export async function importData(tx: Prisma.TransactionClient, data: ImportData,
         projectManagerId: userId(project.project_manager_email),
         name: project.name,
         description: nullIfEmpty(project.description),
-        code: nullIfEmpty(project.code),
-        startDate: toDate(project.start_date),
-        endDate: toDate(project.end_date),
+        code: normalizeProjectCode(project.code),
+        clientCode: normalizeProjectCode(project.client_code),
         status: project.status ?? 'open',
         notes: nullIfEmpty(project.notes),
         generalInfo: nullIfEmpty(project.general_info),
@@ -828,8 +871,11 @@ export async function importData(tx: Prisma.TransactionClient, data: ImportData,
       register(taskIds, task.id, row.id, 'task');
       projectTaskIds.set(task.id, row.id);
       count('tasks');
-      if (task.start_linked_to != null || task.end_linked_to != null) {
-        pendingLinks.push({ id: row.id, start: task.start_linked_to, end: task.end_linked_to });
+      // Il formato precedente aveva un solo collegamento per tipo (start_linked_to / end_linked_to)
+      const startLinks = [...task.start_linked_to_ids, ...(task.start_linked_to != null ? [task.start_linked_to] : [])];
+      const endLinks = [...task.end_linked_to_ids, ...(task.end_linked_to != null ? [task.end_linked_to] : [])];
+      if (startLinks.length > 0 || endLinks.length > 0) {
+        pendingLinks.push({ id: row.id, projectId: created.id, start: startLinks, end: endLinks });
       }
 
       const slotIds: IdMap = new Map();
@@ -842,6 +888,7 @@ export async function importData(tx: Prisma.TransactionClient, data: ImportData,
             endDate: toDbDate(slot.end_date),
             allocatedHours: slot.allocated_hours,
             loadPct: slot.load_pct ?? 100,
+            overtimeHoursPerDay: slot.overtime_hours_per_day ?? 0,
             allowSaturday: slot.allow_saturday ?? false,
             allowSunday: slot.allow_sunday ?? false,
             allowHolidays: slot.allow_holidays ?? false,
@@ -957,15 +1004,24 @@ export async function importData(tx: Prisma.TransactionClient, data: ImportData,
   }
 
   // Collegamenti tra task e segnalazioni → task: richiedono che tutti i task siano già stati creati
+  const importedLinks: LinkEdge[] = [];
   for (const link of pendingLinks) {
-    await tx.task.update({
-      where: { id: link.id },
-      data: {
-        startLinkedTo: lookupOptional(taskIds, link.start, 'task'),
-        endLinkedTo: lookupOptional(taskIds, link.end, 'task'),
-      },
-    });
+    for (const [kind, fileIds] of [
+      ['start', link.start],
+      ['end', link.end],
+    ] as const) {
+      for (const linkedFileId of new Set(fileIds)) {
+        const linkedTaskId = lookup(taskIds, linkedFileId, 'task');
+        if (linkedTaskId === link.id) continue;
+        const sameProject = (await tx.task.findUnique({ where: { id: linkedTaskId }, select: { projectId: true } }))?.projectId === link.projectId;
+        if (sameProject) importedLinks.push({ taskId: link.id, linkedTaskId, kind });
+      }
+    }
   }
+  if (findLinkCycle(importedLinks)) {
+    throw unprocessable('The import file contains a dependency cycle between task links', 'TASK_LINK_CYCLE');
+  }
+  await tx.taskLink.createMany({ data: importedLinks, skipDuplicates: true });
   for (const link of pendingIssueLinks) {
     await tx.clientIssue.update({ where: { id: link.id }, data: { linkedTaskId: lookup(taskIds, link.taskFileId, 'task') } });
   }

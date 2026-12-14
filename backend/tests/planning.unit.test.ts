@@ -44,7 +44,10 @@ function slot(overrides: Partial<SlotParams> = {}): SlotParams {
   };
 }
 
-const summary = (params: SlotParams, cal: ResourceCalendar) => summarizeDays(computeSlotDays(params, cal));
+const summary = (params: SlotParams, cal: ResourceCalendar) => {
+  const { usableDays, capacityHours } = summarizeDays(computeSlotDays(params, cal));
+  return { usableDays, capacityHours };
+};
 const codes = (issues: { code: string }[]) => issues.map((issue) => issue.code);
 
 describe('working days', () => {
@@ -111,7 +114,14 @@ describe('slot evaluation', () => {
 
   it('accepts a slot within capacity with no issues', () => {
     const result = evaluateSlot({ ...base, slot: slot(), allocatedHours: 40 });
-    expect(result).toEqual({ usable_days: 5, capacity_hours: 40, errors: [], warnings: [] });
+    expect(result).toEqual({
+      usable_days: 5,
+      capacity_hours: 40,
+      normal_capacity_hours: 40,
+      overtime_hours: 0,
+      errors: [],
+      warnings: [],
+    });
   });
 
   it('rejects hours above the slot capacity', () => {
@@ -152,23 +162,92 @@ describe('slot evaluation', () => {
     expect(result.errors).toEqual([]);
   });
 
-  it('warns about overlapping slots and overload of the resource, without blocking', () => {
+  it('warns only when the summed hours exceed the capacity, never for a mere overlap', () => {
     const other = { ...slot({ startDate: WED, endDate: FRI }), id: 9, allocatedHours: 12 }; // 4 h/giorno
     const overloaded = evaluateSlot({ ...base, otherSlots: [other], slot: slot(), allocatedHours: 40 });
     expect(overloaded.errors).toEqual([]);
     expect(overloaded.warnings).toEqual([
-      expect.objectContaining({ code: 'SLOT_OVERLAP', slot_ids: [9] }),
-      expect.objectContaining({ code: 'RESOURCE_OVERLOAD', dates: [WED, '2027-03-04', FRI] }),
+      expect.objectContaining({ code: 'RESOURCE_OVERLOAD', dates: [WED, '2027-03-04', FRI], slot_ids: [9] }),
     ]);
 
-    // due slot al 50% nella stessa settimana: sovrapposti ma senza sovraccarico
+    // due slot al 50% nella stessa settimana: sovrapposti, somma entro la capacità → nessun avviso
     const half = { ...slot({ loadPct: 50 }), id: 10, allocatedHours: 20 };
     const shared = evaluateSlot({ ...base, otherSlots: [half], slot: slot({ loadPct: 50 }), allocatedHours: 20 });
-    expect(codes(shared.warnings)).toEqual(['SLOT_OVERLAP']);
+    expect(shared.warnings).toEqual([]);
+
+    // somma esattamente pari alla capacità (4 + 4 ore al giorno): nessun avviso
+    const exact = { ...slot(), id: 12, allocatedHours: 20 };
+    expect(evaluateSlot({ ...base, otherSlots: [exact], slot: slot(), allocatedHours: 20 }).warnings).toEqual([]);
 
     // slot non sovrapposti nei giorni utili (l'altro lavora solo il sabato)
     const weekend = { ...slot({ allowSaturday: true, startDate: SAT, endDate: SAT }), id: 11, allocatedHours: 8 };
     expect(evaluateSlot({ ...base, otherSlots: [weekend], slot: slot(), allocatedHours: 40 }).warnings).toEqual([]);
+  });
+});
+
+describe('overtime (overtime_hours_per_day)', () => {
+  const base = { calendar: calendar(), locationType: 'sede' as const, otherSlots: [] };
+
+  it('adds the declared overtime to the capacity of every usable day only', () => {
+    const cal = calendar({ absences: [{ startDate: TUE, endDate: TUE }], permits: [{ date: MON, hours: 2 }] });
+    const days = computeSlotDays(slot({ overtimeHoursPerDay: 2 }), cal);
+    expect(days.find((d) => d.date === MON)).toMatchObject({ status: 'usable', capacity: 8, overtime: 2 }); // 6 + 2
+    expect(days.find((d) => d.date === TUE)).toMatchObject({ status: 'absence', capacity: 0, overtime: 0 });
+    expect(days.find((d) => d.date === SAT)).toMatchObject({ status: 'non_working', capacity: 0, overtime: 0 });
+    expect(summarizeDays(days)).toEqual({ usableDays: 4, capacityHours: 8 + 3 * 10, normalCapacityHours: 6 + 3 * 8, overtimeHours: 8 });
+    // il carico percentuale scala solo la capacità normale, non lo straordinario
+    expect(summary(slot({ loadPct: 50, overtimeHoursPerDay: 2 }), calendar())).toEqual({ usableDays: 5, capacityHours: 30 });
+  });
+
+  it('does not make a day without normal capacity usable', () => {
+    const fullPermit = calendar({ permits: [{ date: MON, hours: 8 }] });
+    expect(computeSlotDays(slot({ endDate: MON, overtimeHoursPerDay: 3 }), fullPermit)[0]).toMatchObject({
+      status: 'no_capacity',
+      capacity: 0,
+    });
+  });
+
+  it('allows allocating more than the normal capacity up to the raised capacity', () => {
+    const withOvertime = slot({ overtimeHoursPerDay: 2 });
+    expect(evaluateSlot({ ...base, slot: withOvertime, allocatedHours: 50 })).toMatchObject({
+      capacity_hours: 50,
+      normal_capacity_hours: 40,
+      overtime_hours: 10,
+      errors: [],
+    });
+    expect(codes(evaluateSlot({ ...base, slot: withOvertime, allocatedHours: 50.5 }).errors)).toEqual(['CAPACITY_EXCEEDED']);
+    expect(codes(evaluateSlot({ ...base, slot: slot(), allocatedHours: 41 }).errors)).toEqual(['CAPACITY_EXCEEDED']);
+  });
+
+  it('rejects an overtime that pushes the day beyond 24 hours', () => {
+    expect(codes(evaluateSlot({ ...base, slot: slot({ overtimeHoursPerDay: 16.5 }), allocatedHours: 8 }).errors)).toEqual([
+      'INVALID_OVERTIME',
+    ]);
+    expect(evaluateSlot({ ...base, slot: slot({ overtimeHoursPerDay: 16 }), allocatedHours: 8 }).errors).toEqual([]);
+    // con carico 50% restano 20 ore di straordinario ammesse
+    expect(evaluateSlot({ ...base, slot: slot({ loadPct: 50, overtimeHoursPerDay: 20 }), allocatedHours: 8 }).errors).toEqual([]);
+  });
+
+  it('counts the overtime of the active slots as extra capacity of the resource, for those days only', () => {
+    // altro slot: 8 h/giorno su mer-ven (capacità piena) → con 2 h di straordinario dichiarate dallo slot candidato il giorno regge 10 ore
+    const other = { ...slot({ startDate: WED, endDate: FRI }), id: 9, allocatedHours: 24 };
+    const own = slot({ overtimeHoursPerDay: 2 });
+    // candidato: 2 h/giorno su lun-ven → mer-ven 10 h = 8 + 2 di straordinario → nessun avviso
+    expect(evaluateSlot({ ...base, otherSlots: [other], slot: own, allocatedHours: 10 }).warnings).toEqual([]);
+    // candidato: 3 h/giorno → mer-ven 11 h > 8 + 2 → sovraccarico solo nei giorni in cui l'altro slot lavora
+    const over = evaluateSlot({ ...base, otherSlots: [other], slot: own, allocatedHours: 15 });
+    expect(over.warnings).toEqual([expect.objectContaining({ code: 'RESOURCE_OVERLOAD', dates: [WED, '2027-03-04', FRI] })]);
+    // senza straordinario dichiarato lo stesso carico (10 h) sarebbe un sovraccarico
+    const noOvertime = evaluateSlot({ ...base, otherSlots: [other], slot: slot(), allocatedHours: 10 });
+    expect(codes(noOvertime.warnings)).toEqual(['RESOURCE_OVERLOAD']);
+    // lo straordinario dell'altro slot conta anche per il candidato (somma degli straordinari dichiarati)
+    const otherWithOvertime = { ...other, overtimeHoursPerDay: 2 };
+    expect(evaluateSlot({ ...base, otherSlots: [otherWithOvertime], slot: slot(), allocatedHours: 10 }).warnings).toEqual([]);
+  });
+
+  it('keeps the hours/capacity ratio when overtime is added or removed', () => {
+    expect(rescaleAllocatedHours(40, 40, 50)).toBe(50);
+    expect(rescaleAllocatedHours(25, 50, 40)).toBe(20);
   });
 });
 

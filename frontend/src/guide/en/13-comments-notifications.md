@@ -41,7 +41,7 @@ The bell icon in the header shows the number of unread notifications (out of the
 | Leave/permits approved or rejected | Whoever made the request (not whoever decided) | An approver decides the request | «Leave requests» |
 | Issue assigned | The assignee user | A client issue is assigned to them | Project's «Client issues» tab |
 | Planned hours exceeded | Task owner and project's project manager (not the author) | A time log takes the logged hours beyond the planned ones | Task |
-| Assignment conflict | Task owner, project manager and users linked to the resource (not the author) | A slot is saved with a `SLOT_OVERLAP` or `RESOURCE_OVERLOAD` warning | Task |
+| Assignment conflict | Task owner, project manager and users linked to the resource (not the author) | A slot is saved with a `RESOURCE_OVERLOAD` warning (sum of hours beyond capacity; a mere overlap does not notify) | Task |
 
 Notifications are personal: everyone sees only their own.
 

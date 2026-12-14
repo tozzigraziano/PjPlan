@@ -6,7 +6,8 @@ import { addDays, daysBetweenInclusive, toDbDate, toISODate } from '../lib/dates
 import { unprocessable } from '../lib/errors';
 import { toCsv, type CsvValue } from '../lib/csv';
 import { SECTION } from '../lib/permissions';
-import { renderHtml, renderMarkdown, renderPdf } from '../lib/report';
+import { renderPdf } from '../lib/pdf';
+import { renderHtml, renderMarkdown, type ReportLang } from '../lib/report';
 import { sendOk } from '../lib/response';
 import { assertResourceInScope, scopedResourceId } from '../lib/scope';
 import { dateSchema, idParamSchema, paramIdSchema } from '../lib/validate';
@@ -86,7 +87,7 @@ export function createExportsRouter(deps: AppDeps): Router {
   const { authenticate, requirePermission } = createAuthMiddleware(deps);
   const guard = (key: string): RequestHandler[] => [authenticate, requirePermission(key, 'export')];
 
-  const resourceReport = async (req: Request): Promise<BuiltReport & { id: number }> => {
+  const resourceReport = async (req: Request): Promise<BuiltReport & { id: number; lang: ReportLang }> => {
     const { id } = idParamSchema.parse(req.params);
     const query = resourceQuerySchema.parse(req.query);
     assertResourceInScope(req, id);
@@ -96,12 +97,12 @@ export function createExportsRouter(deps: AppDeps): Router {
     if (daysBetweenInclusive(range.from, range.to) > MAX_RESOURCE_RANGE_DAYS) {
       throw unprocessable(`The range cannot exceed ${MAX_RESOURCE_RANGE_DAYS} days`, 'RANGE_TOO_LONG');
     }
-    return { id, ...(await buildResourceReport(prisma, id, range, query.sections, query.lang)) };
+    return { id, lang: query.lang, ...(await buildResourceReport(prisma, id, range, query.sections, query.lang)) };
   };
 
   router.get('/resources/:id/export/pdf', ...guard(SECTION.resources), async (req: Request, res: Response) => {
     const built = await resourceReport(req);
-    sendPdf(res, `resource-${built.id}`, await renderPdf(built.report));
+    sendPdf(res, `resource-${built.id}`, await renderPdf(built.report, built.lang));
   });
 
   router.get('/resources/:id/export/email', ...guard(SECTION.resources), async (req: Request, res: Response) => {
@@ -111,12 +112,12 @@ export function createExportsRouter(deps: AppDeps): Router {
   const projectReport = async (req: Request) => {
     const { id } = idParamSchema.parse(req.params);
     const query = projectQuerySchema.parse(req.query);
-    return { id, ...(await buildProjectReport(prisma, id, query.sections, query.lang)) };
+    return { id, lang: query.lang, ...(await buildProjectReport(prisma, id, query.sections, query.lang)) };
   };
 
   router.get('/projects/:id/export/pdf', ...guard(SECTION.projects), async (req: Request, res: Response) => {
     const built = await projectReport(req);
-    sendPdf(res, `project-${built.id}`, await renderPdf(built.report));
+    sendPdf(res, `project-${built.id}`, await renderPdf(built.report, built.lang));
   });
 
   router.get('/projects/:id/export/markdown', ...guard(SECTION.projects), async (req: Request, res: Response) => {
@@ -135,12 +136,12 @@ export function createExportsRouter(deps: AppDeps): Router {
   const taskReport = async (req: Request) => {
     const { id } = idParamSchema.parse(req.params);
     const query = taskQuerySchema.parse(req.query);
-    return { id, ...(await buildTaskReport(prisma, id, query.sections, query.lang)) };
+    return { id, lang: query.lang, ...(await buildTaskReport(prisma, id, query.sections, query.lang)) };
   };
 
   router.get('/tasks/:id/export/pdf', ...guard(SECTION.tasks), async (req: Request, res: Response) => {
     const built = await taskReport(req);
-    sendPdf(res, `task-${built.id}`, await renderPdf(built.report));
+    sendPdf(res, `task-${built.id}`, await renderPdf(built.report, built.lang));
   });
 
   router.get('/tasks/:id/export/email', ...guard(SECTION.tasks), async (req: Request, res: Response) => {
@@ -170,6 +171,7 @@ export const SLOT_EXPORT_COLUMNS = [
   'end_date',
   'allocated_hours',
   'load_pct',
+  'overtime_hours_per_day',
   'allow_saturday',
   'allow_sunday',
   'allow_holidays',
@@ -216,6 +218,7 @@ export function createSlotsExportRouter(deps: AppDeps): Router {
         toISODate(slot.endDate),
         slot.allocatedHours,
         slot.loadPct,
+        slot.overtimeHoursPerDay,
         slot.allowSaturday,
         slot.allowSunday,
         slot.allowHolidays,

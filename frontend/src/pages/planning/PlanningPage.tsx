@@ -107,12 +107,12 @@ export function PlanningPage() {
         const inWindow = all.filter((slot) => rangesOverlap(slot.start_date, slot.end_date, range.start, range.end));
         const filtered = inWindow.filter((slot) => {
           if (projectFilter && String(tasksById.get(slot.task_id)?.project_id) !== projectFilter) return false;
-          if (conflictsOnly && !analysis.overlappingSlots.has(slot.id) && !flagged.has(slot.id)) return false;
+          if (conflictsOnly && !analysis.conflictingSlots.has(slot.id) && !flagged.has(slot.id)) return false;
           return true;
         });
         const rows = packRows(filtered);
         const rowCount = Math.max(1, ...[...rows.values()].map((row) => row + 1));
-        return { resource, slots: filtered, rows, rowCount, calendar, analysis, summary: summarizeResource(analysis.load, calendar, range), availability };
+        return { resource, slots: filtered, rows, rowCount, calendar, analysis, summary: summarizeResource(analysis.load, calendar, range, analysis.overtime), availability };
       })
       .filter(
         (lane) =>

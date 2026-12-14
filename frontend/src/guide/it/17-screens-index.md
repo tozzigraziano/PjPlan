@@ -26,6 +26,7 @@ Questa tabella elenca tutte le schermate dell'applicazione, il percorso (indiriz
 | Amministrazione | Utenti | `/admin/users` | `users` | Gestione utenti ([Gestione utenti](#roles-permissions-users)) |
 | Amministrazione | Permessi | `/admin/permissions` | `permissions` | Matrice dei permessi ([La matrice dei permessi](#roles-permissions-matrix)) |
 | Amministrazione | Tipi risorsa | `/admin/resource-types` | `resource_types` | Tipi di risorsa ([Tipi risorsa](#roles-permissions-resource-types)) |
+| Amministrazione | Impostazioni applicazione | `/admin/settings` | `settings` | Impostazioni degli allegati ([Impostazioni applicazione](#admin-data-settings)) |
 | Amministrazione | Import/Export | `/admin/data` | `import_export` (esportazione o creazione) | Copia dei dati in JSON ([Import/Export JSON](#admin-data)) |
 
 ## Schermate di dettaglio e di servizio {#detail}

@@ -16,10 +16,30 @@ The task form («New task» or «Edit task») collects:
 - **«Planned hours»**: the hour budget (fractions of an hour too, in steps of 0.25).
 - **Optional dates:** «Start date» and «Due date». A task may have neither, for flexible planning.
 - **«Time slot»:** start and end of the expected daily time range (informational, for detailed planning).
-- **«Place of work»:** «On site (company)», «At client» or «Remote». With «At client» you choose the «Client address» from those of the project's client; for «On site (company)» and «At client» you can also specify the «Site».
+- **«Place of work»:** «On site (company)», «At client» or «Remote». With «At client» you choose the «Client address» from those of the project's client. The form no longer asks for a site: a task that already has one keeps it and the map shows it on that site.
 - **«Working-day exceptions»:** «Working Saturday», «Working Sunday» and «Working holidays» are the default values with which the task's **new slots** are proposed: they do not change the resource's working days. «Flexible date» is an informational indication.
-- **«Linked milestone»**, «Start linked to task» and «End linked to task»: links recorded for reference. The application does **not** automatically recalculate dates based on these links.
+- **«Linked milestone»:** a link recorded for reference; it does not affect dates.
+- **«Start linked to tasks»** and **«End linked to tasks»:** you can choose **more than one task** in each list (a checkbox per task, with search by name; the chosen tasks appear as labels above the list). Only tasks of the same project are allowed, never the task itself, and without cycles (A after B and B after A). See [Task links and date recalculation](#tasks-hours-links).
 - **«Annotation»:** a short plain-text note, collected in the «Annotations» view ([Annotations](#advanced-views-annotations)). Description and notes support Markdown.
+
+## Task links and date recalculation {#links}
+
+Links keep the dates of the tasks of the same project aligned. The specification does not define their exact meaning, so the application adopts this interpretation:
+
+- **«Start linked to tasks» = predecessors.** The task starts the **day after the latest due date** among the chosen tasks. Chosen tasks without a due date are ignored.
+- **«End linked to tasks» = successors.** The task's due date is the **day before the earliest start date** among the chosen tasks. Chosen tasks without a start date are ignored.
+- **Planned hours never change**: only dates move. If the new start is after the task's due date, the due date is moved to the start day. If the constraints are incompatible (the start imposed by the predecessors falls after the end imposed by the successors) the task is left unchanged and the recalculation reports it.
+- A task that has no predecessors (or successors) with the needed date keeps the dates entered by hand.
+
+**When it is recalculated.** When a task with links or with changed dates is saved, and cascading to the tasks that depend on it (also through chains of links), in the same operation. «Completed» and «Cancelled» tasks are never moved (they still act as a reference for the others) and a closed project is not touched.
+
+**«Recalculate dates».** In the tasks panel of the project overview, the «Recalculate dates» button (shown when at least one task has links, with the update permission on tasks and the project open) recalculates the whole project and shows how many tasks were updated; if two constraints are incompatible it lists the tasks left unchanged.
+
+**Where you see them.** The task row shows "Starts after: …" and "Ends before: …"; in the task detail the links are listed under «Start linked to tasks» and «End linked to tasks».
+
+**Example.** "Design" is due on 5 March and "Wiring" on 12 March; "Testing" has both as «Start linked to tasks»: it will start on 13 March. If you then move the due date of "Wiring" to 20 March, "Testing" moves to 21 March and, if it is in turn linked to another task, moves that one accordingly.
+
+**Limits.** Only tasks of the same project are allowed, never the task itself, and cycles (A after B and B after A) are rejected. Links do not change slots or logged hours; a task's start/due date does not automatically move its slots.
 
 ## Task statuses {#statuses}
 

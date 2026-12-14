@@ -135,7 +135,7 @@ describe('resource calendar', () => {
     expect(endDateForHours('2027-03-01', 1000, calendar, undefined, 10)).toBe('2027-03-10');
   });
 
-  it('detects overlapping slots and overloaded days and summarizes the window', () => {
+  it('flags only the days where the summed hours exceed the capacity, not mere overlaps', () => {
     const plain = buildCalendar(resource, new Set());
     const flags = { allow_saturday: false, allow_sunday: false, allow_holidays: false, load_pct: 100 };
     const load = analyzeResourceLoad(
@@ -146,9 +146,55 @@ describe('resource calendar', () => {
       ],
       plain,
     );
-    expect([...load.overlappingSlots].sort()).toEqual([1, 2]);
+    expect([...load.conflictingSlots].sort()).toEqual([1, 2]);
     expect([...load.overloadedDays]).toEqual(['2027-03-02']);
-    expect(summarizeResource(load.load, plain, timelineRange('day', '2027-03-01'))).toEqual({ allocated: 24, available: 80 });
+    expect(summarizeResource(load.load, plain, timelineRange('day', '2027-03-01'))).toEqual({ allocated: 24, available: 80, overtime: 0 });
+
+    // due slot sovrapposti 4 + 4 ore al giorno (somma = capacità): nessun conflitto
+    const within = analyzeResourceLoad(
+      [
+        { id: 1, start_date: '2027-03-01', end_date: '2027-03-02', allocated_hours: 8, ...flags },
+        { id: 2, start_date: '2027-03-01', end_date: '2027-03-02', allocated_hours: 8, ...flags },
+      ],
+      plain,
+    );
+    expect(within.conflictingSlots.size).toBe(0);
+    expect(within.overloadedDays.size).toBe(0);
+  });
+
+  it('raises capacity with the overtime declared on a slot, on its usable days only', () => {
+    const flags = { allow_saturday: false, allow_sunday: false, allow_holidays: false, load_pct: 100, overtime_hours_per_day: 2 };
+    expect(dayCapacity(calendar, '2027-03-01', flags)).toBe(10);
+    expect(dayCapacity(calendar, '2027-03-05', flags)).toBe(8); // 6 (permesso) + 2
+    expect(dayCapacity(calendar, '2027-03-04', flags)).toBe(0); // assenza: nessuno straordinario
+    expect(dayCapacity(calendar, '2027-03-06', flags)).toBe(0); // non lavorativo
+    expect(dayCapacity(calendar, '2027-03-01', { ...flags, load_pct: 50 })).toBe(6);
+    expect(endDateForHours('2027-03-01', 20, calendar, flags)).toBe('2027-03-02');
+  });
+
+  it('counts the declared overtime as extra capacity and summarizes it', () => {
+    const plain = buildCalendar(resource, new Set());
+    const flags = { allow_saturday: false, allow_sunday: false, allow_holidays: false, load_pct: 100 };
+    const slots = [
+      { id: 1, start_date: '2027-03-01', end_date: '2027-03-02', allocated_hours: 20, ...flags, overtime_hours_per_day: 2 },
+      { id: 2, start_date: '2027-03-02', end_date: '2027-03-02', allocated_hours: 4, ...flags },
+    ];
+    // 10 h il 1° marzo (8 + 2); il 2: 10 + 4 = 14 > 8 + 2 → sovraccarico
+    const load = analyzeResourceLoad(slots, plain);
+    expect(load.load.get('2027-03-01')).toBeCloseTo(10);
+    expect([...load.overloadedDays]).toEqual(['2027-03-02']);
+    expect(load.overtime.get('2027-03-01')).toBe(2);
+    expect(summarizeResource(load.load, plain, timelineRange('day', '2027-03-01'), load.overtime)).toMatchObject({ allocated: 24, overtime: 4 });
+    // senza il secondo slot lo straordinario assorbe le 10 ore al giorno
+    expect(analyzeResourceLoad([slots[0]], plain).overloadedDays.size).toBe(0);
+  });
+
+  it('uses the resource capacity on days made usable by slot overrides (e.g. Saturday)', () => {
+    const plain = buildCalendar(resource, new Set());
+    const flags = { allow_saturday: true, allow_sunday: false, allow_holidays: false, load_pct: 100 };
+    const saturday = analyzeResourceLoad([{ id: 1, start_date: '2027-03-06', end_date: '2027-03-06', allocated_hours: 8, ...flags }], plain);
+    expect(saturday.overloadedDays.size).toBe(0);
+    expect(summarizeResource(saturday.load, plain, timelineRange('day', '2027-03-01'))).toMatchObject({ allocated: 8, available: 88 });
   });
 
   it('only offers open tasks with unallocated hours for assignment', () => {

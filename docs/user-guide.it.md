@@ -191,13 +191,13 @@ Ogni sezione ha una chiave. La tabella spiega cosa controlla e a quali azioni si
 | `templates` | Template | Template di progetto |
 | `interventions` | Interventi | Interventi eseguiti sul progetto |
 | `issues` | Segnalazioni cliente | Segnalazioni e loro collegamento ai task |
-| `attachments` | Allegati | Allegati (collegamenti) di progetto e task |
+| `attachments` | Allegati | Allegati di progetto e task: file caricati sul server e collegamenti |
 | `meetings` | Riunioni | Minute delle riunioni |
 | `offers` | Offerte | Offerte e righe offerta |
 | `project_updates` | Aggiornamenti progetto | Aggiornamenti di progetto |
 | `task_comments` | Commenti task | Commenti ai task e @menzioni |
 | `notifications` | Notifiche | Campanella; la modifica permette di segnare come lette |
-| `settings` | Impostazioni | Paese predefinito delle festività (la modifica è riservata, di norma, all'amministratore) |
+| `settings` | Impostazioni | Pagina «Impostazioni applicazione» (allegati) e paese predefinito delle festività (la modifica è riservata, di norma, all'amministratore) |
 | `import_export` | Import/Export | Pagina Import/Export: «Esportazione» = esporta JSON, «Creazione» = importa |
 
 <a id="roles-permissions-resource-types"></a>
@@ -252,7 +252,9 @@ I clienti sono i soggetti per cui si pianificano i progetti. Si gestiscono in «
 
 ### Indirizzi
 
-Nella scheda del cliente, sezione «Indirizzi», premi «Nuovo indirizzo» e indica «Etichetta» (ad esempio "Stabilimento di Bologna"), indirizzo, città, CAP, paese e note.
+Nella scheda del cliente, sezione «Indirizzi», premi «Nuovo indirizzo» e indica «Etichetta» (ad esempio "Stabilimento di Bologna"), indirizzo, città, CAP, «Provincia», paese, «Latitudine», «Longitudine» e note.
+
+«Latitudine» e «Longitudine» sono facoltative ma **servono per mostrare l'indirizzo sulla «Mappa attività»**: scrivili in gradi decimali (ad esempio `45,4642` e `9,19`; la virgola o il punto vanno bene). La latitudine deve essere tra -90 e 90 e la longitudine tra -180 e 180: se il valore non è valido il campo lo segnala e il salvataggio resta disattivato. Nell'elenco degli indirizzi la riga mostra le coordinate, oppure «Senza coordinate: non compare sulla mappa.». L'applicazione non cerca le coordinate da sola a partire dall'indirizzo.
 
 Gli indirizzi servono quando pianifichi un task **presso il cliente**: nel modulo del task, scegliendo il luogo «Presso il cliente», il campo «Indirizzo del cliente» propone solo gli indirizzi del cliente del progetto. Se il progetto non ha un cliente, il campo è disattivato.
 
@@ -260,13 +262,14 @@ Gli indirizzi servono quando pianifichi un task **presso il cliente**: nel modul
 
 ### Sedi e coordinate
 
-Le sedi sono i luoghi di lavoro di due tipi: «Sede aziendale» e «Sede cliente». Si usano in tre punti:
+Le sedi sono i luoghi di lavoro di due tipi: «Sede aziendale» e «Sede cliente». Si usano in due punti:
 
-- nel modulo del task, campo «Sede» (per i luoghi «In sede» e «Presso il cliente»);
 - nelle festività locali, per limitare una festività ai soli task di una sede ([Festività aziendali e locali](#holidays-local));
 - nella «Mappa attività», insieme agli indirizzi dei clienti ([Mappa attività](#advanced-views-map)).
 
-> **Limite della versione attuale.** L'interfaccia non ha una schermata per creare o modificare le sedi né campi per inserire latitudine e longitudine degli indirizzi. Sedi e coordinate possono essere caricate tramite l'import JSON ([Import/Export](#admin-data)) o dall'API; una volta presenti compaiono nei selettori e nella mappa. I luoghi senza coordinate non possono essere posizionati sulla mappa e vengono elencati a parte.
+Nel modulo del task non si sceglie più la sede: il luogo di esecuzione si indica con «In sede», «Presso il cliente» (con l'«Indirizzo del cliente») o «Remoto». Un task che ha già una sede associata da dati precedenti la conserva, e la mappa continua a mostrarlo su quella sede.
+
+> **Limite della versione attuale.** L'interfaccia non ha una schermata per creare o modificare le **sedi** né campi per le loro coordinate. Le sedi possono essere caricate tramite l'import JSON ([Import/Export](#admin-data)) o dall'API; una volta presenti compaiono nel selettore delle festività locali e nella mappa. Le coordinate degli **indirizzi dei clienti**, invece, si inseriscono dalla scheda del cliente ([Indirizzi](#registries-addresses)). I luoghi senza coordinate non possono essere posizionati sulla mappa e vengono elencati a parte.
 
 <a id="resources"></a>
 
@@ -289,7 +292,7 @@ Le risorse sono le persone (o i mezzi) a cui si assegna il lavoro. La pagina «A
 
 1. Premi «Nuova risorsa».
 2. Compila «Nome» e «Cognome» e scegli il «Tipo risorsa». Se l'elenco è vuoto, o un tipo è contrassegnato «non autorizzato», chiedi all'amministratore ([Tipi risorsa](#roles-permissions-resource-types)).
-3. Facoltativi: «Ruolo / competenza» e «Reparto» (etichette descrittive, usate anche per filtrare), colore e icona.
+3. Facoltativi: «Ruolo / competenza» e «Reparto» (etichette descrittive, usate anche per filtrare), colore e icona. L'«Email» della risorsa è facoltativa: se la indichi diventa il destinatario di «Prepara email» dalla scheda della risorsa (si aggiunge agli utenti collegati alla risorsa, senza doppioni; vedi [Email con l'HTML negli appunti](#reports-exports-email)) e compare nella scheda.
 4. Imposta le «Ore al giorno» (da 0,5 a 24) e i «Giorni lavorativi» con il selettore dei giorni: di default dal lunedì al venerdì.
 5. Con «Nascondi nella pianificazione» la risorsa non appare nelle viste di pianificazione.
 
@@ -370,7 +373,7 @@ L'amministratore (o chi ha i permessi sulla sezione Festività) aggiunge con «N
 
 - «Data» e «Nome» sono obbligatori.
 - «Paese»: vuoto significa che la festività vale per qualsiasi paese predefinito; con un codice vale solo quando coincide con il paese predefinito.
-- «Sede»: se indicata, la festività vale solo per i task di quella sede; vuoto = «Tutte le sedi».
+- «Sede»: se indicata, la festività vale solo per i task di quella sede (quelli a cui una sede è già associata da dati precedenti: il modulo del task non permette più di sceglierla); vuoto = «Tutte le sedi».
 
 <a id="holidays-effects"></a>
 
@@ -404,10 +407,45 @@ Si naviga dall'elenco «Progetti» (a sinistra il navigatore dei clienti, un fil
 
 1. In «Progetti» premi «Nuovo progetto» (oppure dalla scheda di un cliente).
 2. In «Parti da» scegli «Progetto vuoto» oppure un template ([Template](#projects-templates)).
-3. Compila nome, «Codice», «Cliente» (facoltativo), «Responsabile» (il project manager che supervisiona il progetto), stato, date di inizio e fine, descrizione, «Informazioni generali» (supporta Markdown) e note.
+3. Compila nome, «Codice» (il **nostro** codice progetto, univoco), «Codice cliente» (l'eventuale codice identificativo assegnato dal cliente, facoltativo), «Cliente» (facoltativo), «Responsabile» (il project manager che supervisiona il progetto), descrizione, «Informazioni generali» (supporta Markdown) e note. Nella modifica compare anche lo stato.
 4. Premi «Crea».
 
-Le «Ore pianificate» del progetto non si inseriscono: sono sempre la **somma delle ore pianificate dei suoi task**.
+Le «Ore pianificate» del progetto non si inseriscono: sono sempre la **somma delle ore pianificate dei suoi task**. Neanche le date di inizio e fine si inseriscono: vedi [Date del progetto](#projects-dates).
+
+<a id="projects-code"></a>
+
+### Codice progetto univoco
+
+Il «Codice» identifica il progetto nella tua organizzazione e **non può essere usato da due progetti**: il confronto ignora maiuscole/minuscole e gli spazi ai bordi ("abc-1" e " ABC-1 " sono lo stesso codice). Se provi a salvare un codice già in uso il campo mostra «Questo codice è già usato da un altro progetto: scegline uno diverso.» e il progetto non viene salvato. Il controllo vale anche per la creazione da template, per la copia di un progetto e per l'import. Un codice vuoto è ammesso e può ripetersi.
+
+Il «Codice cliente» è un campo libero a parte: non è soggetto al controllo e può ripetersi. Compare nell'elenco e nella scheda del progetto, nei report (PDF, email, Markdown) e nella ricerca dell'elenco progetti.
+
+Se nei dati esistevano già progetti con lo stesso codice (inseriti prima di questo controllo), nell'elenco compare accanto al nome l'etichetta «Codice duplicato»: modifica il codice di uno dei due. Finché non cambi il codice puoi comunque modificare gli altri dati del progetto.
+
+<a id="projects-dates"></a>
+
+### Date del progetto
+
+Un progetto non ha date proprie: nell'elenco («Inizio» e «Fine»), nella scheda (il «Periodo») e nei report le date sono **calcolate** da task e milestone. L'**inizio** è la prima fra le «Data inizio» dei task e le date delle milestone; la **fine** è l'ultima fra le «Scadenza» dei task e le date delle milestone. I task senza data sono ignorati; se non c'è nessuna data si vede "—". Cambiando le date di un task o di una milestone cambia anche il periodo del progetto.
+
+<a id="projects-copy"></a>
+
+### Copiare un progetto
+
+Per creare rapidamente un progetto "gemello" usa «Copia progetto» (dalla scheda del progetto o dall'icona di copia nella riga dell'elenco; serve il permesso di creazione sui progetti).
+
+1. Nella finestra di copia il «Nome del nuovo progetto» è precompilato con il nome seguito da "(copia)".
+2. Indica il nuovo «Codice» (non viene copiato: deve essere libero, oppure lascialo vuoto) e, se serve, il «Codice cliente».
+3. Spunta «Copia anche le assegnazioni (slot)» solo se vuoi portare con te anche gli slot (risorsa, date, ore e straordinario); di default è disattivato. La spunta compare solo con il permesso di creare slot.
+4. Premi «Crea copia»: si apre il nuovo progetto, **aperto**.
+
+Cosa viene copiato: cliente, responsabile, descrizione, informazioni generali e note; le revisioni; le milestone (stesse date e stato); i task con ore pianificate, descrizione, note, date, fascia oraria, luogo, responsabile, impostazioni e **collegamenti tra task** (rimappati sui task copiati). I task ripartono dallo stato «Aperto» con **ore consuntivate a zero**. **Non** vengono copiati consuntivi, commenti, allegati, interventi, segnalazioni, offerte, riunioni e aggiornamenti. L'operazione è tutto-o-niente.
+
+<a id="projects-sorting"></a>
+
+### Ordinare l'elenco progetti
+
+Nell'elenco «Progetti» scegli l'ordine con «Ordina per»: «Codice progetto» (predefinito, con ordine naturale: P-2 prima di P-10, e i progetti senza codice in fondo), «Nome», «Cliente», «Project manager» oppure «Ordine manuale» (l'ordine di creazione salvato). Il pulsante accanto inverte il verso (crescente A→Z / decrescente Z→A). La scelta è salvata **solo nel browser**, per il tuo utente. I selettori di progetto delle viste (pianificazione, Gantt, Kanban, ecc.) elencano i progetti per codice e poi per nome.
 
 <a id="projects-templates"></a>
 
@@ -416,18 +454,19 @@ Le «Ore pianificate» del progetto non si inseriscono: sono sempre la **somma d
 I template permettono di riusare una struttura di lavoro.
 
 - **Creare un template:** apri un progetto e premi «Salva come template», poi dai un nome. I task (con nome, descrizione, ore pianificate e impostazioni come luogo, fascia oraria ed eccezioni, ma senza date né risorse) e le milestone del progetto diventano un template riutilizzabile.
-- **Usarlo:** nella creazione di un progetto scegli il template in «Parti da». Il progetto nasce con i task del template; le milestone prendono la data di inizio del progetto (oppure la data di oggi, se non è indicata) più il numero di giorni previsto dal template.
+- **Usarlo:** nella creazione di un progetto scegli il template in «Parti da». Il progetto nasce con i task del template; le milestone prendono la «Data di riferimento delle milestone» (il campo compare se il template ha milestone; se non lo compili vale la data di oggi) più il numero di giorni previsto dal template.
 - **Gestirli:** «Anagrafiche» › «Template» elenca i template con il riepilogo task e milestone e permette di modificarli o eliminarli. Servono i permessi della sezione template.
 
 <a id="projects-overview"></a>
 
 ### La scheda del progetto
 
-La scheda del progetto mostra in alto cliente, responsabile, «Ore pianificate», «Ore consuntivate», «Ore residue» e periodo. Sotto, le schede (tab) variano in base ai tuoi permessi: «Panoramica», «Interventi», «Segnalazioni cliente», «Allegati», «Minute riunioni», «Offerte», «Aggiornamenti», «Commenti» e «Report» ([Archivi e sotto-moduli del progetto](#project-modules)).
+La scheda del progetto mostra in alto cliente, responsabile, «Ore pianificate», «Ore consuntivate», «Ore residue» e «Periodo» (calcolato: [Date del progetto](#projects-dates)); se è presente, accanto al nome compare il «Codice cliente». Sotto, le schede (tab) variano in base ai tuoi permessi: «Panoramica», «Interventi», «Segnalazioni cliente», «Allegati», «Minute riunioni», «Offerte», «Aggiornamenti», «Commenti» e «Report» ([Archivi e sotto-moduli del progetto](#project-modules)).
 
 Nella «Panoramica»:
 
 - **Task:** elencati per revisione (e «Senza revisione») con responsabile, scadenza, completamento, ore residue e le tre barre. Da qui puoi creare («Nuovo task»), modificare, copiare ed eliminare un task e cambiarne l'ordine con le frecce su/giù.
+- **Risorse coinvolte:** l'elenco delle risorse che hanno contribuito al progetto, cioè con ore consuntivate o con slot sui suoi task. Per ogni risorsa vedi nome, tipo e «Ruolo», le «Ore consuntivate» (somma dei consuntivi sui task del progetto), le «Ore assegnate» (somma degli slot) e i task su cui ha consuntivo o assegnazioni, con il collegamento al task. Una risorsa con soli slot e nessuna ora lavorata compare con 0 h consuntivate. Serve il permesso di lettura delle risorse e di consuntivi o slot: senza uno dei due le relative ore sono "—"; con l'ambito «Solo propri» vedi solo la tua risorsa.
 - **Revisioni:** «Nuova revisione» (codice, titolo, note). Eliminando una revisione i suoi task restano nel progetto «Senza revisione».
 - **Milestone:** «Nuova milestone» con nome, data, note e la spunta «Completata». Un task può essere collegato a una milestone.
 - «Informazioni generali» è un testo Markdown libero, utile per riferimenti e note di contesto.
@@ -469,10 +508,32 @@ Il modulo del task («Nuovo task» o «Modifica task») raccoglie:
 - **«Ore pianificate»**: il monte ore (anche frazioni di ora, a passi di 0,25).
 - **Date facoltative:** «Data inizio» e «Scadenza». Un task può non avere né l'una né l'altra, per una pianificazione flessibile.
 - **«Fascia oraria»:** inizio e fine della fascia giornaliera prevista (informativa, per pianificazioni di dettaglio).
-- **«Luogo di esecuzione»:** «In sede», «Presso il cliente» o «Remoto». Con «Presso il cliente» scegli l'«Indirizzo del cliente» tra quelli del cliente del progetto; per «In sede» e «Presso il cliente» puoi indicare anche la «Sede».
+- **«Luogo di esecuzione»:** «In sede», «Presso il cliente» o «Remoto». Con «Presso il cliente» scegli l'«Indirizzo del cliente» tra quelli del cliente del progetto. Il modulo non chiede più la sede: un task che ne ha già una la conserva e la mappa lo mostra su quella sede.
 - **«Eccezioni giorni lavorativi»:** «Sabato lavorativo», «Domenica lavorativa» e «Festivi lavorativi» sono i valori predefiniti con cui si propongono i **nuovi slot** del task: non cambiano i giorni lavorativi della risorsa. «Data flessibile» è un'indicazione informativa.
-- **«Milestone collegata»**, «Inizio collegato al task» e «Fine collegata al task»: collegamenti registrati per riferimento. L'applicazione **non** ricalcola automaticamente le date in base a questi collegamenti.
+- **«Milestone collegata»:** collegamento registrato per riferimento, non influisce sulle date.
+- **«Inizio collegato ai task»** e **«Fine collegata ai task»:** puoi scegliere **più di un task** in ciascun elenco (casella per ogni task, con ricerca per nome; i task scelti compaiono come etichette sopra l'elenco). Sono ammessi solo i task dello stesso progetto, diversi dal task stesso e senza cicli (A dopo B e B dopo A). Vedi [Collegamenti tra task e ricalcolo delle date](#tasks-hours-links).
 - **«Annotazione»:** una nota breve in testo semplice, raccolta nella vista «Annotazioni» ([Annotazioni](#advanced-views-annotations)). Descrizione e note supportano il Markdown.
+
+<a id="tasks-hours-links"></a>
+
+### Collegamenti tra task e ricalcolo delle date
+
+I collegamenti tengono allineate le date dei task dello stesso progetto. La specifica non ne definisce il significato esatto, quindi l'applicazione adotta questa interpretazione:
+
+- **«Inizio collegato ai task» = predecessori.** Il task inizia il **giorno dopo la scadenza più tarda** tra i task scelti. I task scelti senza scadenza sono ignorati.
+- **«Fine collegata ai task» = successori.** La scadenza del task è il **giorno prima dell'inizio più vicino** tra i task scelti. I task scelti senza data di inizio sono ignorati.
+- Le **ore pianificate non cambiano mai**: si spostano solo le date. Se il nuovo inizio supera la scadenza del task, la scadenza viene portata al giorno di inizio. Se i vincoli sono incompatibili (l'inizio imposto dai predecessori cade dopo la fine imposta dai successori) il task resta invariato e il ricalcolo lo segnala.
+- Un task che non ha predecessori (o successori) con la data necessaria mantiene le date inserite a mano.
+
+**Quando si ricalcola.** Al salvataggio di un task con collegamenti o con date modificate, e a cascata sui task che ne dipendono (anche tramite catene di collegamenti), nella stessa operazione. I task «Completato» e «Annullato» non vengono mai spostati (restano comunque un riferimento per gli altri) e un progetto chiuso non viene toccato.
+
+**«Ricalcola date».** Nel pannello dei task della panoramica del progetto il pulsante «Ricalcola date» (visibile se almeno un task ha collegamenti, con il permesso di modifica sui task e il progetto aperto) ricalcola tutto il progetto e mostra quanti task sono stati aggiornati; se due vincoli sono incompatibili elenca i task lasciati invariati.
+
+**Dove si vedono.** Nella riga del task compaiono "Inizia dopo: …" e "Termina prima di: …"; nel dettaglio del task i collegamenti sono elencati sotto «Inizio collegato ai task» e «Fine collegata ai task».
+
+**Esempio.** "Progettazione" scade il 5 marzo e "Cablaggio" il 12 marzo; "Collaudo" ha entrambi come «Inizio collegato ai task»: inizierà il 13 marzo. Se poi sposti la scadenza di "Cablaggio" al 20 marzo, "Collaudo" passa al 21 marzo e, se a sua volta è collegato a un altro task, lo sposta di conseguenza.
+
+**Limiti.** Sono ammessi solo task dello stesso progetto, mai il task stesso, e i cicli (A dopo B e B dopo A) sono rifiutati. I collegamenti non cambiano slot né ore consuntivate; la data di inizio/scadenza di un task non sposta automaticamente i suoi slot.
 
 <a id="tasks-hours-statuses"></a>
 
@@ -553,10 +614,23 @@ Nel dettaglio del task, sotto le barre, trovi anche la finestra temporale: data 
 Un **slot di assegnazione** impegna una risorsa su un task per un intervallo di date. Ha una risorsa, una data di inizio e di fine, le «Ore allocate», un «Carico %», le eccezioni per sabato/domenica/festivi e delle note. Un task può avere **più slot**, anche su risorse diverse e in periodi lontani.
 
 - I **giorni utili** di uno slot sono i giorni lavorativi della risorsa nell'intervallo, esclusi festività (salvo eccezione) e assenze approvate.
-- La **capacità** di un giorno è `(ore al giorno della risorsa − ore dei permessi approvati) × carico %`. La capacità dello slot è la somma dei suoi giorni utili.
+- La **capacità** di un giorno è `(ore al giorno della risorsa − ore dei permessi approvati) × carico %`, più l'eventuale **straordinario** dichiarato sullo slot ([Straordinario](#slot-planning-overtime)). La capacità dello slot è la somma dei suoi giorni utili.
 - Le ore dello slot si **distribuiscono sui giorni utili** in proporzione alla capacità di ciascun giorno. Se non indichi le ore, lo slot usa tutta la sua capacità.
 - Il «Carico %» (da 1 a 100) dice quanta parte della giornata della risorsa dedichi al task: con 50% e 8 h al giorno ogni giorno utile vale 4 h.
 - Le ore assegnate del task sono sempre la somma degli slot; creare, accorciare, spostare o eliminare uno slot aggiorna subito ore assegnate e non assegnate ([Task e modello orario](#tasks-hours-hours)).
+
+<a id="slot-planning-overtime"></a>
+
+### Straordinario
+
+Se per rientrare nei tempi serve lavorare **oltre la capacità normale** della risorsa (di solito 8 ore al giorno), indica lo straordinario nello slot con il campo «Straordinario al giorno (h)» della finestra dello slot (da 0 a 24, a passi di 0,25; 0 = nessuno straordinario).
+
+- Lo straordinario è **per ogni giorno utile** dello slot e si **somma alla capacità normale** del giorno: con 8 h al giorno e «Straordinario al giorno (h)» = 2 ogni giorno utile vale 10 h, quindi uno slot di 5 giorni accetta fino a 50 «Ore allocate» invece di 40.
+- Vale solo nei giorni utili: non rende utilizzabile un'assenza, una festività o un giorno senza capacità normale. Non è scalato dal «Carico %».
+- Capacità normale più straordinario non possono superare **24 ore al giorno** (altrimenti l'errore `INVALID_OVERTIME`).
+- L'anteprima mostra "capacità normale … h + straordinario … h = … h". Nella pianificazione lo slot ha un'etichetta con le ore di straordinario al giorno (ad esempio "+2h") e il riepilogo della corsia indica le ore di straordinario dichiarate; il dettaglio del task e l'export degli slot (colonna `overtime_hours_per_day`) lo riportano.
+- Se togli o riduci lo straordinario senza indicare le ore, le ore dello slot si riscalano alla nuova capacità e quelle non più coperte tornano non assegnate sul task.
+- Nel calcolo dei sovraccarichi lo straordinario dichiarato dagli slot attivi in un giorno **si somma alla capacità della risorsa di quel giorno** ([Conflitti, avvisi ed errori bloccanti](#slot-planning-conflicts)): le 10 ore dell'esempio non sono un sovraccarico. Nella vista «Carico risorse» e nella dashboard le ore disponibili comprendono lo straordinario dichiarato.
 
 <a id="slot-planning-planner-page"></a>
 
@@ -586,7 +660,7 @@ Gli slot sono barre colorate per progetto, con il nome del task e le ore. Filtri
 
 - **Sposta:** trascinalo su un altro giorno o su un'altra corsia (altra risorsa). Viene salvato subito e mantiene la durata in giorni di calendario.
 - **Ridimensiona:** trascina la maniglia sul bordo sinistro o destro. Il bordo opposto resta fermo.
-- **Modifica in dettaglio:** clicca sullo slot per aprire «Modifica slot» (risorsa, date, ore, carico, eccezioni, note); da lì puoi anche eliminarlo con «Elimina».
+- **Modifica in dettaglio:** clicca sullo slot per aprire «Modifica slot» (risorsa, date, ore, carico, straordinario, eccezioni, note); da lì puoi anche eliminarlo con «Elimina».
 - Se la modifica è rifiutata (errore bloccante) compare un messaggio e lo slot resta com'era, evidenziato.
 - Gli slot di task completati o annullati o di progetti chiusi non sono modificabili: il clic apre il task.
 
@@ -641,7 +715,8 @@ Quando salvi uno slot l'applicazione lo valuta e distingue due casi:
 | `NO_USABLE_DAYS` | Nell'intervallo non c'è nessun giorno lavorativo per la risorsa («Nessun giorno lavorativo utile nell'intervallo per questa risorsa.») | Allarga le date o attiva le eccezioni sabato/domenica/festivi |
 | `RESOURCE_UNAVAILABLE` | Tutti i giorni lavorativi dell'intervallo sono coperti da assenze o permessi approvati | Sposta lo slot o scegli un'altra risorsa |
 | `TRAVEL_BLOCKED` | Il task è «Presso il cliente» e la risorsa ha blocchi trasferte in alcuni giorni utili | Escludi quei giorni, scegli un'altra risorsa o cambia il luogo del task |
-| `CAPACITY_EXCEEDED` | Le ore indicate superano la capacità dello slot | Riduci le ore, allunga lo slot o alza il carico % |
+| `CAPACITY_EXCEEDED` | Le ore indicate superano la capacità dello slot (straordinario incluso) | Riduci le ore, allunga lo slot, alza il carico % o dichiara uno straordinario |
+| `INVALID_OVERTIME` | Capacità normale più straordinario superano 24 ore al giorno | Riduci lo straordinario |
 | `SLOT_RANGE_TOO_LONG` | Lo slot dura più di 3 anni | Dividi in più slot |
 | `INVALID_DATE_RANGE` | La data di inizio è dopo la data di fine | Correggi le date |
 
@@ -650,17 +725,18 @@ Quando salvi uno slot l'applicazione lo valuta e distingue due casi:
 | Codice | Cosa significa |
 | --- | --- |
 | `ABSENCE_OVERLAP` | Alcuni giorni dello slot sono esclusi perché la risorsa ha assenze approvate |
-| `SLOT_OVERLAP` | La risorsa ha già altri slot negli stessi giorni utili |
-| `RESOURCE_OVERLOAD` | In alcuni giorni il carico totale supera la disponibilità della risorsa |
+| `RESOURCE_OVERLOAD` | In alcuni giorni la **somma delle ore** degli slot della risorsa supera la sua capacità (ore al giorno meno permessi, più lo straordinario dichiarato dagli slot di quel giorno) |
 | `TASK_OVER_ALLOCATED` | Le ore assegnate superano le ore pianificate del task |
+
+**Sovrapposizione non è conflitto.** Due o più slot della stessa risorsa possono coprire gli stessi giorni senza alcun avviso, finché la somma delle ore di ogni giorno resta entro la capacità (ad esempio 4 h + 4 h su una giornata da 8 h). Avvisi, notifiche, evidenziazioni nella corsia e filtro «Solo conflitti» compaiono **solo quando la somma delle ore supera la capacità**.
 
 **Dove li vedi:**
 
 - Nell'**anteprima** della finestra dello slot, aggiornata mentre cambi i campi.
-- Dopo il salvataggio, un avviso «Slot salvato con avvisi» e gli slot coinvolti segnati con un punto esclamativo e un contorno tratteggiato nella corsia; il filtro «Solo conflitti» mostra solo quelli.
-- Nella vista «Avvisi» ([Avvisi](#advanced-views-alerts)) e, per sovrapposizioni e sovraccarichi, in una **notifica** al responsabile del task, al project manager e agli utenti collegati alla risorsa.
+- Dopo il salvataggio, un avviso «Slot salvato con avvisi» e gli slot coinvolti nel sovraccarico segnati con un punto esclamativo e un contorno tratteggiato nella corsia; il filtro «Solo conflitti» mostra solo quelli.
+- Nella vista «Avvisi» ([Avvisi](#advanced-views-alerts)) e, per i sovraccarichi, in una **notifica** al responsabile del task, al project manager e agli utenti collegati alla risorsa.
 
-**Come risolverli:** accorcia o sposta uno degli slot, riduci il «Carico %», assegna il lavoro a un'altra risorsa o ridistribuisci le ore.
+**Come risolverli:** accorcia o sposta uno degli slot, riduci il «Carico %», dichiara lo straordinario necessario, assegna il lavoro a un'altra risorsa o ridistribuisci le ore.
 
 <a id="slot-planning-multi-select"></a>
 
@@ -683,7 +759,7 @@ La pianificazione si può usare senza il mouse:
 
 ### Dal dettaglio del task
 
-Puoi creare e modificare gli slot anche dalla pagina del task: sezione «Slot di assegnazione», pulsante «Nuovo slot» (stessa finestra con anteprima) e, per ogni riga, modifica ed elimina. Una tabella elenca risorsa, periodo, ore, carico ed eccezioni di ogni slot.
+Puoi creare e modificare gli slot anche dalla pagina del task: sezione «Slot di assegnazione», pulsante «Nuovo slot» (stessa finestra con anteprima) e, per ogni riga, modifica ed elimina. Una tabella elenca risorsa, periodo, ore, carico, straordinario ed eccezioni di ogni slot.
 
 <a id="interruptions"></a>
 
@@ -847,11 +923,25 @@ Se il task esiste già usa «Collega task esistente» (si scelgono solo task del
 
 Tab «Allegati» (e sezione «Note e documenti allegati» nella pagina del task per gli allegati del task).
 
-> **Gli allegati sono solo collegamenti.** L'applicazione **non carica né conserva file**: registra un titolo, il nome del file e un **collegamento o percorso** (un URL http(s) oppure un percorso di rete o locale come `\\server\cartella\file.pdf`). I collegamenti http(s) sono cliccabili; i percorsi di rete o locali sono mostrati come testo, da copiare e aprire con il proprio sistema.
+Un allegato può essere di due tipi:
 
-1. «Nuovo allegato»: «Titolo», «Nome del file», «Collegamento o percorso» e note.
+- **File conservato dal server.** Premi «Scegli file…» e seleziona un file dal tuo computer: viene **caricato** e conservato in una cartella dedicata del server (dimensione massima 25 MB per impostazione predefinita, modificabile da chi gestisce il server). Nell'elenco compare «File conservato sul server» con il pulsante «Scarica»: lo scarico richiede di essere autenticati e di avere il permesso di lettura sugli allegati.
+- **Collegamento o percorso.** Scrivi a mano, nel campo «Collegamento o percorso», un URL http(s) oppure un percorso di rete o locale come `\\server\cartella\file.pdf`. I collegamenti http(s) sono cliccabili; i percorsi di rete o locali sono mostrati come testo, da copiare e aprire con il proprio sistema.
+
+> **Perché «Scegli file…» carica il file.** Per sicurezza un browser non rivela mai il percorso reale di un file scelto dal computer: l'unico modo di usarlo è caricarlo sul server. Il file scelto con il selettore viene quindi **sempre** conservato nella cartella dedicata, qualunque sia l'impostazione degli allegati.
+
+Cosa succede a un **percorso digitato a mano** dipende dall'impostazione scelta dall'amministratore in «Impostazioni applicazione» ([Impostazioni applicazione](#admin-data-settings)):
+
+- «Mantieni il file nel percorso indicato (viene salvato solo il collegamento)» (predefinita): il percorso resta un semplice riferimento, il file non viene toccato.
+- «Copia il file nella cartella dedicata e aggiorna il percorso»: se il percorso è locale e rientra in una delle cartelle consentite dall'amministratore, il server **copia il file** nella cartella dedicata e **aggiorna il percorso** con quello della copia. Gli URL http(s) non vengono mai copiati e un percorso fuori dalle cartelle consentite resta un semplice collegamento. Se il file indicato dentro una cartella consentita non esiste o supera il limite di dimensione, compare un errore e nulla viene salvato.
+
+Il dialogo dell'allegato dice sempre cosa succederà, per esempio «Il file verrà caricato e conservato dal server nella cartella dedicata.» oppure «Verrà salvato solo il collegamento o il percorso: il file non viene copiato.».
+
+1. «Nuovo allegato»: «Titolo», «Nome del file», «Collegamento o percorso» oppure «Scegli file…», e note. Scegliendo un file il percorso digitato non viene usato.
 2. Con «Livello» scegli se l'allegato appartiene al progetto o a uno dei suoi task.
 3. L'elenco mostra anche chi lo ha inserito.
+4. In modifica, scegliendo un altro file o cambiando il percorso il file conservato precedente viene **sostituito** (o **eliminato**, se il nuovo valore è un semplice collegamento); se non tocchi il percorso il file resta. Eliminando l'allegato, il task o il progetto si elimina anche il file conservato.
+5. I file conservati **non fanno parte** dell'Import/Export JSON ([Import/Export JSON](#admin-data)): un allegato importato mantiene titolo, nome del file e note, ma senza il file.
 
 <a id="project-modules-meetings"></a>
 
@@ -947,7 +1037,7 @@ L'icona a campana nell'header mostra il numero delle notifiche non lette (dalle 
 | Ferie/permessi approvati o respinti | Chi ha fatto la richiesta (non chi ha deciso) | Un approvatore decide la richiesta | «Ferie e permessi» |
 | Segnalazione assegnata | L'utente assegnatario | Una segnalazione cliente gli viene assegnata | Tab «Segnalazioni cliente» del progetto |
 | Ore pianificate superate | Responsabile del task e project manager del progetto (non l'autore) | Un consuntivo porta le ore registrate oltre le pianificate | Task |
-| Conflitto di assegnazione | Responsabile del task, project manager e utenti collegati alla risorsa (non l'autore) | Si salva uno slot con avviso `SLOT_OVERLAP` o `RESOURCE_OVERLOAD` | Task |
+| Conflitto di assegnazione | Responsabile del task, project manager e utenti collegati alla risorsa (non l'autore) | Si salva uno slot con avviso `RESOURCE_OVERLOAD` (somma delle ore oltre la capacità; la semplice sovrapposizione non notifica) | Task |
 
 Le notifiche sono personali: ognuno vede solo le proprie.
 
@@ -962,6 +1052,8 @@ Le notifiche sono **eventi** che ti raggiungono nel momento in cui accadono. La 
 ## Viste avanzate
 
 Il gruppo «Viste» del menu raccoglie le schermate di sola analisi e controllo. Ognuna richiede la lettura delle sezioni di cui usa i dati ([Indice delle schermate](#screens-index)); le parti facoltative (slot, risorse, riunioni, milestone, sedi, assenze) compaiono solo se hai anche il relativo permesso. Dove la specifica elenca soltanto il nome di una vista, questa guida descrive l'**interpretazione adottata dall'applicazione**.
+
+Le viste condividono gli stessi dati di progetti, task e slot e si **riallineano dopo ogni modifica**: se elimini un progetto o un task, questo sparisce subito da Gantt, Kanban, dashboard e dalle altre viste (senza ricaricare la pagina); creazione, copia e modifica di progetti, task, slot e consuntivi fanno ricaricare i dati alla visita successiva.
 
 <a id="advanced-views-dashboard"></a>
 
@@ -1022,7 +1114,7 @@ La vista «Avvisi» (<kbd>g</kbd> <kbd>a</kbd>) raggruppa per tipo ciò che rich
 
 - «Scadenze imminenti»: task aperti con ore residue e scadenza vicina o già superata;
 - «Ore oltre il pianificato»: task con consuntivo superiore alle ore pianificate;
-- «Conflitti e sovraccarichi di slot»: sovrapposizioni e carichi oltre la capacità di una risorsa;
+- «Conflitti e sovraccarichi di slot»: i giorni in cui la somma delle ore assegnate a una risorsa supera la sua capacità (straordinario dichiarato incluso); la semplice sovrapposizione di slot entro la capacità non compare;
 - «Conflitti con blocchi trasferte»: slot di task presso il cliente in giorni di blocco trasferte.
 
 Ogni avviso ha il testo in lingua e i collegamenti a task, progetto o risorsa. Il menu mostra, accanto ad «Avvisi», il numero degli avvisi attivi, aggiornato quando entri nell'applicazione, quando la finestra torna in primo piano e ogni 5 minuti. Con l'ambito «Solo propri» vedi solo gli avvisi dei tuoi task.
@@ -1056,7 +1148,7 @@ La «Mappa attività» mostra su una mappa (Leaflet con tessere OpenStreetMap) g
 - Filtri: «Cliente», «Progetti», «Solo luoghi con task», «Solo task aperti».
 - Il riepilogo indica quanti luoghi sono sulla mappa e quanti **senza coordinate**; questi ultimi sono elencati a parte, perché non possono essere posizionati. L'applicazione non fa geocodifica.
 - Le tessere richiedono una connessione a Internet: se non si caricano la pagina lo segnala e restano utilizzabili marcatori ed elenco.
-- Le coordinate non si inseriscono dall'interfaccia: vedi [Sedi e coordinate](#registries-plants).
+- Le coordinate degli indirizzi dei clienti si inseriscono nella scheda del cliente ([Indirizzi](#registries-addresses)); quelle delle sedi non si inseriscono dall'interfaccia ([Sedi e coordinate](#registries-plants)).
 
 <a id="advanced-views-calendar"></a>
 
@@ -1100,7 +1192,7 @@ Le azioni disponibili sono tre: «Scarica PDF», «Prepara email» e, solo per i
 
 ### PDF
 
-«Scarica PDF» genera sul server un documento con i contenuti scelti e lo scarica. Per condividerlo con la risorsa o con altri allegalo a mano a un messaggio.
+«Scarica PDF» genera sul server un documento A4 con i contenuti scelti e lo scarica. Le tabelle hanno colonne a larghezza fissa con il testo lungo che va a capo, l'intestazione si ripete a ogni pagina e il piè di pagina riporta il titolo e la numerazione delle pagine. Per condividerlo con la risorsa o con altri allegalo a mano a un messaggio.
 
 <a id="reports-exports-email"></a>
 
@@ -1118,7 +1210,7 @@ Cose da sapere:
 - Un collegamento `mailto:` può trasportare solo destinatari e oggetto, **non il corpo**: per questo il report va incollato dagli appunti. Un riquadro sotto i pulsanti lo ricorda.
 - La copia negli appunti funziona solo su pagine sicure (HTTPS o localhost) e se il browser la consente. Se non riesce compare «Copia negli appunti non riuscita» e il riquadro avvisa di riprovare o di scaricare il PDF.
 - Il PDF **non viene allegato in automatico**: scaricalo con «Scarica PDF» e allegalo tu.
-- Destinatari precompilati: per il **progetto** i project manager, i responsabili dei task e gli utenti collegati a risorse con slot nel progetto; per il **task** il team del progetto più il responsabile e le risorse del task; per la **risorsa** gli utenti collegati a quella risorsa. Contano solo gli utenti attivi con email. Se non ce ne sono compare «Nessun destinatario trovato: inseriscili a mano.».
+- Destinatari precompilati: per il **progetto** i project manager, i responsabili dei task e gli utenti collegati a risorse con slot nel progetto; per il **task** il team del progetto più il responsabile e le risorse del task; per la **risorsa** gli utenti collegati a quella risorsa **più l'«Email» indicata nella scheda della risorsa** (senza doppioni). Alle email di progetto e di task si aggiunge anche l'«Email» delle risorse con slot. Contano solo gli utenti attivi con email. Se non ce ne sono compare «Nessun destinatario trovato: inseriscili a mano.»; per la risorsa il messaggio è «Nessun destinatario: imposta l'email nella scheda della risorsa o collega un utente.».
 - Se il programma di posta non si apre, il report resta comunque negli appunti (se la copia è riuscita): aprine uno a mano e incolla.
 
 <a id="reports-exports-markdown"></a>
@@ -1134,7 +1226,7 @@ Cose da sapere:
 Nella Pianificazione, il menu «Esporta slot» scarica gli slot di assegnazione in **CSV** («Scarica CSV») o **Excel** («Scarica Excel (.xlsx)»). Serve il permesso di esportazione sugli slot (di norma project manager e responsabile di reparto).
 
 - Il file rispetta i filtri correnti: il progetto scelto, la risorsa (solo se ne hai selezionata **una**: con più risorse selezionate l'export le include tutte) e il periodo visibile, se la spunta «Solo il periodo visualizzato» è attiva (lo è all'inizio).
-- Le colonne sono: `slot_id`, `project_id`, `project`, `task_id`, `task`, `resource_id`, `resource`, `start_date`, `end_date`, `allocated_hours`, `load_pct`, `allow_saturday`, `allow_sunday`, `allow_holidays`, `notes`.
+- Le colonne sono: `slot_id`, `project_id`, `project`, `task_id`, `task`, `resource_id`, `resource`, `start_date`, `end_date`, `allocated_hours`, `load_pct`, `overtime_hours_per_day`, `allow_saturday`, `allow_sunday`, `allow_holidays`, `notes`.
 - Il CSV è in UTF-8 con BOM, quindi si apre correttamente in Excel; le celle che inizierebbero come formule vengono neutralizzate.
 - Dopo il download compare «Export degli slot scaricato».
 
@@ -1172,7 +1264,9 @@ Il file ha un formato versionato (`pjplan-export`, versione 1).
 2. Premi «Importa» e conferma la domanda «Confermi l'import?».
 3. Al termine compare un riepilogo («Import completato») con quanti record sono stati creati per tipo.
 
-> **Attenzione: l'import crea sempre nuovi record.** Importare due volte lo stesso file **duplica i dati**. L'operazione è **tutto-o-niente**: in caso di errore non viene importato nulla («Import non riuscito: nessun dato è stato importato.»).
+> **Attenzione: l'import crea sempre nuovi record.** Importare due volte lo stesso file **duplica i dati** (tranne i progetti con codice: vedi sotto). L'operazione è **tutto-o-niente**: in caso di errore non viene importato nulla («Import non riuscito: nessun dato è stato importato.»).
+
+> **Codici progetto.** Il «Codice» di un progetto è univoco. Se un progetto del file ha un codice già usato da un progetto esistente, o due progetti del file hanno lo stesso codice (senza distinguere maiuscole e spazi), l'import viene rifiutato per intero con un messaggio che elenca i codici in conflitto: modifica i codici nel file (o elimina i progetti già presenti) e riprova. Per questo reimportare lo stesso file fallisce finché esistono i progetti con codice. I progetti senza codice non hanno questo limite.
 
 Dettagli utili:
 
@@ -1182,6 +1276,7 @@ Dettagli utili:
 - Le ore consuntivate dei task vengono **ricalcolate dalle registrazioni** importate.
 - Il file può avere una dimensione massima, stabilita dalla configurazione del server (50 MB per impostazione predefinita).
 - Le righe dei permessi dei ruoli e i nuovi utenti non sono parte dell'import: ricrea gli utenti dalla pagina «Utenti».
+- **I file degli allegati non sono inclusi.** Il file conserva solo i metadati dell'allegato (titolo, nome del file, note): i file conservati dal server e il loro percorso sul server restano fuori dal JSON, quindi dopo l'import quell'allegato non ha più il file.
 
 <a id="admin-data-usecases"></a>
 
@@ -1189,15 +1284,31 @@ Dettagli utili:
 
 - **Copia di sicurezza** o archivio dei dati di lavoro.
 - **Trasferimento** di una configurazione di partenza (risorse, clienti, template) in una nuova installazione.
-- Caricamento iniziale di **sedi e coordinate** non gestibili dall'interfaccia ([Sedi e coordinate](#registries-plants)).
+- Caricamento iniziale delle **sedi** (e delle loro coordinate), non gestibili dall'interfaccia ([Sedi e coordinate](#registries-plants)).
 
 Non è uno strumento di sincronizzazione continua: per lo stesso motivo (nuovi record a ogni import) non va usato per aggiornare dati già presenti.
+
+<a id="admin-data-settings"></a>
+
+### Impostazioni applicazione
+
+La pagina «Amministrazione» › «Impostazioni applicazione» (percorso `/admin/settings`) è visibile a chi ha il permesso di lettura sulla sezione `settings`; per modificare serve anche il permesso di modifica (per impostazione predefinita solo l'amministratore). Contiene le impostazioni degli **allegati** ([Note e documenti allegati](#project-modules-attachments)); si salvano con «Salva».
+
+| Impostazione | Significato |
+| --- | --- |
+| «Percorsi digitati a mano» | «Mantieni il file nel percorso indicato (viene salvato solo il collegamento)» (predefinita) oppure «Copia il file nella cartella dedicata e aggiorna il percorso». Riguarda solo i percorsi scritti a mano: un file scelto con «Scegli file…» è sempre caricato nella cartella dedicata. |
+| «Cartella dedicata dei file» | Percorso assoluto sul server in cui sono conservati i file. Vuoto = cartella predefinita (`backend/storage/attachments`, oppure quella indicata dalla variabile `ATTACHMENTS_DIR` del server). Viene creata se manca e deve essere scrivibile. Cambiandola, i file già conservati **non vengono spostati**: restano scaricabili dalla posizione originale. |
+| «Cartelle da cui è consentita la copia» | Una cartella assoluta per riga. In modalità copia un percorso digitato viene copiato **solo** se il file (dopo aver risolto eventuali collegamenti simbolici) sta dentro una di queste cartelle. |
+
+Perché le cartelle consentite: copiare un percorso significa che è il **server** a leggere quel file; senza un elenco chiuso, un utente potrebbe farsi copiare e scaricare qualsiasi file del server. Con l'elenco vuoto non si copia nulla e la pagina avvisa con «La copia è attiva ma l'elenco è vuoto: nessun percorso digitato verrà copiato.». Valgono inoltre queste regole: si copiano solo file regolari entro il limite di dimensione (variabile `ATTACHMENTS_MAX_MB`, 25 MB per impostazione predefinita); non sono ammesse la radice del disco né cartelle che contengono la cartella dedicata o sono al suo interno.
+
+Il paese predefinito delle festività resta nella pagina «Festività» ([Paese predefinito](#holidays-default-country)).
 
 <a id="admin-data-other-admin"></a>
 
 ### Altre pagine amministrative
 
-Il gruppo «Amministrazione» comprende anche «Utenti», «Permessi» e «Tipi risorsa» ([Ruoli e permessi](#roles-permissions)). Il paese predefinito delle festività si imposta nella pagina «Festività» ([Paese predefinito](#holidays-default-country)).
+Il gruppo «Amministrazione» comprende anche «Utenti», «Permessi» e «Tipi risorsa» ([Ruoli e permessi](#roles-permissions)).
 
 <a id="screens-index"></a>
 
@@ -1231,6 +1342,7 @@ Questa tabella elenca tutte le schermate dell'applicazione, il percorso (indiriz
 | Amministrazione | Utenti | `/admin/users` | `users` | Gestione utenti ([Gestione utenti](#roles-permissions-users)) |
 | Amministrazione | Permessi | `/admin/permissions` | `permissions` | Matrice dei permessi ([La matrice dei permessi](#roles-permissions-matrix)) |
 | Amministrazione | Tipi risorsa | `/admin/resource-types` | `resource_types` | Tipi di risorsa ([Tipi risorsa](#roles-permissions-resource-types)) |
+| Amministrazione | Impostazioni applicazione | `/admin/settings` | `settings` | Impostazioni degli allegati ([Impostazioni applicazione](#admin-data-settings)) |
 | Amministrazione | Import/Export | `/admin/data` | `import_export` (esportazione o creazione) | Copia dei dati in JSON ([Import/Export JSON](#admin-data)) |
 
 <a id="screens-index-detail"></a>
@@ -1280,7 +1392,7 @@ Un indirizzo inesistente mostra «Pagina non trovata».
 
 **Lo slot viene rifiutato.** Leggi il messaggio: è uno dei codici bloccanti di [Conflitti, avvisi ed errori](#slot-planning-conflicts) (nessun giorno utile, risorsa assente, blocco trasferte, ore oltre la capacità).
 
-**Lo slot è salvato ma segnato con un punto esclamativo.** È un avviso, non un errore: ci sono sovrapposizioni, sovraccarico, giorni esclusi per assenze o ore oltre il pianificato. Sposta o accorcia uno degli slot, oppure riduci il «Carico %».
+**Lo slot è salvato ma segnato con un punto esclamativo.** È un avviso, non un errore: in alcuni giorni la somma delle ore della risorsa supera la sua capacità, oppure ci sono giorni esclusi per assenze o ore oltre il pianificato. Sposta o accorcia uno degli slot, riduci il «Carico %» o dichiara uno straordinario nello slot. Slot sovrapposti la cui somma resta entro la capacità non generano alcun avviso.
 
 **Dopo aver accorciato uno slot le ore sono "sparite".** Sono tornate **non assegnate** sul task: le trovi nelle tre barre e nel pannello «Task da assegnare» ([Interruzioni](#interruptions)). Le ore consuntivate non cambiano.
 
@@ -1302,7 +1414,11 @@ Un indirizzo inesistente mostra «Pagina non trovata».
 
 **Non posso modificare un progetto.** Se compare il banner «Progetto chiuso: i contenuti sono in sola lettura.» riaprilo con «Riapri progetto».
 
-**Un allegato non si apre.** Gli allegati sono solo collegamenti: se il valore non è un URL http(s) viene mostrato come testo (ad esempio un percorso di rete) e va aperto fuori dall'applicazione. Non esiste caricamento di file.
+**Un allegato non si apre.** Se è un «File conservato sul server» usa «Scarica»; se compare «Il file conservato non è più disponibile sul server.» il file è stato rimosso dal server (o l'allegato arriva da un import JSON, che non include i file): caricalo di nuovo con «Scegli file…». Se invece è un semplice collegamento e il valore non è un URL http(s), viene mostrato come testo (ad esempio un percorso di rete) e va aperto fuori dall'applicazione.
+
+**Non riesco a caricare un file.** Se compare «Il file supera la dimensione massima consentita.» il file è oltre il limite del server (25 MB per impostazione predefinita, modificabile dall'amministratore). Se compare «La cartella dedicata non può essere creata o non è scrivibile.» chiedi all'amministratore di controllare la «Cartella dedicata dei file» in «Impostazioni applicazione».
+
+**Il percorso che ho scritto non è stato copiato.** La copia avviene solo con «Copia il file nella cartella dedicata e aggiorna il percorso» attivo, per percorsi locali dentro le «Cartelle da cui è consentita la copia»; gli URL http(s) e i percorsi fuori da quelle cartelle restano collegamenti. Se il file dentro una cartella consentita non esiste compare «Il file indicato non esiste, non è un file regolare o non è raggiungibile dalle cartelle consentite.»
 
 **Non trovo un tab del progetto.** Ogni tab compare solo con il permesso di lettura sulla sua sezione; «Report» richiede anche l'esportazione sui progetti.
 
@@ -1310,7 +1426,7 @@ Un indirizzo inesistente mostra «Pagina non trovata».
 
 ### Mappa, festività e viste
 
-**La mappa non mostra le tessere o i marcatori.** Le tessere OpenStreetMap richiedono Internet. I marcatori compaiono solo per indirizzi e sedi con coordinate: quelli senza sono elencati a parte e le coordinate non si inseriscono dall'interfaccia ([Sedi e coordinate](#registries-plants)).
+**La mappa non mostra le tessere o i marcatori.** Le tessere OpenStreetMap richiedono Internet. I marcatori compaiono solo per indirizzi e sedi con coordinate: quelle degli indirizzi dei clienti si inseriscono nella scheda del cliente ([Indirizzi](#registries-addresses)), quelle delle sedi non si inseriscono dall'interfaccia ([Sedi e coordinate](#registries-plants)); i luoghi senza coordinate sono elencati a parte.
 
 **Le festività di un altro paese non vengono caricate.** Il calcolo automatico è disponibile solo per l'Italia (`IT`): inserisci le festività a mano come locali ([Festività](#holidays)).
 
@@ -1324,9 +1440,9 @@ Un indirizzo inesistente mostra «Pagina non trovata».
 
 **Compare «Copia negli appunti non riuscita».** Il browser ha negato l'accesso agli appunti o la pagina non è sicura (serve HTTPS o localhost). Riprova, consenti l'accesso agli appunti oppure scarica il PDF.
 
-**Il report non ha destinatari.** Nessun utente attivo con email è collegato al progetto, al task o alla risorsa: inserisci i destinatari a mano.
+**Il report non ha destinatari.** Nessun utente attivo con email è collegato al progetto, al task o alla risorsa e le risorse coinvolte non hanno un'«Email»: inserisci i destinatari a mano oppure compila l'«Email» nella scheda della risorsa.
 
-**Dopo un import ho dati doppi.** L'import crea sempre nuovi record: ripetere lo stesso file duplica i dati ([Importare](#admin-data-import)). Elimina i duplicati a mano.
+**Dopo un import ho dati doppi.** L'import crea sempre nuovi record: ripetere lo stesso file duplica i dati ([Importare](#admin-data-import)). Elimina i duplicati a mano. I progetti con un codice già usato non vengono invece importati: l'import fallisce per intero e indica i codici in conflitto.
 
 <a id="troubleshooting-notifications"></a>
 
@@ -1354,7 +1470,7 @@ Un indirizzo inesistente mostra «Pagina non trovata».
 - **Annotazione**: breve nota in testo semplice associata a un task, raccolta nella vista «Annotazioni».
 - **Assenza**: periodo (ferie, malattia, permesso, altro) in cui la risorsa non lavora. Conta solo se approvata e vince sempre sulle eccezioni.
 - **Blocco trasferte**: periodo in cui la risorsa non è disponibile a trasferte; impedisce gli slot sui task presso il cliente.
-- **Capacità**: ore che una risorsa può dedicare a un task in un giorno o in uno slot: `(ore al giorno − permessi) × carico %`.
+- **Capacità**: ore che una risorsa può dedicare a un task in un giorno o in uno slot: `(ore al giorno − permessi) × carico %`, più l'eventuale straordinario dichiarato.
 - **Carico %**: quota della giornata della risorsa dedicata allo slot.
 - **Completamento**: avanzamento in percentuale, `min(100, consuntivate ÷ pianificate × 100)`.
 - **Consuntivo**: registrazione delle ore realmente lavorate su un task.
@@ -1377,8 +1493,9 @@ Un indirizzo inesistente mostra «Pagina non trovata».
 - **Responsabile del task**: utente che supervisiona avanzamento e modifiche di un task e riceve alcune notifiche.
 - **Revisione**: raggruppamento dei task di un progetto.
 - **Risorsa**: persona (o mezzo) a cui si assegna il lavoro; diversa dall'utente, a cui può essere collegata.
-- **Sede**: luogo di lavoro (aziendale o di un cliente), usato per i task e per le festività locali.
-- **Sovraccarico**: giorno in cui le ore assegnate superano la disponibilità della risorsa.
+- **Sede**: luogo di lavoro (aziendale o di un cliente), usato per le festività locali e nella mappa; non si sceglie nel modulo del task.
+- **Sovraccarico**: giorno in cui la somma delle ore assegnate supera la capacità della risorsa (straordinario dichiarato incluso); la semplice sovrapposizione di slot non lo è.
+- **Straordinario**: ore extra per giorno utile dichiarate su uno slot, oltre la capacità normale della risorsa.
 - **Template**: struttura riutilizzabile di task e milestone per creare nuovi progetti.
 - **Tipo risorsa**: categoria di una risorsa; ha una chiave di permesso dedicata `resource_type:<id>`.
 - **Utente**: persona che accede all'applicazione, con un ruolo; può essere collegato a una risorsa.

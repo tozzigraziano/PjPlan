@@ -5,6 +5,7 @@ import { CLOSED_TASK_STATUSES, computeProgress, round2 } from '../lib/progress';
 import { EMPTY_PROJECT_HOURS, serializeTask, type ProjectHours } from '../lib/serializers';
 import { timeToMinutes } from '../lib/dates';
 import type { Db } from './calendar';
+import { loadTaskLinkIds, taskLinkIds } from './taskLinks';
 
 export type TaskWithProject = Task & { project: Pick<Project, 'id' | 'status' | 'clientId'> };
 
@@ -59,15 +60,13 @@ export async function allocatedHoursByTask(db: Db, taskIds: number[]): Promise<M
 
 export async function serializeTaskWithAllocation(db: Db, task: Task) {
   const allocated = await allocatedHoursByTask(db, [task.id]);
-  return serializeTask(task, allocated.get(task.id) ?? 0);
+  return serializeTask(task, allocated.get(task.id) ?? 0, await taskLinkIds(db, task.id));
 }
 
 export async function serializeTasks(db: Db, tasks: Task[]) {
-  const allocated = await allocatedHoursByTask(
-    db,
-    tasks.map((task) => task.id),
-  );
-  return tasks.map((task) => serializeTask(task, allocated.get(task.id) ?? 0));
+  const ids = tasks.map((task) => task.id);
+  const [allocated, links] = await Promise.all([allocatedHoursByTask(db, ids), loadTaskLinkIds(db, ids)]);
+  return tasks.map((task) => serializeTask(task, allocated.get(task.id) ?? 0, links.get(task.id)));
 }
 
 /**
@@ -85,24 +84,48 @@ export async function recalcTaskProgress(tx: Prisma.TransactionClient, taskId: n
   });
 }
 
-/** Ore del progetto calcolate sui task (nessuna colonna planned_hours su projects). */
+/**
+ * Ore e date del progetto calcolate (nessuna colonna planned_hours su projects; date = prima data di inizio dei task e
+ * delle milestone, ultima scadenza dei task e data delle milestone, ignorando i null).
+ */
 export async function projectHoursByProject(db: Db, projectIds: number[]): Promise<Map<number, ProjectHours>> {
   if (projectIds.length === 0) return new Map();
-  const rows = await db.task.groupBy({
-    by: ['projectId'],
-    where: { projectId: { in: projectIds } },
-    _sum: { plannedHours: true, loggedHours: true, remainingHours: true },
-  });
+  const where = { projectId: { in: projectIds } };
+  const [rows, taskDates, milestoneDates] = await Promise.all([
+    db.task.groupBy({
+      by: ['projectId'],
+      where,
+      _sum: { plannedHours: true, loggedHours: true, remainingHours: true },
+    }),
+    db.task.groupBy({ by: ['projectId'], where, _min: { startDate: true }, _max: { dueDate: true } }),
+    db.milestone.groupBy({ by: ['projectId'], where, _min: { date: true }, _max: { date: true } }),
+  ]);
+  const hours = new Map(rows.map((row) => [row.projectId, row._sum]));
+  const tasks = new Map(taskDates.map((row) => [row.projectId, row]));
+  const milestones = new Map(milestoneDates.map((row) => [row.projectId, row]));
   return new Map(
-    rows.map((row) => [
-      row.projectId,
-      {
-        plannedHours: row._sum.plannedHours ?? 0,
-        loggedHours: row._sum.loggedHours ?? 0,
-        remainingHours: row._sum.remainingHours ?? 0,
-      },
-    ]),
+    projectIds.map((projectId) => {
+      const sum = hours.get(projectId);
+      const start = [tasks.get(projectId)?._min.startDate, milestones.get(projectId)?._min.date];
+      const end = [tasks.get(projectId)?._max.dueDate, milestones.get(projectId)?._max.date];
+      return [
+        projectId,
+        {
+          plannedHours: sum?.plannedHours ?? 0,
+          loggedHours: sum?.loggedHours ?? 0,
+          remainingHours: sum?.remainingHours ?? 0,
+          startDate: extremeDate(start, 'min'),
+          endDate: extremeDate(end, 'max'),
+        },
+      ];
+    }),
   );
+}
+
+function extremeDate(values: (Date | null | undefined)[], kind: 'min' | 'max'): Date | null {
+  const dates = values.filter((value): value is Date => value instanceof Date);
+  if (dates.length === 0) return null;
+  return new Date(Math[kind](...dates.map((date) => date.getTime())));
 }
 
 export async function projectHours(db: Db, projectId: number): Promise<ProjectHours> {
@@ -120,8 +143,6 @@ export interface TaskRefs {
   addressId: number | null;
   plantId: number | null;
   linkedMilestoneId: number | null;
-  startLinkedTo: number | null;
-  endLinkedTo: number | null;
 }
 
 /**
@@ -161,17 +182,6 @@ export async function validateTaskRefs(
     });
     if (milestone?.projectId !== project.id) {
       throw unprocessable('linked_milestone_id must reference a milestone of the same project', 'INVALID_MILESTONE');
-    }
-  }
-  for (const [field, linkedId] of [
-    ['start_linked_to', refs.startLinkedTo],
-    ['end_linked_to', refs.endLinkedTo],
-  ] as const) {
-    if (linkedId === null) continue;
-    if (linkedId === taskId) throw unprocessable(`${field} cannot reference the task itself`, 'INVALID_TASK_LINK');
-    const linked = await db.task.findUnique({ where: { id: linkedId }, select: { projectId: true } });
-    if (linked?.projectId !== project.id) {
-      throw unprocessable(`${field} must reference a task of the same project`, 'INVALID_TASK_LINK');
     }
   }
 

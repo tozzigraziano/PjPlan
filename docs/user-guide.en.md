@@ -191,13 +191,13 @@ Every section has a key. The table explains what it controls and which actions i
 | `templates` | Templates | Project templates |
 | `interventions` | Interventions | Interventions carried out on the project |
 | `issues` | Client issues | Issues and their link to tasks |
-| `attachments` | Attachments | Project and task attachments (links) |
+| `attachments` | Attachments | Project and task attachments: files uploaded to the server and links |
 | `meetings` | Meetings | Meeting minutes |
 | `offers` | Offers | Offers and offer lines |
 | `project_updates` | Project updates | Project updates |
 | `task_comments` | Task comments | Task comments and @mentions |
 | `notifications` | Notifications | The bell; update permission allows marking as read |
-| `settings` | Settings | Default country for holidays (changing it is normally reserved for the administrator) |
+| `settings` | Settings | «Application settings» page (attachments) and default country for holidays (changing it is normally reserved for the administrator) |
 | `import_export` | Import/Export | Import/Export page: «Export» = exports JSON, «Create» = imports |
 
 <a id="roles-permissions-resource-types"></a>
@@ -252,7 +252,9 @@ Clients are the parties for whom projects are planned. They are managed in «Reg
 
 ### Addresses
 
-In the client page, «Addresses» section, press «New address» and enter «Label» (for example "Bologna plant"), address, city, postal code, country and notes.
+In the client page, «Addresses» section, press «New address» and enter «Label» (for example "Bologna plant"), address, city, postal code, «Province», country, «Latitude», «Longitude» and notes.
+
+«Latitude» and «Longitude» are optional but **are needed to show the address on the «Activity map»**: write them in decimal degrees (for example `45.4642` and `9.19`; a comma or a dot are both fine). Latitude must be between -90 and 90 and longitude between -180 and 180: if the value is not valid the field says so and saving stays disabled. In the address list the row shows the coordinates, or «No coordinates: it is not shown on the map.». The application does not look the coordinates up from the address.
 
 Addresses are needed when you plan a task **at the client's site**: in the task form, when you choose the place «At client», the «Client address» field offers only the addresses of the project's client. If the project has no client, the field is disabled.
 
@@ -260,13 +262,14 @@ Addresses are needed when you plan a task **at the client's site**: in the task 
 
 ### Sites and coordinates
 
-Sites are work locations of two types: «Company site» and «Client site». They are used in three places:
+Sites are work locations of two types: «Company site» and «Client site». They are used in two places:
 
-- in the task form, «Site» field (for the places «On site (company)» and «At client»);
 - in local holidays, to limit a holiday to the tasks of one site ([Company and local holidays](#holidays-local));
 - in the «Activity map», together with client addresses ([Activity map](#advanced-views-map)).
 
-> **Limitation of the current version.** The interface has no screen for creating or editing sites and no fields for entering the latitude and longitude of addresses. Sites and coordinates can be loaded through the JSON import ([Import/Export](#admin-data)) or from the API; once present they appear in the selectors and on the map. Places without coordinates cannot be positioned on the map and are listed separately.
+The task form no longer asks for a site: the place of work is given with «On site (company)», «At client» (with the «Client address») or «Remote». A task that already has a site from earlier data keeps it, and the map keeps showing the task on that site.
+
+> **Limitation of the current version.** The interface has no screen for creating or editing **sites** and no fields for their coordinates. Sites can be loaded through the JSON import ([Import/Export](#admin-data)) or from the API; once present they appear in the local holidays selector and on the map. The coordinates of **client addresses**, instead, are entered in the client page ([Addresses](#registries-addresses)). Places without coordinates cannot be positioned on the map and are listed separately.
 
 <a id="resources"></a>
 
@@ -289,7 +292,7 @@ Resources are the people (or equipment) to whom work is assigned. The «Registry
 
 1. Press «New resource».
 2. Fill in «First name» and «Last name» and choose the «Resource type». If the list is empty, or a type is marked «not permitted», ask the administrator ([Resource types](#roles-permissions-resource-types)).
-3. Optional: «Role / skill» and «Department» (descriptive labels, also used for filtering), colour and icon.
+3. Optional: «Role / skill» and «Department» (descriptive labels, also used for filtering), colour and icon. The resource's «Email» is optional: if you enter it, it becomes the recipient of «Prepare email» from the resource page (it is added to the users linked to the resource, without duplicates; see [Email with the HTML on the clipboard](#reports-exports-email)) and it is shown in the page.
 4. Set the «Hours per day» (from 0.5 to 24) and the «Working days» with the day selector: by default Monday to Friday.
 5. With «Hide from planning» the resource does not appear in the planning views.
 
@@ -370,7 +373,7 @@ The administrator (or whoever has permissions on the Holidays section) adds the 
 
 - «Date» and «Name» are required.
 - «Country»: empty means the holiday applies to any default country; with a code it only applies when it matches the default country.
-- «Site»: if specified, the holiday only applies to the tasks of that site; empty = «All sites».
+- «Site»: if specified, the holiday only applies to the tasks of that site (those that already have a site from earlier data: the task form no longer lets you choose it); empty = «All sites».
 
 <a id="holidays-effects"></a>
 
@@ -404,10 +407,45 @@ You navigate from the «Projects» list (on the left the client navigator, a sta
 
 1. In «Projects» press «New project» (or do it from a client page).
 2. In «Start from» choose «Empty project» or a template ([Templates](#projects-templates)).
-3. Fill in name, «Code», «Client» (optional), «Project manager» (the project manager who supervises the project), status, start and end dates, description, «General information» (supports Markdown) and notes.
+3. Fill in name, «Code» (**our** project code, unique), «Client code» (the identification code assigned by the client, if any, optional), «Client» (optional), «Project manager» (the project manager who supervises the project), description, «General information» (supports Markdown) and notes. The status also appears when editing.
 4. Press «Create».
 
-The project's «Planned hours» are not entered: they are always the **sum of the planned hours of its tasks**.
+The project's «Planned hours» are not entered: they are always the **sum of the planned hours of its tasks**. Start and end dates are not entered either: see [Project dates](#projects-dates).
+
+<a id="projects-code"></a>
+
+### Unique project code
+
+The «Code» identifies the project in your organisation and **cannot be used by two projects**: the comparison ignores upper/lower case and spaces at the ends (bc-1 and  ABC-1  are the same code). If you try to save a code that is already in use the field shows «This code is already used by another project: choose a different one.» and the project is not saved. The check also applies to creating from a template, to copying a project and to the import. An empty code is allowed and can repeat.
+
+The «Client code» is a separate free field: it is not subject to the check and can repeat. It appears in the project list and page, in the reports (PDF, email, Markdown) and in the project list search.
+
+If the data already contained projects with the same code (entered before this check existed), the list shows the «Duplicate code» label next to the name: change the code of one of them. Until you change the code you can still edit the other data of the project.
+
+<a id="projects-dates"></a>
+
+### Project dates
+
+A project has no dates of its own: in the list («Start» and «End»), in the project page (the «Period») and in the reports the dates are **calculated** from tasks and milestones. The **start** is the earliest of the tasks' «Start date» and the milestone dates; the **end** is the latest of the tasks' «Due date» and the milestone dates. Tasks without a date are ignored; if there is no date at all you see "—". Changing the dates of a task or milestone changes the project period too.
+
+<a id="projects-copy"></a>
+
+### Copying a project
+
+To quickly create a "twin" project use «Copy project» (from the project page or from the copy icon in the list row; you need the create permission on projects).
+
+1. In the copy window the «Name of the new project» is pre-filled with the name followed by "(copy)".
+2. Enter the new «Code» (it is not copied: it must be free, or leave it empty) and, if needed, the «Client code».
+3. Tick «Also copy the assignments (slots)» only if you also want to bring the slots along (resource, dates, hours and overtime); it is off by default. The tick only appears with the permission to create slots.
+4. Press «Create copy»: the new project opens, **open**.
+
+What is copied: client, manager, description, general information and notes; revisions; milestones (same dates and status); tasks with planned hours, description, notes, dates, time slot, place, owner, settings and **links between tasks** (remapped onto the copied tasks). Tasks restart in the «Open» status with **logged hours at zero**. Time logs, comments, attachments, interventions, issues, offers, meetings and updates are **not** copied. The operation is all-or-nothing.
+
+<a id="projects-sorting"></a>
+
+### Sorting the project list
+
+In the «Projects» list choose the order with «Sort by»: «Project code» (default, in natural order: P-2 before P-10, with projects without a code at the end), «Name», «Client», «Project manager» or «Manual order» (the saved creation order). The button next to it reverses the direction (ascending A→Z / descending Z→A). The choice is saved **only in the browser**, for your user. The project selectors in the views (planning, Gantt, Kanban, etc.) list the projects by code and then by name.
 
 <a id="projects-templates"></a>
 
@@ -416,18 +454,19 @@ The project's «Planned hours» are not entered: they are always the **sum of th
 Templates let you reuse a work structure.
 
 - **Creating a template:** open a project and press «Save as template», then give it a name. The project's tasks (with name, description, planned hours and settings such as place, time slot and exceptions, but without dates or resources) and milestones become a reusable template.
-- **Using it:** when creating a project choose the template in «Start from». The project starts with the template's tasks; milestones take the project's start date (or today's date, if none is set) plus the number of days provided by the template.
+- **Using it:** when creating a project choose the template in «Start from». The project starts with the template's tasks; milestones take the «Milestones reference date» (the field appears if the template has milestones; if you leave it empty today's date is used) plus the number of days provided by the template.
 - **Managing them:** «Registry» › «Templates» lists the templates with a summary of tasks and milestones and lets you edit or delete them. You need the permissions of the templates section.
 
 <a id="projects-overview"></a>
 
 ### The project page
 
-The project page shows at the top client, project manager, «Planned hours», «Logged hours», «Remaining hours» and period. Below, the tabs vary according to your permissions: «Overview», «Interventions», «Client issues», «Attachments», «Meeting minutes», «Offers», «Updates», «Comments» and «Report» ([Project archives and sub-modules](#project-modules)).
+The project page shows at the top client, project manager, «Planned hours», «Logged hours», «Remaining hours» and «Period» (calculated: [Project dates](#projects-dates)); if present, the «Client code» appears next to the name. Below, the tabs vary according to your permissions: «Overview», «Interventions», «Client issues», «Attachments», «Meeting minutes», «Offers», «Updates», «Comments» and «Report» ([Project archives and sub-modules](#project-modules)).
 
 In the «Overview»:
 
 - **Tasks:** listed by revision (and «No revision») with owner, due date, completion, remaining hours and the three bars. From here you can create («New task»), edit, copy and delete a task and change its order with the up/down arrows.
+- **Contributing resources:** the list of the resources that contributed to the project, i.e. with logged hours or with slots on its tasks. For each resource you see name, type and «Role», the «Logged hours» (sum of the time logs on the project's tasks), the «Allocated hours» (sum of the slots) and the tasks on which it has time logs or assignments, with a link to the task. A resource with only slots and no hours worked appears with 0 h logged. You need read permission on resources and on time logs or slots: without one of the two the related hours show "—"; with the «Own only» scope you only see your own resource.
 - **Revisions:** «New revision» (code, title, notes). When you delete a revision its tasks remain in the project as «No revision».
 - **Milestones:** «New milestone» with name, date, notes and the «Completed» tick. A task can be linked to a milestone.
 - «General information» is free Markdown text, useful for references and background notes.
@@ -469,10 +508,32 @@ The task form («New task» or «Edit task») collects:
 - **«Planned hours»**: the hour budget (fractions of an hour too, in steps of 0.25).
 - **Optional dates:** «Start date» and «Due date». A task may have neither, for flexible planning.
 - **«Time slot»:** start and end of the expected daily time range (informational, for detailed planning).
-- **«Place of work»:** «On site (company)», «At client» or «Remote». With «At client» you choose the «Client address» from those of the project's client; for «On site (company)» and «At client» you can also specify the «Site».
+- **«Place of work»:** «On site (company)», «At client» or «Remote». With «At client» you choose the «Client address» from those of the project's client. The form no longer asks for a site: a task that already has one keeps it and the map shows it on that site.
 - **«Working-day exceptions»:** «Working Saturday», «Working Sunday» and «Working holidays» are the default values with which the task's **new slots** are proposed: they do not change the resource's working days. «Flexible date» is an informational indication.
-- **«Linked milestone»**, «Start linked to task» and «End linked to task»: links recorded for reference. The application does **not** automatically recalculate dates based on these links.
+- **«Linked milestone»:** a link recorded for reference; it does not affect dates.
+- **«Start linked to tasks»** and **«End linked to tasks»:** you can choose **more than one task** in each list (a checkbox per task, with search by name; the chosen tasks appear as labels above the list). Only tasks of the same project are allowed, never the task itself, and without cycles (A after B and B after A). See [Task links and date recalculation](#tasks-hours-links).
 - **«Annotation»:** a short plain-text note, collected in the «Annotations» view ([Annotations](#advanced-views-annotations)). Description and notes support Markdown.
+
+<a id="tasks-hours-links"></a>
+
+### Task links and date recalculation
+
+Links keep the dates of the tasks of the same project aligned. The specification does not define their exact meaning, so the application adopts this interpretation:
+
+- **«Start linked to tasks» = predecessors.** The task starts the **day after the latest due date** among the chosen tasks. Chosen tasks without a due date are ignored.
+- **«End linked to tasks» = successors.** The task's due date is the **day before the earliest start date** among the chosen tasks. Chosen tasks without a start date are ignored.
+- **Planned hours never change**: only dates move. If the new start is after the task's due date, the due date is moved to the start day. If the constraints are incompatible (the start imposed by the predecessors falls after the end imposed by the successors) the task is left unchanged and the recalculation reports it.
+- A task that has no predecessors (or successors) with the needed date keeps the dates entered by hand.
+
+**When it is recalculated.** When a task with links or with changed dates is saved, and cascading to the tasks that depend on it (also through chains of links), in the same operation. «Completed» and «Cancelled» tasks are never moved (they still act as a reference for the others) and a closed project is not touched.
+
+**«Recalculate dates».** In the tasks panel of the project overview, the «Recalculate dates» button (shown when at least one task has links, with the update permission on tasks and the project open) recalculates the whole project and shows how many tasks were updated; if two constraints are incompatible it lists the tasks left unchanged.
+
+**Where you see them.** The task row shows "Starts after: …" and "Ends before: …"; in the task detail the links are listed under «Start linked to tasks» and «End linked to tasks».
+
+**Example.** "Design" is due on 5 March and "Wiring" on 12 March; "Testing" has both as «Start linked to tasks»: it will start on 13 March. If you then move the due date of "Wiring" to 20 March, "Testing" moves to 21 March and, if it is in turn linked to another task, moves that one accordingly.
+
+**Limits.** Only tasks of the same project are allowed, never the task itself, and cycles (A after B and B after A) are rejected. Links do not change slots or logged hours; a task's start/due date does not automatically move its slots.
 
 <a id="tasks-hours-statuses"></a>
 
@@ -553,10 +614,23 @@ In the task detail, below the bars, you also find the time window: start date (o
 An **allocation slot** commits a resource to a task for a range of dates. It has a resource, a start and end date, the «Allocated hours», a «Load %», the exceptions for Saturday/Sunday/holidays and notes. A task can have **several slots**, even on different resources and in distant periods.
 
 - The **usable days** of a slot are the resource's working days in the range, excluding holidays (unless an exception applies) and approved absences.
-- The **capacity** of a day is `(resource's hours per day − approved permit hours) × load %`. The slot's capacity is the sum of its usable days.
+- The **capacity** of a day is `(resource's hours per day − approved permit hours) × load %`, plus any **overtime** declared on the slot ([Overtime](#slot-planning-overtime)). The slot's capacity is the sum of its usable days.
 - The slot's hours are **distributed over the usable days** in proportion to each day's capacity. If you do not specify the hours, the slot uses all of its capacity.
 - The «Load %» (from 1 to 100) says how much of the resource's day you dedicate to the task: with 50% and 8 h per day each usable day is worth 4 h.
 - The task's allocated hours are always the sum of the slots; creating, shortening, moving or deleting a slot immediately updates allocated and unallocated hours ([Tasks and the hours model](#tasks-hours-hours)).
+
+<a id="slot-planning-overtime"></a>
+
+### Overtime
+
+If meeting the schedule requires working **beyond the resource's normal capacity** (usually 8 hours per day), declare the overtime on the slot with the «Overtime per day (h)» field of the slot window (from 0 to 24, in steps of 0.25; 0 = no overtime).
+
+- Overtime is **for every usable day** of the slot and is **added to the day's normal capacity**: with 8 h per day and «Overtime per day (h)» = 2 every usable day is worth 10 h, so a 5-day slot accepts up to 50 «Allocated hours» instead of 40.
+- It only applies to usable days: it does not make an absence, a holiday or a day without normal capacity usable. It is not scaled by the «Load %».
+- Normal capacity plus overtime cannot exceed **24 hours per day** (otherwise the `INVALID_OVERTIME` error).
+- The preview shows "normal capacity … h + overtime … h = … h". In the planner the slot carries a label with the overtime hours per day (for example "+2h") and the lane summary shows the declared overtime hours; the task detail and the slot export (column `overtime_hours_per_day`) report it too.
+- If you remove or reduce the overtime without specifying the hours, the slot's hours are rescaled to the new capacity and the hours no longer covered return to unallocated on the task.
+- When overloads are computed, the overtime declared by the slots active on a day **is added to the resource's capacity for that day** ([Conflicts, warnings and blocking errors](#slot-planning-conflicts)): the 10 hours of the example are not an overload. In the «Resource load» view and on the dashboard the available hours include the declared overtime.
 
 <a id="slot-planning-planner-page"></a>
 
@@ -586,7 +660,7 @@ Slots are bars coloured by project, with the task name and hours. Filters and ti
 
 - **Move:** drag it onto another day or another lane (another resource). It is saved immediately and keeps its duration in calendar days.
 - **Resize:** drag the handle on the left or right edge. The opposite edge stays fixed.
-- **Edit in detail:** click the slot to open «Edit slot» (resource, dates, hours, load, exceptions, notes); from there you can also delete it with «Delete».
+- **Edit in detail:** click the slot to open «Edit slot» (resource, dates, hours, load, overtime, exceptions, notes); from there you can also delete it with «Delete».
 - If the change is rejected (blocking error) a message appears and the slot stays as it was, highlighted.
 - Slots of completed or cancelled tasks or of closed projects cannot be edited: clicking opens the task.
 
@@ -641,7 +715,8 @@ When you save a slot the application evaluates it and distinguishes two cases:
 | `NO_USABLE_DAYS` | There is no working day for the resource in the range («No usable working days in the range for this resource.») | Widen the dates or turn on the Saturday/Sunday/holidays exceptions |
 | `RESOURCE_UNAVAILABLE` | All working days in the range are covered by approved absences or permits | Move the slot or choose another resource |
 | `TRAVEL_BLOCKED` | The task is «At client» and the resource has travel blocks on some usable days | Exclude those days, choose another resource or change the task's place |
-| `CAPACITY_EXCEEDED` | The hours specified exceed the slot's capacity | Reduce the hours, lengthen the slot or raise the load % |
+| `CAPACITY_EXCEEDED` | The hours specified exceed the slot's capacity (overtime included) | Reduce the hours, lengthen the slot, raise the load % or declare overtime |
+| `INVALID_OVERTIME` | Normal capacity plus overtime exceeds 24 hours per day | Reduce the overtime |
 | `SLOT_RANGE_TOO_LONG` | The slot lasts more than 3 years | Split it into several slots |
 | `INVALID_DATE_RANGE` | The start date is after the end date | Correct the dates |
 
@@ -650,17 +725,18 @@ When you save a slot the application evaluates it and distinguishes two cases:
 | Code | What it means |
 | --- | --- |
 | `ABSENCE_OVERLAP` | Some days of the slot are excluded because the resource has approved absences |
-| `SLOT_OVERLAP` | The resource already has other slots on the same usable days |
-| `RESOURCE_OVERLOAD` | On some days the total load exceeds the resource's availability |
+| `RESOURCE_OVERLOAD` | On some days the **sum of the hours** of the resource's slots exceeds its capacity (hours per day minus permits, plus the overtime declared by the slots of that day) |
 | `TASK_OVER_ALLOCATED` | The allocated hours exceed the task's planned hours |
+
+**Overlapping is not a conflict.** Two or more slots of the same resource can cover the same days with no warning at all, as long as the sum of the hours of each day stays within capacity (for example 4 h + 4 h on an 8 h day). Warnings, notifications, highlighting in the lane and the «Conflicts only» filter appear **only when the sum of the hours exceeds the capacity**.
 
 **Where you see them:**
 
 - In the **preview** of the slot window, updated as you change the fields.
-- After saving, a «Slot saved with warnings» notice and the slots involved marked with an exclamation mark and a dashed outline in the lane; the «Conflicts only» filter shows only those.
-- In the «Alerts» view ([Alerts](#advanced-views-alerts)) and, for overlaps and overloads, in a **notification** to the task owner, the project manager and the users linked to the resource.
+- After saving, a «Slot saved with warnings» notice and the slots involved in the overload marked with an exclamation mark and a dashed outline in the lane; the «Conflicts only» filter shows only those.
+- In the «Alerts» view ([Alerts](#advanced-views-alerts)) and, for overloads, in a **notification** to the task owner, the project manager and the users linked to the resource.
 
-**How to resolve them:** shorten or move one of the slots, reduce the «Load %», assign the work to another resource or redistribute the hours.
+**How to resolve them:** shorten or move one of the slots, reduce the «Load %», declare the overtime needed, assign the work to another resource or redistribute the hours.
 
 <a id="slot-planning-multi-select"></a>
 
@@ -683,7 +759,7 @@ Planning can be used without a mouse:
 
 ### From the task detail
 
-You can also create and edit slots from the task page: «Allocation slots» section, «New slot» button (same window with preview) and, for each row, edit and delete. A table lists resource, period, hours, load and exceptions of each slot.
+You can also create and edit slots from the task page: «Allocation slots» section, «New slot» button (same window with preview) and, for each row, edit and delete. A table lists resource, period, hours, load, overtime and exceptions of each slot.
 
 <a id="interruptions"></a>
 
@@ -847,11 +923,25 @@ If the task already exists use «Link existing task» (only tasks of the same pr
 
 «Attachments» tab (and «Notes and attached documents» section in the task page for the task's attachments).
 
-> **Attachments are links only.** The application **does not upload or store files**: it records a title, the file name and a **link or path** (an http(s) URL or a network or local path such as `\\server\cartella\file.pdf`). http(s) links are clickable; network or local paths are shown as text, to be copied and opened with your own system.
+An attachment can be of two kinds:
 
-1. «New attachment»: «Title», «File name», «Link or path» and notes.
+- **File kept by the server.** Press «Choose file…» and select a file from your computer: it is **uploaded** and kept in a dedicated folder on the server (maximum size 25 MB by default, changeable by whoever runs the server). The list shows «File kept on the server» with a «Download» button: downloading requires being signed in and having read permission on attachments.
+- **Link or path.** Type, in the «Link or path» field, an http(s) URL or a network or local path such as `\\server\cartella\file.pdf`. http(s) links are clickable; network or local paths are shown as text, to be copied and opened with your own system.
+
+> **Why «Choose file…» uploads the file.** For security a browser never reveals the real path of a file picked from the computer: the only way to use it is to upload it to the server. A file chosen with the picker is therefore **always** kept in the dedicated folder, whatever the attachment setting is.
+
+What happens to a **path typed by hand** depends on the setting chosen by the administrator in «Application settings» ([Application settings](#admin-data-settings)):
+
+- «Keep the file at the specified path (only the link is saved)» (default): the path stays a plain reference and the file is not touched.
+- «Copy the file into the dedicated folder and update the path»: if the path is local and inside one of the folders allowed by the administrator, the server **copies the file** into the dedicated folder and **updates the path** to that of the copy. http(s) URLs are never copied and a path outside the allowed folders stays a plain link. If the file named inside an allowed folder does not exist or exceeds the size limit, an error appears and nothing is saved.
+
+The attachment dialog always tells you what will happen, for instance «The file will be uploaded and kept by the server in the dedicated folder.» or «Only the link or path will be saved: the file is not copied.».
+
+1. «New attachment»: «Title», «File name», «Link or path» or «Choose file…», and notes. When a file is chosen the typed path is not used.
 2. With «Level» you choose whether the attachment belongs to the project or to one of its tasks.
 3. The list also shows who entered it.
+4. When editing, choosing another file or changing the path **replaces** the previously stored file (or **deletes** it, if the new value is a plain link); if you do not touch the path the file stays. Deleting the attachment, the task or the project also deletes the stored file.
+5. Stored files are **not part** of the JSON Import/Export ([JSON Import/Export](#admin-data)): an imported attachment keeps its title, file name and notes, but without the file.
 
 <a id="project-modules-meetings"></a>
 
@@ -947,7 +1037,7 @@ The bell icon in the header shows the number of unread notifications (out of the
 | Leave/permits approved or rejected | Whoever made the request (not whoever decided) | An approver decides the request | «Leave requests» |
 | Issue assigned | The assignee user | A client issue is assigned to them | Project's «Client issues» tab |
 | Planned hours exceeded | Task owner and project's project manager (not the author) | A time log takes the logged hours beyond the planned ones | Task |
-| Assignment conflict | Task owner, project manager and users linked to the resource (not the author) | A slot is saved with a `SLOT_OVERLAP` or `RESOURCE_OVERLOAD` warning | Task |
+| Assignment conflict | Task owner, project manager and users linked to the resource (not the author) | A slot is saved with a `RESOURCE_OVERLOAD` warning (sum of hours beyond capacity; a mere overlap does not notify) | Task |
 
 Notifications are personal: everyone sees only their own.
 
@@ -962,6 +1052,8 @@ Notifications are **events** that reach you at the moment they happen. The «Ale
 ## Advanced views
 
 The «Views» group of the menu collects the analysis and monitoring screens. Each one requires read access to the sections whose data it uses ([Screens index](#screens-index)); the optional parts (slots, resources, meetings, milestones, sites, absences) appear only if you also have the relevant permission. Where the specification lists only the name of a view, this guide describes the **interpretation adopted by the application**.
+
+The views share the same project, task and slot data and **realign after every change**: if you delete a project or a task, it disappears at once from the Gantt, Kanban, dashboard and the other views (without reloading the page); creating, copying and changing projects, tasks, slots and time logs make the data reload on the next visit.
 
 <a id="advanced-views-dashboard"></a>
 
@@ -1022,7 +1114,7 @@ The «Alerts» view (<kbd>g</kbd> <kbd>a</kbd>) groups by type what needs attent
 
 - «Imminent deadlines»: open tasks with remaining hours and a near or already passed deadline;
 - «Hours over plan»: tasks with a time log above the planned hours;
-- «Slot conflicts and overloads»: overlaps and loads beyond a resource's capacity;
+- «Slot conflicts and overloads»: the days when the sum of the hours allocated to a resource exceeds its capacity (declared overtime included); a mere overlap of slots within capacity does not appear;
 - «Travel-block conflicts»: slots of tasks at the client on travel-block days.
 
 Each alert has its text in the chosen language and links to the task, project or resource. Next to «Alerts», the menu shows the number of active alerts, updated when you enter the application, when the window comes back to the foreground and every 5 minutes. With the «Own only» scope you only see the alerts of your own tasks.
@@ -1056,7 +1148,7 @@ The «Activity map» shows on a map (Leaflet with OpenStreetMap tiles) the **cli
 - Filters: «Client», «Projects», «Only places with tasks», «Open tasks only».
 - The summary says how many places are on the map and how many **have no coordinates**; the latter are listed separately, because they cannot be positioned. The application does not do geocoding.
 - The tiles require an Internet connection: if they do not load the page flags it and markers and list remain usable.
-- Coordinates cannot be entered from the interface: see [Sites and coordinates](#registries-plants).
+- The coordinates of client addresses are entered in the client page ([Addresses](#registries-addresses)); those of sites cannot be entered from the interface ([Sites and coordinates](#registries-plants)).
 
 <a id="advanced-views-calendar"></a>
 
@@ -1100,7 +1192,7 @@ There are three available actions: «Download PDF», «Prepare email» and, for 
 
 ### PDF
 
-«Download PDF» generates on the server a document with the chosen contents and downloads it. To share it with the resource or with others, attach it by hand to a message.
+«Download PDF» generates on the server an A4 document with the chosen contents and downloads it. Tables have fixed-width columns with long text wrapping, the header repeats on every page and the footer shows the title and the page numbering. To share it with the resource or with others, attach it by hand to a message.
 
 <a id="reports-exports-email"></a>
 
@@ -1118,7 +1210,7 @@ Things to know:
 - A `mailto:` link can only carry recipients and subject, **not the body**: that is why the report has to be pasted from the clipboard. A box below the buttons reminds you of this.
 - Copying to the clipboard only works on secure pages (HTTPS or localhost) and if the browser allows it. If it fails «Copying to the clipboard failed» appears and the box tells you to try again or to download the PDF.
 - The PDF is **not attached automatically**: download it with «Download PDF» and attach it yourself.
-- Pre-filled recipients: for the **project** the project managers, the task owners and the users linked to resources with slots in the project; for the **task** the project team plus the owner and the task's resources; for the **resource** the users linked to that resource. Only active users with an email count. If there are none, «No recipients found: enter them by hand.» appears.
+- Pre-filled recipients: for the **project** the project managers, the task owners and the users linked to resources with slots in the project; for the **task** the project team plus the owner and the task's resources; for the **resource** the users linked to that resource **plus the «Email» set in the resource page** (without duplicates). The «Email» of the resources with slots is also added to project and task emails. Only active users with an email count. If there are none, «No recipients found: enter them by hand.» appears; for a resource the message is «No recipients: set the email on the resource page or link a user.».
 - If the mail program does not open, the report is still in the clipboard (if the copy succeeded): open one by hand and paste.
 
 <a id="reports-exports-markdown"></a>
@@ -1134,7 +1226,7 @@ Things to know:
 In Planning, the «Export slots» menu downloads the allocation slots as **CSV** («Download CSV») or **Excel** («Download Excel (.xlsx)»). You need export permission on slots (normally project manager and department manager).
 
 - The file respects the current filters: the chosen project, the resource (only if you have selected **one**: with several resources selected the export includes them all) and the visible period, if the «Visible period only» tick is on (it is at the start).
-- The columns are: `slot_id`, `project_id`, `project`, `task_id`, `task`, `resource_id`, `resource`, `start_date`, `end_date`, `allocated_hours`, `load_pct`, `allow_saturday`, `allow_sunday`, `allow_holidays`, `notes`.
+- The columns are: `slot_id`, `project_id`, `project`, `task_id`, `task`, `resource_id`, `resource`, `start_date`, `end_date`, `allocated_hours`, `load_pct`, `overtime_hours_per_day`, `allow_saturday`, `allow_sunday`, `allow_holidays`, `notes`.
 - The CSV is UTF-8 with BOM, so it opens correctly in Excel; cells that would start like formulas are neutralised.
 - After the download «Slot export downloaded» appears.
 
@@ -1172,7 +1264,9 @@ The file has a versioned format (`pjplan-export`, version 1).
 2. Press «Import» and confirm the question «Confirm the import?».
 3. At the end a summary appears («Import completed») with how many records were created by type.
 
-> **Warning: the import always creates new records.** Importing the same file twice **duplicates the data**. The operation is **all-or-nothing**: in case of error nothing is imported («Import failed: no data was imported.»).
+> **Warning: the import always creates new records.** Importing the same file twice **duplicates the data** (except projects with a code: see below). The operation is **all-or-nothing**: in case of error nothing is imported («Import failed: no data was imported.»).
+
+> **Project codes.** A project's «Code» is unique. If a project in the file has a code already used by an existing project, or two projects in the file have the same code (ignoring case and spaces), the whole import is rejected with a message listing the conflicting codes: change the codes in the file (or delete the projects already present) and try again. This is why importing the same file again fails while the projects with a code exist. Projects without a code are not subject to this limit.
 
 Useful details:
 
@@ -1182,6 +1276,7 @@ Useful details:
 - The tasks' logged hours are **recalculated from the imported entries**.
 - The file may have a maximum size, set by the server configuration (50 MB by default).
 - Role permission rows and new users are not part of the import: recreate the users from the «Users» page.
+- **Attachment files are not included.** The file only keeps the attachment metadata (title, file name, notes): files kept by the server, and their path on the server, stay out of the JSON, so after the import that attachment no longer has its file.
 
 <a id="admin-data-usecases"></a>
 
@@ -1189,15 +1284,31 @@ Useful details:
 
 - **Backup** or archive of working data.
 - **Transfer** of a starting configuration (resources, clients, templates) to a new installation.
-- Initial loading of **sites and coordinates** that cannot be managed from the interface ([Sites and coordinates](#registries-plants)).
+- Initial loading of **sites** (and their coordinates), which cannot be managed from the interface ([Sites and coordinates](#registries-plants)).
 
 It is not a continuous synchronisation tool: for the same reason (new records on every import) it must not be used to update data that is already present.
+
+<a id="admin-data-settings"></a>
+
+### Application settings
+
+The «Administration» › «Application settings» page (path `/admin/settings`) is visible to whoever has read permission on the `settings` section; changing values also requires update permission (by default only the administrator). It contains the **attachment** settings ([Notes and attached documents](#project-modules-attachments)); they are stored with «Save».
+
+| Setting | Meaning |
+| --- | --- |
+| «Paths typed by hand» | «Keep the file at the specified path (only the link is saved)» (default) or «Copy the file into the dedicated folder and update the path». It only concerns paths typed by hand: a file chosen with «Choose file…» is always uploaded to the dedicated folder. |
+| «Dedicated folder for files» | Absolute path on the server where files are kept. Empty = default folder (`backend/storage/attachments`, or the one given by the server's `ATTACHMENTS_DIR` variable). It is created if missing and must be writable. When you change it, files already stored are **not moved**: they stay downloadable from their original location. |
+| «Folders files may be copied from» | One absolute folder per line. In copy mode a typed path is copied **only** if the file (after resolving any symbolic links) is inside one of these folders. |
+
+Why allowed folders: copying a path means the **server** reads that file; without a closed list, a user could have any server file copied and downloaded. With an empty list nothing is copied and the page warns with «Copying is enabled but the list is empty: no typed path will be copied.». These rules also apply: only regular files within the size limit are copied (`ATTACHMENTS_MAX_MB` variable, 25 MB by default); a disk root is not allowed, nor folders that contain the dedicated folder or are inside it.
+
+The default country for holidays stays on the «Holidays» page ([Default country](#holidays-default-country)).
 
 <a id="admin-data-other-admin"></a>
 
 ### Other administration pages
 
-The «Administration» group also includes «Users», «Permissions» and «Resource types» ([Roles and permissions](#roles-permissions)). The default country for holidays is set on the «Holidays» page ([Default country](#holidays-default-country)).
+The «Administration» group also includes «Users», «Permissions» and «Resource types» ([Roles and permissions](#roles-permissions)).
 
 <a id="screens-index"></a>
 
@@ -1231,6 +1342,7 @@ This table lists all the application's screens, the path (address) used to reach
 | Administration | Users | `/admin/users` | `users` | User management ([User management](#roles-permissions-users)) |
 | Administration | Permissions | `/admin/permissions` | `permissions` | Permissions matrix ([The permissions matrix](#roles-permissions-matrix)) |
 | Administration | Resource types | `/admin/resource-types` | `resource_types` | Resource types ([Resource types](#roles-permissions-resource-types)) |
+| Administration | Application settings | `/admin/settings` | `settings` | Attachment settings ([Application settings](#admin-data-settings)) |
 | Administration | Import/Export | `/admin/data` | `import_export` (export or create) | JSON copy of the data ([JSON Import/Export](#admin-data)) |
 
 <a id="screens-index-detail"></a>
@@ -1280,7 +1392,7 @@ A non-existent address shows «Page not found».
 
 **The slot is rejected.** Read the message: it is one of the blocking codes in [Conflicts, warnings and errors](#slot-planning-conflicts) (no usable days, resource absent, travel block, hours beyond capacity).
 
-**The slot is saved but marked with an exclamation mark.** It is a warning, not an error: there are overlaps, overload, days excluded because of absences or hours beyond plan. Move or shorten one of the slots, or reduce the «Load %».
+**The slot is saved but marked with an exclamation mark.** It is a warning, not an error: on some days the sum of the resource's hours exceeds its capacity, or there are days excluded because of absences or hours beyond plan. Move or shorten one of the slots, reduce the «Load %» or declare overtime on the slot. Overlapping slots whose sum stays within capacity raise no warning at all.
 
 **After shortening a slot the hours "disappeared".** They went back to **unallocated** on the task: you find them in the three bars and in the «Tasks to allocate» panel ([Interruptions](#interruptions)). Logged hours do not change.
 
@@ -1302,7 +1414,11 @@ A non-existent address shows «Page not found».
 
 **I cannot edit a project.** If the banner «Closed project: contents are read-only.» appears, reopen it with «Reopen project».
 
-**An attachment does not open.** Attachments are links only: if the value is not an http(s) URL it is shown as text (for example a network path) and has to be opened outside the application. There is no file upload.
+**An attachment does not open.** If it is a «File kept on the server» use «Download»; if «The stored file is no longer available on the server.» appears, the file was removed from the server (or the attachment comes from a JSON import, which does not include files): upload it again with «Choose file…». If instead it is a plain link and the value is not an http(s) URL, it is shown as text (for example a network path) and has to be opened outside the application.
+
+**I cannot upload a file.** If «The file exceeds the maximum allowed size.» appears, the file is over the server limit (25 MB by default, changeable by the administrator). If «The dedicated folder cannot be created or is not writable.» appears, ask the administrator to check the «Dedicated folder for files» in «Application settings».
+
+**The path I typed was not copied.** Copying only happens with «Copy the file into the dedicated folder and update the path» on, for local paths inside the «Folders files may be copied from»; http(s) URLs and paths outside those folders stay links. If the file inside an allowed folder does not exist, «The file does not exist, is not a regular file or is not reachable from the allowed folders.» appears.
 
 **I cannot find a project tab.** Each tab appears only with read permission on its section; «Report» also requires export permission on projects.
 
@@ -1310,7 +1426,7 @@ A non-existent address shows «Page not found».
 
 ### Map, holidays and views
 
-**The map does not show tiles or markers.** OpenStreetMap tiles require the Internet. Markers appear only for addresses and sites with coordinates: those without are listed separately and coordinates cannot be entered from the interface ([Sites and coordinates](#registries-plants)).
+**The map does not show tiles or markers.** OpenStreetMap tiles require the Internet. Markers appear only for addresses and sites with coordinates: those of client addresses are entered in the client page ([Addresses](#registries-addresses)), those of sites cannot be entered from the interface ([Sites and coordinates](#registries-plants)); places without coordinates are listed separately.
 
 **Holidays of another country are not loaded.** Automatic calculation is only available for Italy (`IT`): enter the holidays by hand as local ones ([Holidays](#holidays)).
 
@@ -1324,9 +1440,9 @@ A non-existent address shows «Page not found».
 
 **«Copying to the clipboard failed» appears.** The browser denied access to the clipboard or the page is not secure (HTTPS or localhost is required). Try again, allow clipboard access or download the PDF.
 
-**The report has no recipients.** No active user with an email is linked to the project, task or resource: enter the recipients by hand.
+**The report has no recipients.** No active user with an email is linked to the project, task or resource and the resources involved have no «Email»: enter the recipients by hand or fill in the «Email» in the resource page.
 
-**After an import I have duplicate data.** The import always creates new records: repeating the same file duplicates the data ([Importing](#admin-data-import)). Delete the duplicates by hand.
+**After an import I have duplicate data.** The import always creates new records: repeating the same file duplicates the data ([Importing](#admin-data-import)). Delete the duplicates by hand. Projects with a code that is already in use are not imported instead: the whole import fails and lists the conflicting codes.
 
 <a id="troubleshooting-notifications"></a>
 
@@ -1354,7 +1470,7 @@ A non-existent address shows «Page not found».
 - **Annotation**: short plain-text note associated with a task, collected in the «Annotations» view.
 - **Absence**: period (vacation, sick leave, permit, other) in which the resource does not work. It counts only if approved and always wins over exceptions.
 - **Travel block**: period in which the resource is not available for travel; it prevents slots on tasks at the client.
-- **Capacity**: hours a resource can dedicate to a task in a day or in a slot: `(hours per day − permits) × load %`.
+- **Capacity**: hours a resource can dedicate to a task in a day or in a slot: `(hours per day − permits) × load %`, plus any declared overtime.
 - **Load %**: share of the resource's day dedicated to the slot.
 - **Completion**: progress as a percentage, `min(100, logged ÷ planned × 100)`.
 - **Time log**: record of the hours actually worked on a task.
@@ -1377,8 +1493,9 @@ A non-existent address shows «Page not found».
 - **Task owner**: user who supervises a task's progress and changes and receives some notifications.
 - **Revision**: grouping of a project's tasks.
 - **Resource**: person (or equipment) to whom work is assigned; different from the user, to whom it can be linked.
-- **Site**: work location (company or client), used for tasks and for local holidays.
-- **Overload**: day on which the allocated hours exceed the resource's availability.
+- **Site**: work location (company or client), used for local holidays and on the map; it is not chosen in the task form.
+- **Overload**: day on which the sum of the allocated hours exceeds the resource's capacity (declared overtime included); a mere overlap of slots is not one.
+- **Overtime**: extra hours per usable day declared on a slot, beyond the resource's normal capacity.
 - **Template**: reusable structure of tasks and milestones for creating new projects.
 - **Resource type**: category of a resource; it has a dedicated permission key `resource_type:<id>`.
 - **User**: person who accesses the application, with a role; can be linked to a resource.

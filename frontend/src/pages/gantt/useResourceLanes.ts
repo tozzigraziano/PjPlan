@@ -41,7 +41,7 @@ export function useResourceLanes({ resources, slots, tasks, range, projectId, re
       );
       const rows = packRows(shown);
       const rowCount = Math.max(1, ...[...rows.values()].map((row) => row + 1));
-      return { resource, slots: shown, rows, rowCount, calendar, analysis, summary: summarizeResource(analysis.load, calendar, range), availability };
+      return { resource, slots: shown, rows, rowCount, calendar, analysis, summary: summarizeResource(analysis.load, calendar, range, analysis.overtime), availability };
     });
   }, [visible, slots, tasks, range, projectId, calendarData]);
 

@@ -74,6 +74,7 @@ export async function checkSlot(db: Db, env: Pick<Env, 'DEFAULT_COUNTRY'>, input
     endDate: toISODate(slot.endDate),
     allocatedHours: slot.allocatedHours,
     loadPct: slot.loadPct,
+    overtimeHoursPerDay: slot.overtimeHoursPerDay,
     allowSaturday: slot.allowSaturday,
     allowSunday: slot.allowSunday,
     allowHolidays: slot.allowHolidays,

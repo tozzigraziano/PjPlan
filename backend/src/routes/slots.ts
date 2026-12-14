@@ -16,6 +16,7 @@ import {
   dateSchema,
   idSchema,
   loadPctSchema,
+  overtimeHoursSchema,
   paramIdSchema,
   textSchema,
 } from '../lib/validate';
@@ -27,6 +28,7 @@ import {
   overAllocationWarning,
 } from '../services/slots';
 import { slotConflictNotifications } from '../services/taskAlerts';
+import { taskLinkIds } from '../services/taskLinks';
 import type { Db } from '../services/calendar';
 import {
   allocatedHoursByTask,
@@ -43,6 +45,7 @@ const slotFields = {
   end_date: dateSchema,
   allocated_hours: allocatedHoursSchema,
   load_pct: loadPctSchema.optional(),
+  overtime_hours_per_day: overtimeHoursSchema.optional(),
   allow_saturday: z.boolean().optional(),
   allow_sunday: z.boolean().optional(),
   allow_holidays: z.boolean().optional(),
@@ -66,6 +69,7 @@ function slotParams(slot: AllocationSlot, plantId: number | null): SlotParams {
     startDate: toISODate(slot.startDate),
     endDate: toISODate(slot.endDate),
     loadPct: slot.loadPct,
+    overtimeHoursPerDay: slot.overtimeHoursPerDay,
     allowSaturday: slot.allowSaturday,
     allowSunday: slot.allowSunday,
     allowHolidays: slot.allowHolidays,
@@ -77,7 +81,7 @@ function slotParams(slot: AllocationSlot, plantId: number | null): SlotParams {
 async function taskSummary(db: Db, task: TaskWithProject) {
   const allocated = (await allocatedHoursByTask(db, [task.id])).get(task.id) ?? 0;
   return {
-    task: serializeTask(task, allocated),
+    task: serializeTask(task, allocated, await taskLinkIds(db, task.id)),
     overAllocation: overAllocationWarning(task.plannedHours, round2(allocated)),
   };
 }
@@ -128,6 +132,7 @@ export function createSlotsRouter(deps: AppDeps): Router {
         startDate: body.start_date,
         endDate: body.end_date,
         loadPct: body.load_pct ?? 100,
+        overtimeHoursPerDay: body.overtime_hours_per_day ?? 0,
         allowSaturday: body.allow_saturday ?? task.saturdayWork,
         allowSunday: body.allow_sunday ?? task.sundayWork,
         allowHolidays: body.allow_holidays ?? task.holidayWork,
@@ -148,6 +153,7 @@ export function createSlotsRouter(deps: AppDeps): Router {
           endDate: toDbDate(params.endDate),
           allocatedHours: round2(body.allocated_hours),
           loadPct: params.loadPct,
+          overtimeHoursPerDay: params.overtimeHoursPerDay,
           allowSaturday: params.allowSaturday,
           allowSunday: params.allowSunday,
           allowHolidays: params.allowHolidays,
@@ -166,6 +172,8 @@ export function createSlotsRouter(deps: AppDeps): Router {
         task: result.summary.task,
         usable_days: result.evaluation.usable_days,
         capacity_hours: result.evaluation.capacity_hours,
+        normal_capacity_hours: result.evaluation.normal_capacity_hours,
+        overtime_hours: result.evaluation.overtime_hours,
         warnings,
       },
       201,
@@ -195,6 +203,7 @@ export function createSlotsRouter(deps: AppDeps): Router {
           startDate: body.start_date ?? previous.startDate,
           endDate: body.end_date ?? previous.endDate,
           loadPct: body.load_pct ?? previous.loadPct,
+          overtimeHoursPerDay: body.overtime_hours_per_day ?? previous.overtimeHoursPerDay,
           allowSaturday: body.allow_saturday ?? previous.allowSaturday,
           allowSunday: body.allow_sunday ?? previous.allowSunday,
           allowHolidays: body.allow_holidays ?? previous.allowHolidays,
@@ -203,7 +212,7 @@ export function createSlotsRouter(deps: AppDeps): Router {
         const resourceId = body.resource_id ?? slot.resourceId;
         const planningChanged =
           resourceId !== slot.resourceId ||
-          (['startDate', 'endDate', 'loadPct', 'allowSaturday', 'allowSunday', 'allowHolidays'] as const).some(
+          (['startDate', 'endDate', 'loadPct', 'overtimeHoursPerDay', 'allowSaturday', 'allowSunday', 'allowHolidays'] as const).some(
             (key) => params[key] !== previous[key],
           );
 
@@ -232,6 +241,7 @@ export function createSlotsRouter(deps: AppDeps): Router {
             endDate: toDbDate(params.endDate),
             allocatedHours: round2(allocatedHours),
             loadPct: params.loadPct,
+            overtimeHoursPerDay: params.overtimeHoursPerDay,
             allowSaturday: params.allowSaturday,
             allowSunday: params.allowSunday,
             allowHolidays: params.allowHolidays,
@@ -253,6 +263,8 @@ export function createSlotsRouter(deps: AppDeps): Router {
         task: result.summary.task,
         usable_days: result.evaluation.usable_days,
         capacity_hours: result.evaluation.capacity_hours,
+        normal_capacity_hours: result.evaluation.normal_capacity_hours,
+        overtime_hours: result.evaluation.overtime_hours,
         warnings,
       });
     },

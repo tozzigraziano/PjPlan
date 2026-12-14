@@ -26,6 +26,14 @@ const envSchema = z.object({
     .default('IT'),
   // Dimensione massima (MB) del body di POST /import (dump JSON); le altre rotte usano il limite di default di Express
   IMPORT_MAX_BODY_MB: z.coerce.number().positive().max(500).default(50),
+  // Allegati: dimensione massima (MB) dei file caricati/copiati e cartella di default dei file conservati
+  // (se assente: backend/storage/attachments); il setting "attachments_storage_dir" ha la precedenza
+  ATTACHMENTS_MAX_MB: z.coerce.number().positive().max(500).default(25),
+  ATTACHMENTS_DIR: z
+    .string()
+    .trim()
+    .optional()
+    .transform((value) => (value ? value : undefined)),
   LOG_LEVEL: z.enum(['error', 'warn', 'info', 'http', 'verbose', 'debug', 'silly']).default('info'),
 });
 

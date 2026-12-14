@@ -10,7 +10,12 @@
  *   salvo allow_holidays (che rende utilizzabile la festività solo se il giorno è comunque lavorativo).
  * - Un'assenza approvata esclude sempre il giorno; un permesso approvato riduce la capacità del giorno
  *   delle sue ore.
- * - Capacità di un giorno per lo slot = max(0, hours_per_day - ore di permesso) * load_pct / 100.
+ * - Capacità di un giorno per lo slot = max(0, hours_per_day - ore di permesso) * load_pct / 100 + straordinario
+ *   dichiarato dello slot (overtime_hours_per_day, solo nei giorni utili: non rende utilizzabile un giorno senza
+ *   capacità normale).
+ * - Sovraccarico della risorsa in un giorno: somma delle ore degli slot attivi quel giorno > capacità normale
+ *   della risorsa (hours_per_day - permessi) + somma dello straordinario dichiarato dagli slot attivi quel
+ *   giorno. La semplice sovrapposizione di slot non è mai un avviso: conta solo il superamento della capacità.
  * - Le ore di uno slot si distribuiscono sui suoi giorni utili in proporzione alla capacità di ciascun
  *   giorno (cioè in modo uniforme quando non ci sono permessi).
  */
@@ -45,6 +50,8 @@ export interface SlotParams extends DateRange {
   allowHolidays: boolean;
   /** Sede del task (per le festività locali di sede). */
   plantId?: number | null;
+  /** Straordinario dichiarato per ogni giorno utile dello slot (default 0). */
+  overtimeHoursPerDay?: number;
 }
 
 export type DayStatus = 'usable' | 'non_working' | 'holiday' | 'absence' | 'no_capacity';
@@ -52,9 +59,15 @@ export type DayStatus = 'usable' | 'non_working' | 'holiday' | 'absence' | 'no_c
 export interface SlotDay {
   date: string;
   status: DayStatus;
+  /** Capacità totale del giorno per lo slot: normale + straordinario. */
   capacity: number;
+  /** Parte di straordinario inclusa in `capacity` (0 nei giorni non utili). */
+  overtime: number;
   travelBlocked: boolean;
 }
+
+/** Limite fisico di ore per giorno (capacità normale dello slot + straordinario). */
+export const MAX_DAY_HOURS = 24;
 
 export interface ExistingSlot extends SlotParams {
   id: number;
@@ -70,7 +83,12 @@ export interface SlotIssue {
 
 export interface SlotEvaluation {
   usable_days: number;
+  /** Capacità dello slot, straordinario incluso. */
   capacity_hours: number;
+  /** Capacità normale dello slot (senza straordinario). */
+  normal_capacity_hours: number;
+  /** Ore di straordinario incluse in capacity_hours. */
+  overtime_hours: number;
   /** Errori bloccanti (HTTP 422): lo slot non può essere salvato. */
   errors: SlotIssue[];
   /** Avvisi non bloccanti: lo slot si salva e i conflitti vengono evidenziati. */
@@ -95,25 +113,72 @@ export function isHoliday(calendar: ResourceCalendar, date: string, plantId?: nu
 }
 
 export function computeSlotDays(slot: SlotParams, calendar: ResourceCalendar): SlotDay[] {
+  const overtime = Math.max(0, slot.overtimeHoursPerDay ?? 0);
   return eachDay(slot.startDate, slot.endDate).map((date): SlotDay => {
     const dow = dayOfWeek(date);
     const travelBlocked = inRanges(date, calendar.travelBlocks);
+    const unusable = (status: DayStatus): SlotDay => ({ date, status, capacity: 0, overtime: 0, travelBlocked });
     const working =
       calendar.workingDays.includes(dow) || (dow === 6 && slot.allowSaturday) || (dow === 0 && slot.allowSunday);
-    if (!working) return { date, status: 'non_working', capacity: 0, travelBlocked };
-    if (!slot.allowHolidays && isHoliday(calendar, date, slot.plantId)) {
-      return { date, status: 'holiday', capacity: 0, travelBlocked };
-    }
-    if (inRanges(date, calendar.absences)) return { date, status: 'absence', capacity: 0, travelBlocked };
-    const capacity = (resourceDayCapacity(calendar, date) * slot.loadPct) / 100;
-    if (capacity <= EPSILON) return { date, status: 'no_capacity', capacity: 0, travelBlocked };
-    return { date, status: 'usable', capacity, travelBlocked };
+    if (!working) return unusable('non_working');
+    if (!slot.allowHolidays && isHoliday(calendar, date, slot.plantId)) return unusable('holiday');
+    if (inRanges(date, calendar.absences)) return unusable('absence');
+    const normal = (resourceDayCapacity(calendar, date) * slot.loadPct) / 100;
+    if (normal <= EPSILON) return unusable('no_capacity');
+    return { date, status: 'usable', capacity: normal + overtime, overtime, travelBlocked };
   });
 }
 
-export function summarizeDays(days: readonly SlotDay[]): { usableDays: number; capacityHours: number } {
+export function summarizeDays(days: readonly SlotDay[]): {
+  usableDays: number;
+  capacityHours: number;
+  normalCapacityHours: number;
+  overtimeHours: number;
+} {
   const usable = days.filter((day) => day.status === 'usable');
-  return { usableDays: usable.length, capacityHours: round2(usable.reduce((sum, day) => sum + day.capacity, 0)) };
+  const overtime = usable.reduce((sum, day) => sum + day.overtime, 0);
+  const total = usable.reduce((sum, day) => sum + day.capacity, 0);
+  return {
+    usableDays: usable.length,
+    capacityHours: round2(total),
+    normalCapacityHours: round2(total - overtime),
+    overtimeHours: round2(overtime),
+  };
+}
+
+/**
+ * Carico di una risorsa per giorno: per ogni slot attivo (ore > 0) in quel giorno le sue ore e lo
+ * straordinario che dichiara per quel giorno.
+ */
+export type DayLoadEntry = { hours: number; overtime: number };
+
+/** Capacità della risorsa in un giorno: normale (al netto dei permessi) + straordinario degli slot attivi. */
+export function dayLoadCapacity(calendar: ResourceCalendar, date: string, entries: readonly DayLoadEntry[]): number {
+  return resourceDayCapacity(calendar, date) + entries.reduce((sum, entry) => sum + entry.overtime, 0);
+}
+
+/** Aggiunge al carico per giorno le ore di uno slot (giorni utili con ore > 0). */
+export function addSlotLoad(
+  load: Map<string, DayLoadEntry[]>,
+  days: readonly SlotDay[],
+  allocatedHours: number,
+): void {
+  const overtimeByDate = new Map(days.map((day) => [day.date, day.overtime]));
+  for (const [date, hours] of distributeHours(days, allocatedHours)) {
+    if (hours <= EPSILON) continue;
+    load.set(date, [...(load.get(date) ?? []), { hours, overtime: overtimeByDate.get(date) ?? 0 }]);
+  }
+}
+
+/** Giorni in cui la somma delle ore supera la capacità della risorsa (con lo straordinario dichiarato). */
+export function overloadedDates(calendar: ResourceCalendar, load: ReadonlyMap<string, readonly DayLoadEntry[]>): string[] {
+  return [...load]
+    .filter(([date, entries]) => {
+      const total = entries.reduce((sum, entry) => sum + entry.hours, 0);
+      return total > dayLoadCapacity(calendar, date, entries) + EPSILON;
+    })
+    .map(([date]) => date)
+    .sort();
 }
 
 /** Ore per giorno dello slot: distribuzione proporzionale alla capacità dei giorni utili. */
@@ -157,17 +222,34 @@ export interface EvaluateSlotInput {
 /**
  * Errori bloccanti: NO_USABLE_DAYS, RESOURCE_UNAVAILABLE (tutti i giorni lavorabili coperti da assenze o
  * permessi), TRAVEL_BLOCKED (task presso il cliente in giorni di blocco trasferte), CAPACITY_EXCEEDED
- * (ore oltre la capacità dello slot).
- * Avvisi: ABSENCE_OVERLAP (giorni esclusi per assenza), SLOT_OVERLAP (altri slot della risorsa negli stessi
- * giorni utili), RESOURCE_OVERLOAD (giorni in cui il carico totale supera la disponibilità della risorsa).
+ * (ore oltre la capacità dello slot, straordinario incluso), INVALID_OVERTIME (capacità normale + straordinario
+ * oltre 24 ore al giorno).
+ * Avvisi: ABSENCE_OVERLAP (giorni esclusi per assenza), RESOURCE_OVERLOAD (giorni in cui la somma delle ore degli
+ * slot della risorsa supera la sua capacità, straordinario dichiarato incluso). La sovrapposizione di slot entro
+ * la capacità non genera alcun avviso.
  */
 export function evaluateSlot(input: EvaluateSlotInput): SlotEvaluation {
   const { slot, allocatedHours, calendar, locationType, otherSlots } = input;
   const days = computeSlotDays(slot, calendar);
-  const { usableDays, capacityHours } = summarizeDays(days);
+  const { usableDays, capacityHours, normalCapacityHours, overtimeHours } = summarizeDays(days);
   const errors: SlotIssue[] = [];
   const warnings: SlotIssue[] = [];
-  const result = (): SlotEvaluation => ({ usable_days: usableDays, capacity_hours: capacityHours, errors, warnings });
+  const result = (): SlotEvaluation => ({
+    usable_days: usableDays,
+    capacity_hours: capacityHours,
+    normal_capacity_hours: normalCapacityHours,
+    overtime_hours: overtimeHours,
+    errors,
+    warnings,
+  });
+
+  const overtime = slot.overtimeHoursPerDay ?? 0;
+  if ((calendar.hoursPerDay * slot.loadPct) / 100 + overtime > MAX_DAY_HOURS + EPSILON) {
+    errors.push({
+      code: 'INVALID_OVERTIME',
+      message: `Daily capacity plus overtime cannot exceed ${MAX_DAY_HOURS} hours per day`,
+    });
+  }
 
   const absenceDates = days.filter((day) => day.status === 'absence').map((day) => day.date);
 
@@ -210,38 +292,30 @@ export function evaluateSlot(input: EvaluateSlotInput): SlotEvaluation {
     });
   }
 
-  const ownLoad = distributeHours(days, allocatedHours);
-  const totalLoad = new Map(ownLoad);
-  const overlapping: number[] = [];
+  const ownLoad = new Map<string, DayLoadEntry[]>();
+  addSlotLoad(ownLoad, days, allocatedHours);
+  const totalLoad = new Map([...ownLoad].map(([date, entries]) => [date, [...entries]]));
+  const contributors = new Map<string, number[]>();
   for (const other of otherSlots) {
     if (other.startDate > slot.endDate || other.endDate < slot.startDate) continue;
-    const otherLoad = distributeHours(computeSlotDays(other, calendar), other.allocatedHours);
-    let overlaps = false;
-    for (const [date, hours] of otherLoad) {
-      if (!ownLoad.has(date) || hours <= EPSILON) continue;
-      overlaps = true;
-      totalLoad.set(date, (totalLoad.get(date) ?? 0) + hours);
+    const otherLoad = new Map<string, DayLoadEntry[]>();
+    addSlotLoad(otherLoad, computeSlotDays(other, calendar), other.allocatedHours);
+    for (const [date, entries] of otherLoad) {
+      if (!ownLoad.has(date)) continue;
+      totalLoad.set(date, [...(totalLoad.get(date) ?? []), ...entries]);
+      contributors.set(date, [...(contributors.get(date) ?? []), other.id]);
     }
-    if (overlaps) overlapping.push(other.id);
   }
 
-  if (overlapping.length > 0) {
-    warnings.push({
-      code: 'SLOT_OVERLAP',
-      message: `The resource has other slots on the same days (slots: ${overlapping.join(', ')})`,
-      slot_ids: overlapping,
-    });
-  }
-
-  const overloaded = [...totalLoad]
-    .filter(([date, hours]) => hours > resourceDayCapacity(calendar, date) + EPSILON)
-    .map(([date]) => date)
-    .sort();
+  // Solo il superamento della capacità è un avviso: la semplice sovrapposizione di slot non lo è
+  const overloaded = overloadedDates(calendar, totalLoad);
   if (overloaded.length > 0) {
+    const slotIds = [...new Set(overloaded.flatMap((date) => contributors.get(date) ?? []))].sort((a, b) => a - b);
     warnings.push({
       code: 'RESOURCE_OVERLOAD',
       message: `The resource is overloaded on: ${listDates(overloaded)}`,
       dates: overloaded,
+      ...(slotIds.length > 0 ? { slot_ids: slotIds } : {}),
     });
   }
 

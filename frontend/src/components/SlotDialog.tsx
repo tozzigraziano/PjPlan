@@ -46,6 +46,7 @@ export function SlotDialog({ task, resources, slot = null, draft, onClose, onSav
   const [hours, setHours] = useState(initialHours);
   const hoursDirty = hours !== initialHours;
   const [loadPct, setLoadPct] = useState(String(slot?.load_pct ?? 100));
+  const [overtime, setOvertime] = useState(String(slot?.overtime_hours_per_day ?? 0));
   const [allowSaturday, setAllowSaturday] = useState(slot?.allow_saturday ?? task.saturday_work);
   const [allowSunday, setAllowSunday] = useState(slot?.allow_sunday ?? task.sunday_work);
   const [allowHolidays, setAllowHolidays] = useState(slot?.allow_holidays ?? task.holiday_work);
@@ -58,6 +59,7 @@ export function SlotDialog({ task, resources, slot = null, draft, onClose, onSav
   // In modifica senza ore esplicite l'anteprima valuta la piena capacità: le ore verranno riscalate dal backend
   const sendHours = !slot || hoursDirty;
   const hoursValue = hours.trim() === '' ? null : Number(hours);
+  const overtimeValue = Math.max(0, Number(overtime) || 0);
   const validRange = Boolean(resourceId && startDate && endDate && startDate <= endDate);
 
   useEffect(() => {
@@ -71,6 +73,7 @@ export function SlotDialog({ task, resources, slot = null, draft, onClose, onSav
           end_date: endDate,
           ...(sendHours && hoursValue ? { allocated_hours: hoursValue } : {}),
           load_pct: Number(loadPct) || 100,
+          overtime_hours_per_day: overtimeValue,
           allow_saturday: allowSaturday,
           allow_sunday: allowSunday,
           allow_holidays: allowHolidays,
@@ -86,7 +89,7 @@ export function SlotDialog({ task, resources, slot = null, draft, onClose, onSav
         });
     }, 300);
     return () => clearTimeout(timer);
-  }, [canPreview, validRange, task.id, resourceId, startDate, endDate, sendHours, hoursValue, loadPct, allowSaturday, allowSunday, allowHolidays, slot]);
+  }, [canPreview, validRange, task.id, resourceId, startDate, endDate, sendHours, hoursValue, loadPct, overtimeValue, allowSaturday, allowSunday, allowHolidays, slot]);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -99,6 +102,7 @@ export function SlotDialog({ task, resources, slot = null, draft, onClose, onSav
         start_date: startDate,
         end_date: endDate,
         load_pct: Number(loadPct) || 100,
+        overtime_hours_per_day: overtimeValue,
         allow_saturday: allowSaturday,
         allow_sunday: allowSunday,
         allow_holidays: allowHolidays,
@@ -184,6 +188,9 @@ export function SlotDialog({ task, resources, slot = null, draft, onClose, onSav
         <Field label={t('slots.loadPct')}>
           <input type="number" min={1} max={100} step={1} value={loadPct} onChange={(e) => setLoadPct(e.target.value)} required />
         </Field>
+        <Field label={t('slots.overtime')} hint={t('slots.overtimeHint')} className="span-2">
+          <input type="number" min={0} max={24} step={0.25} value={overtime} onChange={(e) => setOvertime(e.target.value)} name="slot-overtime" />
+        </Field>
         <fieldset className="span-2 fieldset">
           <legend>{t('slots.exceptions')}</legend>
           <div className="checkbox-row">
@@ -210,6 +217,15 @@ export function SlotDialog({ task, resources, slot = null, draft, onClose, onSav
                 })}
                 {slot && !hoursDirty && <span className="text-muted"> {t('slots.rescaleNote')}</span>}
               </p>
+              {preview.overtime_hours > 0 && (
+                <p className="text-small" data-testid="slot-preview-overtime">
+                  {t('slots.previewOvertime', {
+                    normal: formatHours(preview.normal_capacity_hours, lang),
+                    overtime: formatHours(preview.overtime_hours, lang),
+                    capacity: formatHours(preview.capacity_hours, lang),
+                  })}
+                </p>
+              )}
               {preview.errors.map((issue) => (
                 <p key={issue.code} className="issue issue-error">
                   <Icon name="alert" size={14} /> {slotIssueMessage(issue)}

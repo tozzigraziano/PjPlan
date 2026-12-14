@@ -231,7 +231,7 @@ test('remaining project sections work and screens render in light, dark and mobi
   await login(page, ADMIN.email, ADMIN.password);
   await page.goto(`/projects/${projectId}/attachments`);
   const attachments = page.getByTestId('tab-attachments');
-  await expect(attachments).toContainText('the file is neither uploaded nor stored');
+  await expect(attachments).toContainText('You can choose a file from your computer');
   await expect(attachments.getByRole('link', { name: 'https://example.com/quote.pdf' })).toHaveAttribute('rel', 'noopener noreferrer');
   await expect(attachments.locator('code')).toHaveText('\\\\server\\progetti\\verbale.pdf');
   await page.screenshot({ path: `${SCREENSHOTS}/p5-attachments.png`, fullPage: true });

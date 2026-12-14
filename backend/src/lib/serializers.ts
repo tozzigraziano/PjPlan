@@ -102,6 +102,7 @@ export function serializeClientAddress(address: ClientAddress) {
     address: address.address,
     city: address.city,
     postal_code: address.postalCode,
+    province: address.province,
     country: address.country,
     lat: address.lat,
     lng: address.lng,
@@ -133,6 +134,7 @@ export function serializeResource(resource: Resource) {
     last_name: resource.lastName,
     resource_type_id: resource.resourceTypeId,
     role_label: resource.roleLabel,
+    email: resource.email,
     department: resource.department,
     color: resource.color,
     icon: resource.icon,
@@ -231,15 +233,27 @@ export function serializeTemplate(template: Template) {
   };
 }
 
+/** Valori calcolati del progetto: ore (somme sui task) e date (min/max di task e milestone). */
 export interface ProjectHours {
   plannedHours: number;
   loggedHours: number;
   remainingHours: number;
+  startDate: Date | null;
+  endDate: Date | null;
 }
 
-export const EMPTY_PROJECT_HOURS: ProjectHours = { plannedHours: 0, loggedHours: 0, remainingHours: 0 };
+export const EMPTY_PROJECT_HOURS: ProjectHours = {
+  plannedHours: 0,
+  loggedHours: 0,
+  remainingHours: 0,
+  startDate: null,
+  endDate: null,
+};
 
-/** planned_hours (e le altre ore) del progetto non sono colonne: sono somme calcolate sui task. */
+/**
+ * planned_hours (e le altre ore) del progetto non sono colonne: sono somme calcolate sui task.
+ * Anche start_date/end_date sono calcolate (le colonne legacy di projects non sono più scritte né lette).
+ */
 export function serializeProject(project: Project, hours: ProjectHours = EMPTY_PROJECT_HOURS) {
   return {
     id: project.id,
@@ -248,8 +262,9 @@ export function serializeProject(project: Project, hours: ProjectHours = EMPTY_P
     name: project.name,
     description: project.description,
     code: project.code,
-    start_date: day(project.startDate),
-    end_date: day(project.endDate),
+    client_code: project.clientCode,
+    start_date: day(hours.startDate),
+    end_date: day(hours.endDate),
     status: project.status,
     notes: project.notes,
     general_info: project.generalInfo,
@@ -287,8 +302,15 @@ export function serializeMilestone(milestone: Milestone) {
   };
 }
 
-/** Task con i campi calcolati per le tre barre visive (pianificate, assegnate, consuntivate). */
-export function serializeTask(task: Task, allocatedHours: number) {
+/**
+ * Task con i campi calcolati per le tre barre visive (pianificate, assegnate, consuntivate) e i collegamenti
+ * (start_linked_to_ids = predecessori, end_linked_to_ids = successori).
+ */
+export function serializeTask(
+  task: Task,
+  allocatedHours: number,
+  links: { start: number[]; end: number[] } = { start: [], end: [] },
+) {
   return {
     id: task.id,
     project_id: task.projectId,
@@ -317,8 +339,8 @@ export function serializeTask(task: Task, allocatedHours: number) {
     annotation: task.annotation,
     notes: task.notes,
     linked_milestone_id: task.linkedMilestoneId,
-    start_linked_to: task.startLinkedTo,
-    end_linked_to: task.endLinkedTo,
+    start_linked_to_ids: links.start,
+    end_linked_to_ids: links.end,
     sort_order: task.sortOrder,
     created_at: task.createdAt,
     updated_at: task.updatedAt,
@@ -334,6 +356,7 @@ export function serializeSlot(slot: AllocationSlot) {
     end_date: day(slot.endDate),
     allocated_hours: slot.allocatedHours,
     load_pct: slot.loadPct,
+    overtime_hours_per_day: slot.overtimeHoursPerDay,
     allow_saturday: slot.allowSaturday,
     allow_sunday: slot.allowSunday,
     allow_holidays: slot.allowHolidays,
@@ -397,6 +420,13 @@ export function serializeAttachment(attachment: Attachment) {
     title: attachment.title,
     file_name: attachment.fileName,
     file_url: attachment.fileUrl,
+    // File conservato dal server: dimensione e percorso (relativo all'API) del download autenticato
+    stored: attachment.storedPath !== null,
+    size_bytes: attachment.sizeBytes,
+    download_url:
+      attachment.storedPath !== null && attachment.projectId !== null
+        ? `/projects/${attachment.projectId}/attachments/${attachment.id}/content`
+        : null,
     notes: attachment.notes,
     uploaded_by: attachment.uploadedBy,
     created_at: attachment.createdAt,

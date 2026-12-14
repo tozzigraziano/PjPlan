@@ -26,6 +26,7 @@ This table lists all the application's screens, the path (address) used to reach
 | Administration | Users | `/admin/users` | `users` | User management ([User management](#roles-permissions-users)) |
 | Administration | Permissions | `/admin/permissions` | `permissions` | Permissions matrix ([The permissions matrix](#roles-permissions-matrix)) |
 | Administration | Resource types | `/admin/resource-types` | `resource_types` | Resource types ([Resource types](#roles-permissions-resource-types)) |
+| Administration | Application settings | `/admin/settings` | `settings` | Attachment settings ([Application settings](#admin-data-settings)) |
 | Administration | Import/Export | `/admin/data` | `import_export` (export or create) | JSON copy of the data ([JSON Import/Export](#admin-data)) |
 
 ## Detail and service screens {#detail}

@@ -2,6 +2,8 @@
 
 Il gruppo «Viste» del menu raccoglie le schermate di sola analisi e controllo. Ognuna richiede la lettura delle sezioni di cui usa i dati ([Indice delle schermate](#screens-index)); le parti facoltative (slot, risorse, riunioni, milestone, sedi, assenze) compaiono solo se hai anche il relativo permesso. Dove la specifica elenca soltanto il nome di una vista, questa guida descrive l'**interpretazione adottata dall'applicazione**.
 
+Le viste condividono gli stessi dati di progetti, task e slot e si **riallineano dopo ogni modifica**: se elimini un progetto o un task, questo sparisce subito da Gantt, Kanban, dashboard e dalle altre viste (senza ricaricare la pagina); creazione, copia e modifica di progetti, task, slot e consuntivi fanno ricaricare i dati alla visita successiva.
+
 ## Dashboard {#dashboard}
 
 La Dashboard (scorciatoia <kbd>g</kbd> <kbd>d</kbd>) è la pagina iniziale per tutti i ruoli tranne «Risorsa». Mostra indicatori (KPI) con grafici a ciambella e a barre; ogni grafico ha legenda con i valori e un'alternativa testuale per i lettori di schermo.
@@ -51,7 +53,7 @@ La vista «Avvisi» (<kbd>g</kbd> <kbd>a</kbd>) raggruppa per tipo ciò che rich
 
 - «Scadenze imminenti»: task aperti con ore residue e scadenza vicina o già superata;
 - «Ore oltre il pianificato»: task con consuntivo superiore alle ore pianificate;
-- «Conflitti e sovraccarichi di slot»: sovrapposizioni e carichi oltre la capacità di una risorsa;
+- «Conflitti e sovraccarichi di slot»: i giorni in cui la somma delle ore assegnate a una risorsa supera la sua capacità (straordinario dichiarato incluso); la semplice sovrapposizione di slot entro la capacità non compare;
 - «Conflitti con blocchi trasferte»: slot di task presso il cliente in giorni di blocco trasferte.
 
 Ogni avviso ha il testo in lingua e i collegamenti a task, progetto o risorsa. Il menu mostra, accanto ad «Avvisi», il numero degli avvisi attivi, aggiornato quando entri nell'applicazione, quando la finestra torna in primo piano e ogni 5 minuti. Con l'ambito «Solo propri» vedi solo gli avvisi dei tuoi task.
@@ -79,7 +81,7 @@ La «Mappa attività» mostra su una mappa (Leaflet con tessere OpenStreetMap) g
 - Filtri: «Cliente», «Progetti», «Solo luoghi con task», «Solo task aperti».
 - Il riepilogo indica quanti luoghi sono sulla mappa e quanti **senza coordinate**; questi ultimi sono elencati a parte, perché non possono essere posizionati. L'applicazione non fa geocodifica.
 - Le tessere richiedono una connessione a Internet: se non si caricano la pagina lo segnala e restano utilizzabili marcatori ed elenco.
-- Le coordinate non si inseriscono dall'interfaccia: vedi [Sedi e coordinate](#registries-plants).
+- Le coordinate degli indirizzi dei clienti si inseriscono nella scheda del cliente ([Indirizzi](#registries-addresses)); quelle delle sedi non si inseriscono dall'interfaccia ([Sedi e coordinate](#registries-plants)).
 
 ## Calendario controlli {#calendar}
 

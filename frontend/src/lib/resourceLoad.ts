@@ -4,7 +4,7 @@
 import type { ISODate, Resource, Slot } from '../api/types';
 import {
   analyzeResourceLoad,
-  dayCapacity,
+  availableOn,
   groupDays,
   type GroupKind,
   type ResourceCalendar,
@@ -37,7 +37,10 @@ export interface LoadCell {
   start: ISODate;
   end: ISODate;
   allocated: number;
+  /** Ore disponibili: capacità normale + straordinario dichiarato dagli slot attivi. */
   available: number;
+  /** Parte di `available` dovuta a straordinario dichiarato. */
+  overtime: number;
   level: LoadLevel;
 }
 
@@ -46,8 +49,9 @@ export interface ResourceLoadRow {
   cells: LoadCell[];
   allocated: number;
   available: number;
+  overtime: number;
   level: LoadLevel;
-  /** Giorni della finestra in cui il carico   supera la capacità del giorno. */
+  /** Giorni della finestra in cui il carico   supera la capacità del giorno (straordinario incluso). */
   overloadedDays: number;
 }
 
@@ -69,25 +73,40 @@ export function computeResourceLoad(
     );
     let allocated = 0;
     let available = 0;
+    let overtime = 0;
     const cells = groups.map((group) => {
       const end = addDays(group.start, group.span - 1);
       let cellAllocated = 0;
       let cellAvailable = 0;
+      let cellOvertime = 0;
       for (const date of eachDay(group.start, end)) {
-        cellAllocated += analysis.load.get(date) ?? 0;
-        cellAvailable += dayCapacity(calendar, date);
+        const dayLoad = analysis.load.get(date) ?? 0;
+        const extra = analysis.overtime.get(date) ?? 0;
+        cellAllocated += dayLoad;
+        cellOvertime += extra;
+        cellAvailable += availableOn(calendar, date, dayLoad > EPSILON) + extra;
       }
       allocated += cellAllocated;
       available += cellAvailable;
+      overtime += cellOvertime;
       return {
         start: group.start,
         end,
         allocated: round2(cellAllocated),
         available: round2(cellAvailable),
+        overtime: round2(cellOvertime),
         level: loadLevel(cellAllocated, cellAvailable),
       };
     });
     const overloadedDays = [...analysis.overloadedDays].filter((date) => date >= range.start && date <= range.end).length;
-    return { resource, cells, allocated: round2(allocated), available: round2(available), level: loadLevel(allocated, available), overloadedDays };
+    return {
+      resource,
+      cells,
+      allocated: round2(allocated),
+      available: round2(available),
+      overtime: round2(overtime),
+      level: loadLevel(allocated, available),
+      overloadedDays,
+    };
   });
 }

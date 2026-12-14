@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { clientsApi, plantsApi, projectsApi, tasksApi } from '../../api/endpoints';
+import { clientsApi, projectsApi, tasksApi } from '../../api/endpoints';
 import {
   LOCATION_TYPES,
   TASK_STATUSES,
@@ -11,11 +11,13 @@ import {
   type TaskStatus,
 } from '../../api/types';
 import { Modal } from '../../components/Modal';
+import { TaskLinkPicker } from '../../components/TaskLinkPicker';
 import { Checkbox, Field } from '../../components/ui';
 import { useI18n } from '../../i18n';
 import { notifyError } from '../../lib/errors';
 import { formatAddress } from '../../lib/format';
 import { SECTION } from '../../lib/permissions';
+import { linkCandidates } from '../../lib/taskLinks';
 import { useAsync } from '../../lib/useAsync';
 import { useCan } from '../../stores/auth';
 import { toast } from '../../stores/toast';
@@ -34,11 +36,10 @@ interface TaskDialogProps {
 
 const toNumber = (value: string) => (value ? Number(value) : null);
 
-/** Form completo del task (specifica, sezioni 6 e 7): date facoltative, fascia oraria, luogo, owner, stato, ore, eccezioni. */
+/** Form completo del task (specifica, sezioni 6 e 7): date facoltative, fascia oraria, luogo, owner, stato, ore, eccezioni, collegamenti. */
 export function TaskDialog({ project, task, revisions, milestones, tasks, defaultRevisionId = null, onClose, onSaved }: TaskDialogProps) {
   const { t } = useI18n();
   const canReadClients = useCan(SECTION.clients);
-  const canReadPlants = useCan(SECTION.plants);
   const [form, setForm] = useState({
     name: task?.name ?? '',
     description: task?.description ?? '',
@@ -52,14 +53,13 @@ export function TaskDialog({ project, task, revisions, milestones, tasks, defaul
     time_slot_end: task?.time_slot_end ?? '',
     location_type: (task?.location_type ?? 'sede') as LocationType,
     address_id: task?.address_id ?? null,
-    plant_id: task?.plant_id ?? null,
     flexible_date: task?.flexible_date ?? false,
     saturday_work: task?.saturday_work ?? false,
     sunday_work: task?.sunday_work ?? false,
     holiday_work: task?.holiday_work ?? false,
     linked_milestone_id: task?.linked_milestone_id ?? null,
-    start_linked_to: task?.start_linked_to ?? null,
-    end_linked_to: task?.end_linked_to ?? null,
+    start_linked_to_ids: task?.start_linked_to_ids ?? [],
+    end_linked_to_ids: task?.end_linked_to_ids ?? [],
     annotation: task?.annotation ?? '',
     notes: task?.notes ?? '',
   });
@@ -71,17 +71,12 @@ export function TaskDialog({ project, task, revisions, milestones, tasks, defaul
     () => (project.client_id !== null && canReadClients ? clientsApi.addresses(project.client_id) : Promise.resolve([])),
     [project.client_id, canReadClients],
   );
-  const plants = useAsync(() => (canReadPlants ? plantsApi.list() : Promise.resolve([])), [canReadPlants]);
-  const plantOptions = (plants.data ?? []).filter((plant) =>
-    form.location_type === 'sede' ? plant.type === 'sede_aziendale' : plant.type === 'cliente' && plant.client_id === project.client_id,
-  );
 
   const changeLocation = (location: LocationType) =>
     setForm((current) => ({
       ...current,
       location_type: location,
       address_id: location === 'cliente' ? current.address_id : null,
-      plant_id: null,
     }));
 
   const submit = async (event: FormEvent) => {
@@ -100,14 +95,15 @@ export function TaskDialog({ project, task, revisions, milestones, tasks, defaul
       time_slot_end: form.time_slot_end || null,
       location_type: form.location_type,
       address_id: form.location_type === 'cliente' ? form.address_id : null,
-      plant_id: form.location_type === 'remoto' ? null : form.plant_id,
+      // La sede non è più modificabile qui: un valore esistente resta intatto, salvo cambio del luogo di esecuzione
+      ...(task && form.location_type !== task.location_type ? { plant_id: null } : {}),
       flexible_date: form.flexible_date,
       saturday_work: form.saturday_work,
       sunday_work: form.sunday_work,
       holiday_work: form.holiday_work,
       linked_milestone_id: form.linked_milestone_id,
-      start_linked_to: form.start_linked_to,
-      end_linked_to: form.end_linked_to,
+      start_linked_to_ids: form.start_linked_to_ids,
+      end_linked_to_ids: form.end_linked_to_ids,
       annotation: form.annotation.trim() || null,
       notes: form.notes || null,
     };
@@ -122,7 +118,7 @@ export function TaskDialog({ project, task, revisions, milestones, tasks, defaul
     }
   };
 
-  const otherTasks = tasks.filter((item) => item.id !== task?.id);
+  const candidates = linkCandidates(tasks, task?.id ?? null, project.id);
 
   return (
     <Modal title={task ? t('tasks.edit') : t('tasks.new')} onClose={onClose} busy={busy} size="lg">
@@ -200,18 +196,6 @@ export function TaskDialog({ project, task, revisions, milestones, tasks, defaul
         ) : (
           <div className="field-spacer" />
         )}
-        {form.location_type !== 'remoto' && canReadPlants && (
-          <Field label={t('tasks.plant')}>
-            <select key={plantOptions.length} value={form.plant_id ?? ''} onChange={(e) => set('plant_id', toNumber(e.target.value))}>
-              <option value="">{t('common.none')}</option>
-              {plantOptions.map((plant) => (
-                <option key={plant.id} value={plant.id}>
-                  {plant.name}
-                </option>
-              ))}
-            </select>
-          </Field>
-        )}
         <fieldset className="span-2 fieldset">
           <legend>{t('tasks.workExceptions')}</legend>
           <div className="checkbox-row">
@@ -233,26 +217,23 @@ export function TaskDialog({ project, task, revisions, milestones, tasks, defaul
           </select>
         </Field>
         <div className="field-spacer" />
-        <Field label={t('tasks.startLinkedTo')}>
-          <select value={form.start_linked_to ?? ''} onChange={(e) => set('start_linked_to', toNumber(e.target.value))}>
-            <option value="">{t('common.none')}</option>
-            {otherTasks.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.name}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label={t('tasks.endLinkedTo')}>
-          <select value={form.end_linked_to ?? ''} onChange={(e) => set('end_linked_to', toNumber(e.target.value))}>
-            <option value="">{t('common.none')}</option>
-            {otherTasks.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.name}
-              </option>
-            ))}
-          </select>
-        </Field>
+        <TaskLinkPicker
+          name="start-linked"
+          label={t('tasks.startLinkedTo')}
+          hint={t('tasks.startLinkedToHint')}
+          candidates={candidates}
+          value={form.start_linked_to_ids}
+          onChange={(ids) => set('start_linked_to_ids', ids)}
+        />
+        <TaskLinkPicker
+          name="end-linked"
+          label={t('tasks.endLinkedTo')}
+          hint={t('tasks.endLinkedToHint')}
+          candidates={candidates}
+          value={form.end_linked_to_ids}
+          onChange={(ids) => set('end_linked_to_ids', ids)}
+        />
+        <p className="span-2 field-hint">{t('tasks.linksRecalcNote')}</p>
         <Field label={t('common.description')} className="span-2" hint={t('common.markdownHint')}>
           <textarea value={form.description} onChange={(e) => set('description', e.target.value)} rows={3} />
         </Field>

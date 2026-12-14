@@ -101,6 +101,7 @@ export const viewsEn: Record<keyof typeof viewsIt, string> = {
   'load.total': 'Total',
   'load.overloadedDays': 'Overloaded days: {count}',
   'load.cellTitle': '{name}, {start} – {end}',
+  'load.overtimeNote': 'of which declared overtime: {hours} h',
   'load.level.idle': 'Free',
   'load.level.low': 'Low (< 50%)',
   'load.level.mid': 'Medium (< 85%)',
@@ -108,7 +109,7 @@ export const viewsEn: Record<keyof typeof viewsIt, string> = {
   'load.level.over': 'Overloaded (> 100%)',
 
   // Alerts
-  'alerts.subtitle': 'Imminent deadlines, hours over plan, slot conflicts and travel conflicts.',
+  'alerts.subtitle': 'Imminent deadlines, hours over plan, resource overloads and travel conflicts.',
   'alerts.filters': 'Alert filters',
   'alerts.daysAhead': 'Days ahead',
   'alerts.daysOption': '{days} days',
@@ -125,14 +126,12 @@ export const viewsEn: Record<keyof typeof viewsIt, string> = {
   'alerts.group.over_planned_tasks': 'Hours over plan',
   'alerts.group.slot_conflicts': 'Slot conflicts and overloads',
   'alerts.group.travel_conflicts': 'Travel-block conflicts',
-  'alerts.kind.SLOT_OVERLAP': 'Overlap',
   'alerts.kind.RESOURCE_OVERLOAD': 'Overload',
   'alerts.deadline.overdue': '"{task}" ({project}): overdue by {days} d (due {date}), {hours} h remaining.',
   'alerts.deadline.today': '"{task}" ({project}): due today, {hours} h remaining.',
   'alerts.deadline.upcoming': '"{task}" ({project}): due in {days} d ({date}), {hours} h remaining.',
   'alerts.overPlanned': '"{task}" ({project}): {logged} h logged out of {planned} h planned (+{excess} h).',
-  'alerts.slot.overlap': '{resource}: overlapping slots on {days} days ({dates}).',
-  'alerts.slot.overload': '{resource}: load above capacity on {days} days ({dates}).',
+  'alerts.slot.overload': '{resource}: allocated hours above capacity (overtime included) on {days} days ({dates}).',
   'alerts.travel': '{resource}: "{task}" at the client on {days} travel-blocked days ({dates}).',
 
   // Task review

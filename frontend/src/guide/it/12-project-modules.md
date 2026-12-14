@@ -32,11 +32,25 @@ Se il task esiste già usa «Collega task esistente» (si scelgono solo task del
 
 Tab «Allegati» (e sezione «Note e documenti allegati» nella pagina del task per gli allegati del task).
 
-> **Gli allegati sono solo collegamenti.** L'applicazione **non carica né conserva file**: registra un titolo, il nome del file e un **collegamento o percorso** (un URL http(s) oppure un percorso di rete o locale come `\\server\cartella\file.pdf`). I collegamenti http(s) sono cliccabili; i percorsi di rete o locali sono mostrati come testo, da copiare e aprire con il proprio sistema.
+Un allegato può essere di due tipi:
 
-1. «Nuovo allegato»: «Titolo», «Nome del file», «Collegamento o percorso» e note.
+- **File conservato dal server.** Premi «Scegli file…» e seleziona un file dal tuo computer: viene **caricato** e conservato in una cartella dedicata del server (dimensione massima 25 MB per impostazione predefinita, modificabile da chi gestisce il server). Nell'elenco compare «File conservato sul server» con il pulsante «Scarica»: lo scarico richiede di essere autenticati e di avere il permesso di lettura sugli allegati.
+- **Collegamento o percorso.** Scrivi a mano, nel campo «Collegamento o percorso», un URL http(s) oppure un percorso di rete o locale come `\\server\cartella\file.pdf`. I collegamenti http(s) sono cliccabili; i percorsi di rete o locali sono mostrati come testo, da copiare e aprire con il proprio sistema.
+
+> **Perché «Scegli file…» carica il file.** Per sicurezza un browser non rivela mai il percorso reale di un file scelto dal computer: l'unico modo di usarlo è caricarlo sul server. Il file scelto con il selettore viene quindi **sempre** conservato nella cartella dedicata, qualunque sia l'impostazione degli allegati.
+
+Cosa succede a un **percorso digitato a mano** dipende dall'impostazione scelta dall'amministratore in «Impostazioni applicazione» ([Impostazioni applicazione](#admin-data-settings)):
+
+- «Mantieni il file nel percorso indicato (viene salvato solo il collegamento)» (predefinita): il percorso resta un semplice riferimento, il file non viene toccato.
+- «Copia il file nella cartella dedicata e aggiorna il percorso»: se il percorso è locale e rientra in una delle cartelle consentite dall'amministratore, il server **copia il file** nella cartella dedicata e **aggiorna il percorso** con quello della copia. Gli URL http(s) non vengono mai copiati e un percorso fuori dalle cartelle consentite resta un semplice collegamento. Se il file indicato dentro una cartella consentita non esiste o supera il limite di dimensione, compare un errore e nulla viene salvato.
+
+Il dialogo dell'allegato dice sempre cosa succederà, per esempio «Il file verrà caricato e conservato dal server nella cartella dedicata.» oppure «Verrà salvato solo il collegamento o il percorso: il file non viene copiato.».
+
+1. «Nuovo allegato»: «Titolo», «Nome del file», «Collegamento o percorso» oppure «Scegli file…», e note. Scegliendo un file il percorso digitato non viene usato.
 2. Con «Livello» scegli se l'allegato appartiene al progetto o a uno dei suoi task.
 3. L'elenco mostra anche chi lo ha inserito.
+4. In modifica, scegliendo un altro file o cambiando il percorso il file conservato precedente viene **sostituito** (o **eliminato**, se il nuovo valore è un semplice collegamento); se non tocchi il percorso il file resta. Eliminando l'allegato, il task o il progetto si elimina anche il file conservato.
+5. I file conservati **non fanno parte** dell'Import/Export JSON ([Import/Export JSON](#admin-data)): un allegato importato mantiene titolo, nome del file e note, ma senza il file.
 
 ## Minute delle riunioni {#meetings}
 

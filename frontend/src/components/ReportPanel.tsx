@@ -124,7 +124,9 @@ export function ReportPanel({ kind, id, title }: ReportPanelProps) {
           <Icon name={emailNote.copied ? 'check' : 'alert'} />
           <span>
             {emailNote.copied ? t('report.emailNoteCopied') : t('report.emailNoteNotCopied')}{' '}
-            {emailNote.recipients === 0 ? t('report.noRecipients') : t('report.recipientsCount', { count: emailNote.recipients })}
+            {emailNote.recipients === 0
+              ? t(kind === 'resources' ? 'report.noRecipientsResource' : 'report.noRecipients')
+              : t('report.recipientsCount', { count: emailNote.recipients })}
           </span>
         </div>
       )}

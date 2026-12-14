@@ -8,7 +8,7 @@ import { prisma as defaultPrisma } from './lib/prisma';
 import { sendError } from './lib/response';
 import { errorHandler } from './middleware/errorHandler';
 import { createAuthRouter } from './routes/auth';
-import { createAttachmentsRouter } from './routes/attachments';
+import { createAttachmentsConfigRouter, createAttachmentsRouter } from './routes/attachments';
 import { createCommentsRouter, createTaskCommentsRouter } from './routes/comments';
 import { createClientsRouter } from './routes/clients';
 import { createExportsRouter, createSlotsExportRouter } from './routes/exports';
@@ -74,6 +74,7 @@ export function createApp(overrides: Partial<AppDeps> = {}): Express {
   api.use('/projects/:projectId/tasks', createProjectTasksRouter(deps));
   api.use('/projects/:projectId/interventions', createInterventionsRouter(deps));
   api.use('/projects/:projectId/issues', createProjectIssuesRouter(deps));
+  api.use('/attachments', createAttachmentsConfigRouter(deps));
   api.use('/projects/:projectId/attachments', createAttachmentsRouter(deps));
   api.use('/projects/:projectId/updates', createProjectUpdatesRouter(deps));
   api.use('/projects/:projectId/offers', createProjectOffersRouter(deps));

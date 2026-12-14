@@ -5,10 +5,10 @@ export interface DownloadedFile {
   fileName: string;
 }
 
-/** Nome file dall'header Content-Disposition (filename="..."), altrimenti il valore di riserva. */
+/** Nome file dall'header Content-Disposition (preferisce `filename*` UTF-8, poi filename="..."), altrimenti il valore di riserva. */
 export function fileNameFromDisposition(header: unknown, fallback: string): string {
   if (typeof header !== 'string') return fallback;
-  const match = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(header);
+  const match = /filename\*\s*=\s*UTF-8''([^;]+)/i.exec(header) ?? /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(header);
   if (!match) return fallback;
   try {
     return decodeURIComponent(match[1]).trim() || fallback;

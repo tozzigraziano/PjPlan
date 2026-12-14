@@ -61,6 +61,7 @@ export interface ClientAddress {
   address: string;
   city: string | null;
   postal_code: string | null;
+  province: string | null;
   country: string | null;
   lat: number | null;
   lng: number | null;
@@ -86,6 +87,7 @@ export interface Resource {
   last_name: string;
   resource_type_id: number;
   role_label: string | null;
+  email: string | null;
   department: string | null;
   color: string | null;
   icon: string | null;
@@ -211,6 +213,9 @@ export interface Project {
   name: string;
   description: string | null;
   code: string | null;
+  /** Codice identificativo assegnato dal cliente (opzionale, distinto da `code`) */
+  client_code: string | null;
+  /** Calcolate dal backend: prima data di inizio / ultima scadenza di task e milestone */
   start_date: ISODate | null;
   end_date: ISODate | null;
   status: ProjectStatus;
@@ -221,6 +226,27 @@ export interface Project {
   planned_hours: number;
   logged_hours: number;
   remaining_hours: number;
+}
+
+export interface ProjectResourceTask {
+  task_id: number;
+  name: string;
+  /** null senza permesso di lettura dei consuntivi / degli slot */
+  logged_hours: number | null;
+  allocated_hours: number | null;
+}
+
+/** Risorsa che ha contribuito a un progetto (GET /projects/:id/resources). */
+export interface ProjectResource {
+  resource_id: number;
+  first_name: string;
+  last_name: string;
+  resource_type_id: number;
+  resource_type_name: string;
+  role_label: string | null;
+  logged_hours: number | null;
+  allocated_hours: number | null;
+  tasks: ProjectResourceTask[];
 }
 
 export interface Revision {
@@ -276,8 +302,10 @@ export interface Task {
   annotation: string | null;
   notes: string | null;
   linked_milestone_id: number | null;
-  start_linked_to: number | null;
-  end_linked_to: number | null;
+  /** Predecessori: l'inizio del task segue la scadenza più tarda tra questi task. */
+  start_linked_to_ids: number[];
+  /** Successori: la scadenza del task precede l'inizio più vicino tra questi task. */
+  end_linked_to_ids: number[];
   sort_order: number;
 }
 
@@ -289,6 +317,8 @@ export interface Slot {
   end_date: ISODate;
   allocated_hours: number;
   load_pct: number;
+  /** Straordinario dichiarato per ogni giorno utile (si somma alla capacità normale). */
+  overtime_hours_per_day: number;
   allow_saturday: boolean;
   allow_sunday: boolean;
   allow_holidays: boolean;
@@ -306,13 +336,18 @@ export interface SlotWriteResult {
   slot: Slot;
   task: Task;
   usable_days: number;
+  /** Capacità dello slot, straordinario incluso. */
   capacity_hours: number;
+  normal_capacity_hours: number;
+  overtime_hours: number;
   warnings: SlotIssue[];
 }
 
 export interface SlotEvaluation {
   usable_days: number;
   capacity_hours: number;
+  normal_capacity_hours: number;
+  overtime_hours: number;
   errors: SlotIssue[];
   warnings: SlotIssue[];
   allocated_hours: number;
@@ -376,7 +411,7 @@ export interface IssueTaskResult {
   task: Task;
 }
 
-/** Il backend conserva solo i metadati: file_url è un riferimento (URL http/https/file o percorso), non un file. */
+/** file_url è un riferimento (URL http/https/file o percorso) oppure, se `stored`, il percorso del file conservato dal server. */
 export interface Attachment {
   id: number;
   project_id: number | null;
@@ -384,9 +419,32 @@ export interface Attachment {
   title: string;
   file_name: string | null;
   file_url: string | null;
+  /** File conservato dal server nella cartella allegati (scaricabile con download_url). */
+  stored: boolean;
+  size_bytes: number | null;
+  /** Percorso relativo all'API del download autenticato (solo se stored). */
+  download_url: string | null;
   notes: string | null;
   uploaded_by: number;
   created_at: Timestamp;
+}
+
+/** GET /attachments/config: come verrà gestito un allegato (il percorso della cartella solo con settings/read). */
+export interface AttachmentsConfig {
+  mode: AttachmentsMode;
+  copy_enabled: boolean;
+  max_mb: number;
+  storage_dir: string | null;
+}
+
+export type AttachmentsMode = 'link' | 'copy';
+
+/** GET/PUT /settings/:key (allegati): value è quello effettivo, is_default indica nessuna riga salvata. */
+export interface AppSetting<T> {
+  key: string;
+  value: T;
+  is_default: boolean;
+  updated_at: Timestamp | null;
 }
 
 export interface Meeting {
@@ -494,7 +552,7 @@ export interface OverPlannedWarning extends WarningTaskBase {
   excess_hours: number;
 }
 
-export type SlotConflictType = 'SLOT_OVERLAP' | 'RESOURCE_OVERLOAD';
+export type SlotConflictType = 'RESOURCE_OVERLOAD';
 
 export interface SlotConflictWarning {
   type: SlotConflictType;
@@ -502,6 +560,22 @@ export interface SlotConflictWarning {
   resource_name: string;
   dates: ISODate[];
   slot_ids: number[];
+}
+
+/** Esito di POST /utils/calculate-dates: task con date variate (prima/dopo) e task con vincoli incompatibili. */
+export interface DateChange {
+  task_id: number;
+  task_name: string;
+  start_date: { from: ISODate | null; to: ISODate | null } | null;
+  due_date: { from: ISODate | null; to: ISODate | null } | null;
+}
+
+export interface CalculateDatesResult {
+  project_id: number;
+  skipped: boolean;
+  reason?: 'PROJECT_CLOSED';
+  changed: DateChange[];
+  conflicts: number[];
 }
 
 export interface TravelConflictWarning {

@@ -18,7 +18,9 @@ The file has a versioned format (`pjplan-export`, version 1).
 2. Press «Import» and confirm the question «Confirm the import?».
 3. At the end a summary appears («Import completed») with how many records were created by type.
 
-> **Warning: the import always creates new records.** Importing the same file twice **duplicates the data**. The operation is **all-or-nothing**: in case of error nothing is imported («Import failed: no data was imported.»).
+> **Warning: the import always creates new records.** Importing the same file twice **duplicates the data** (except projects with a code: see below). The operation is **all-or-nothing**: in case of error nothing is imported («Import failed: no data was imported.»).
+
+> **Project codes.** A project's «Code» is unique. If a project in the file has a code already used by an existing project, or two projects in the file have the same code (ignoring case and spaces), the whole import is rejected with a message listing the conflicting codes: change the codes in the file (or delete the projects already present) and try again. This is why importing the same file again fails while the projects with a code exist. Projects without a code are not subject to this limit.
 
 Useful details:
 
@@ -28,15 +30,30 @@ Useful details:
 - The tasks' logged hours are **recalculated from the imported entries**.
 - The file may have a maximum size, set by the server configuration (50 MB by default).
 - Role permission rows and new users are not part of the import: recreate the users from the «Users» page.
+- **Attachment files are not included.** The file only keeps the attachment metadata (title, file name, notes): files kept by the server, and their path on the server, stay out of the JSON, so after the import that attachment no longer has its file.
 
 ## When to use it {#usecases}
 
 - **Backup** or archive of working data.
 - **Transfer** of a starting configuration (resources, clients, templates) to a new installation.
-- Initial loading of **sites and coordinates** that cannot be managed from the interface ([Sites and coordinates](#registries-plants)).
+- Initial loading of **sites** (and their coordinates), which cannot be managed from the interface ([Sites and coordinates](#registries-plants)).
 
 It is not a continuous synchronisation tool: for the same reason (new records on every import) it must not be used to update data that is already present.
 
+## Application settings {#settings}
+
+The «Administration» › «Application settings» page (path `/admin/settings`) is visible to whoever has read permission on the `settings` section; changing values also requires update permission (by default only the administrator). It contains the **attachment** settings ([Notes and attached documents](#project-modules-attachments)); they are stored with «Save».
+
+| Setting | Meaning |
+| --- | --- |
+| «Paths typed by hand» | «Keep the file at the specified path (only the link is saved)» (default) or «Copy the file into the dedicated folder and update the path». It only concerns paths typed by hand: a file chosen with «Choose file…» is always uploaded to the dedicated folder. |
+| «Dedicated folder for files» | Absolute path on the server where files are kept. Empty = default folder (`backend/storage/attachments`, or the one given by the server's `ATTACHMENTS_DIR` variable). It is created if missing and must be writable. When you change it, files already stored are **not moved**: they stay downloadable from their original location. |
+| «Folders files may be copied from» | One absolute folder per line. In copy mode a typed path is copied **only** if the file (after resolving any symbolic links) is inside one of these folders. |
+
+Why allowed folders: copying a path means the **server** reads that file; without a closed list, a user could have any server file copied and downloaded. With an empty list nothing is copied and the page warns with «Copying is enabled but the list is empty: no typed path will be copied.». These rules also apply: only regular files within the size limit are copied (`ATTACHMENTS_MAX_MB` variable, 25 MB by default); a disk root is not allowed, nor folders that contain the dedicated folder or are inside it.
+
+The default country for holidays stays on the «Holidays» page ([Default country](#holidays-default-country)).
+
 ## Other administration pages {#other-admin}
 
-The «Administration» group also includes «Users», «Permissions» and «Resource types» ([Roles and permissions](#roles-permissions)). The default country for holidays is set on the «Holidays» page ([Default country](#holidays-default-country)).
+The «Administration» group also includes «Users», «Permissions» and «Resource types» ([Roles and permissions](#roles-permissions)).

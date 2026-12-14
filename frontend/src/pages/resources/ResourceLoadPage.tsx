@@ -183,7 +183,7 @@ export function ResourceLoadPage() {
                   </th>
                   {row.cells.map((cell) => {
                     const pct = utilization(cell.allocated, cell.available);
-                    const text = `${h(cell.allocated)} / ${h(cell.available)} h`;
+                    const text = `${h(cell.allocated)} / ${h(cell.available)} h${cell.overtime > 0 ? ` (${t('load.overtimeNote', { hours: h(cell.overtime) })})` : ''}`;
                     return (
                       <td key={cell.start} className={`heat-cell heat-${cell.level}`} data-testid={`load-cell-${row.resource.id}-${cell.start}`}>
                         <Link
@@ -200,6 +200,7 @@ export function ResourceLoadPage() {
                   })}
                   <td className={`heat-total heat-${row.level}`} data-testid={`load-total-${row.resource.id}`}>
                     <strong>{h(row.allocated)}</strong>/{h(row.available)} h
+                    {row.overtime > 0 && <span className="overtime-note" title={t('load.overtimeNote', { hours: h(row.overtime) })}> +{h(row.overtime)}</span>}
                   </td>
                 </tr>
               ))}

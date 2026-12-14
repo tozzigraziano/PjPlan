@@ -17,6 +17,7 @@ import { formatAddress, userLabel } from '../../lib/format';
 import { SECTION } from '../../lib/permissions';
 import { deadlineStatus, taskWindow } from '../../lib/progress';
 import { announceSlotResult } from '../../lib/slots';
+import { linkSummary } from '../../lib/taskLinks';
 import { useAsync } from '../../lib/useAsync';
 import { useAuthStore, useCan } from '../../stores/auth';
 import { resourceName, useLookup } from '../../stores/lookups';
@@ -27,6 +28,20 @@ import { TaskComments } from './TaskComments';
 import { TaskDialog } from './TaskDialog';
 
 const CLOSED_TASK = ['completed', 'cancelled'];
+
+function TaskLinkList({ tasks, projectId }: { tasks: Task[]; projectId: number }) {
+  if (tasks.length === 0) return <>—</>;
+  return (
+    <>
+      {tasks.map((item, index) => (
+        <span key={item.id}>
+          {index > 0 && ', '}
+          <Link to={`/projects/${projectId}/tasks/${item.id}`}>{item.name}</Link>
+        </span>
+      ))}
+    </>
+  );
+}
 
 export function TaskDetailPage() {
   const { t, lang } = useI18n();
@@ -139,6 +154,7 @@ export function TaskDetailPage() {
   };
 
   const location = t(`location.${task.location_type}`) + (address.data ? ` – ${address.data.label ?? ''} ${formatAddress(address.data)}` : '');
+  const linkedTasks = linkSummary(task, new Map(data.tasks.map((item) => [item.id, item])));
 
   return (
     <section>
@@ -250,6 +266,14 @@ export function TaskDetailPage() {
             </dd>
             <dt>{t('tasks.milestone')}</dt>
             <dd>{data.milestones.find((m) => m.id === task.linked_milestone_id)?.name ?? '—'}</dd>
+            <dt>{t('tasks.startLinkedTo')}</dt>
+            <dd data-testid="task-links-start">
+              <TaskLinkList tasks={linkedTasks.after} projectId={projectId} />
+            </dd>
+            <dt>{t('tasks.endLinkedTo')}</dt>
+            <dd data-testid="task-links-end">
+              <TaskLinkList tasks={linkedTasks.before} projectId={projectId} />
+            </dd>
             {task.annotation && (
               <>
                 <dt>{t('tasks.annotation')}</dt>
@@ -289,6 +313,7 @@ export function TaskDetailPage() {
                         <th>{t('slots.period')}</th>
                         <th className="col-num">{t('slots.hours')}</th>
                         <th className="col-num">{t('slots.loadPct')}</th>
+                        <th className="col-num">{t('slots.overtimeColumn')}</th>
                         <th>{t('slots.exceptions')}</th>
                         <th className="col-actions">{t('common.actions')}</th>
                       </tr>
@@ -302,6 +327,9 @@ export function TaskDetailPage() {
                           </td>
                           <td className="col-num">{formatHours(slot.allocated_hours, lang)} h</td>
                           <td className="col-num">{slot.load_pct}%</td>
+                          <td className="col-num" data-testid={`slot-overtime-cell-${slot.id}`}>
+                            {slot.overtime_hours_per_day > 0 ? t('slots.overtimeShort', { hours: formatHours(slot.overtime_hours_per_day, lang) }) : '—'}
+                          </td>
                           <td>
                             {[slot.allow_saturday && t('slots.saturdayShort'), slot.allow_sunday && t('slots.sundayShort'), slot.allow_holidays && t('slots.holidaysShort')]
                               .filter(Boolean)
@@ -405,6 +433,8 @@ export function TaskDetailPage() {
           onSaved={(updated) => {
             setTask(updated);
             setEditing(false);
+            // Il salvataggio può aver spostato le date di altri task collegati
+            void state.reload();
           }}
         />
       )}

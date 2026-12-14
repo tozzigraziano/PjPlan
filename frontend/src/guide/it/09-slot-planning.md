@@ -5,10 +5,21 @@
 Un **slot di assegnazione** impegna una risorsa su un task per un intervallo di date. Ha una risorsa, una data di inizio e di fine, le «Ore allocate», un «Carico %», le eccezioni per sabato/domenica/festivi e delle note. Un task può avere **più slot**, anche su risorse diverse e in periodi lontani.
 
 - I **giorni utili** di uno slot sono i giorni lavorativi della risorsa nell'intervallo, esclusi festività (salvo eccezione) e assenze approvate.
-- La **capacità** di un giorno è `(ore al giorno della risorsa − ore dei permessi approvati) × carico %`. La capacità dello slot è la somma dei suoi giorni utili.
+- La **capacità** di un giorno è `(ore al giorno della risorsa − ore dei permessi approvati) × carico %`, più l'eventuale **straordinario** dichiarato sullo slot ([Straordinario](#slot-planning-overtime)). La capacità dello slot è la somma dei suoi giorni utili.
 - Le ore dello slot si **distribuiscono sui giorni utili** in proporzione alla capacità di ciascun giorno. Se non indichi le ore, lo slot usa tutta la sua capacità.
 - Il «Carico %» (da 1 a 100) dice quanta parte della giornata della risorsa dedichi al task: con 50% e 8 h al giorno ogni giorno utile vale 4 h.
 - Le ore assegnate del task sono sempre la somma degli slot; creare, accorciare, spostare o eliminare uno slot aggiorna subito ore assegnate e non assegnate ([Task e modello orario](#tasks-hours-hours)).
+
+## Straordinario {#overtime}
+
+Se per rientrare nei tempi serve lavorare **oltre la capacità normale** della risorsa (di solito 8 ore al giorno), indica lo straordinario nello slot con il campo «Straordinario al giorno (h)» della finestra dello slot (da 0 a 24, a passi di 0,25; 0 = nessuno straordinario).
+
+- Lo straordinario è **per ogni giorno utile** dello slot e si **somma alla capacità normale** del giorno: con 8 h al giorno e «Straordinario al giorno (h)» = 2 ogni giorno utile vale 10 h, quindi uno slot di 5 giorni accetta fino a 50 «Ore allocate» invece di 40.
+- Vale solo nei giorni utili: non rende utilizzabile un'assenza, una festività o un giorno senza capacità normale. Non è scalato dal «Carico %».
+- Capacità normale più straordinario non possono superare **24 ore al giorno** (altrimenti l'errore `INVALID_OVERTIME`).
+- L'anteprima mostra "capacità normale … h + straordinario … h = … h". Nella pianificazione lo slot ha un'etichetta con le ore di straordinario al giorno (ad esempio "+2h") e il riepilogo della corsia indica le ore di straordinario dichiarate; il dettaglio del task e l'export degli slot (colonna `overtime_hours_per_day`) lo riportano.
+- Se togli o riduci lo straordinario senza indicare le ore, le ore dello slot si riscalano alla nuova capacità e quelle non più coperte tornano non assegnate sul task.
+- Nel calcolo dei sovraccarichi lo straordinario dichiarato dagli slot attivi in un giorno **si somma alla capacità della risorsa di quel giorno** ([Conflitti, avvisi ed errori bloccanti](#slot-planning-conflicts)): le 10 ore dell'esempio non sono un sovraccarico. Nella vista «Carico risorse» e nella dashboard le ore disponibili comprendono lo straordinario dichiarato.
 
 ## La pagina Pianificazione {#planner-page}
 
@@ -34,7 +45,7 @@ Gli slot sono barre colorate per progetto, con il nome del task e le ore. Filtri
 
 - **Sposta:** trascinalo su un altro giorno o su un'altra corsia (altra risorsa). Viene salvato subito e mantiene la durata in giorni di calendario.
 - **Ridimensiona:** trascina la maniglia sul bordo sinistro o destro. Il bordo opposto resta fermo.
-- **Modifica in dettaglio:** clicca sullo slot per aprire «Modifica slot» (risorsa, date, ore, carico, eccezioni, note); da lì puoi anche eliminarlo con «Elimina».
+- **Modifica in dettaglio:** clicca sullo slot per aprire «Modifica slot» (risorsa, date, ore, carico, straordinario, eccezioni, note); da lì puoi anche eliminarlo con «Elimina».
 - Se la modifica è rifiutata (errore bloccante) compare un messaggio e lo slot resta com'era, evidenziato.
 - Gli slot di task completati o annullati o di progetti chiusi non sono modificabili: il clic apre il task.
 
@@ -83,7 +94,8 @@ Quando salvi uno slot l'applicazione lo valuta e distingue due casi:
 | `NO_USABLE_DAYS` | Nell'intervallo non c'è nessun giorno lavorativo per la risorsa («Nessun giorno lavorativo utile nell'intervallo per questa risorsa.») | Allarga le date o attiva le eccezioni sabato/domenica/festivi |
 | `RESOURCE_UNAVAILABLE` | Tutti i giorni lavorativi dell'intervallo sono coperti da assenze o permessi approvati | Sposta lo slot o scegli un'altra risorsa |
 | `TRAVEL_BLOCKED` | Il task è «Presso il cliente» e la risorsa ha blocchi trasferte in alcuni giorni utili | Escludi quei giorni, scegli un'altra risorsa o cambia il luogo del task |
-| `CAPACITY_EXCEEDED` | Le ore indicate superano la capacità dello slot | Riduci le ore, allunga lo slot o alza il carico % |
+| `CAPACITY_EXCEEDED` | Le ore indicate superano la capacità dello slot (straordinario incluso) | Riduci le ore, allunga lo slot, alza il carico % o dichiara uno straordinario |
+| `INVALID_OVERTIME` | Capacità normale più straordinario superano 24 ore al giorno | Riduci lo straordinario |
 | `SLOT_RANGE_TOO_LONG` | Lo slot dura più di 3 anni | Dividi in più slot |
 | `INVALID_DATE_RANGE` | La data di inizio è dopo la data di fine | Correggi le date |
 
@@ -92,17 +104,18 @@ Quando salvi uno slot l'applicazione lo valuta e distingue due casi:
 | Codice | Cosa significa |
 | --- | --- |
 | `ABSENCE_OVERLAP` | Alcuni giorni dello slot sono esclusi perché la risorsa ha assenze approvate |
-| `SLOT_OVERLAP` | La risorsa ha già altri slot negli stessi giorni utili |
-| `RESOURCE_OVERLOAD` | In alcuni giorni il carico totale supera la disponibilità della risorsa |
+| `RESOURCE_OVERLOAD` | In alcuni giorni la **somma delle ore** degli slot della risorsa supera la sua capacità (ore al giorno meno permessi, più lo straordinario dichiarato dagli slot di quel giorno) |
 | `TASK_OVER_ALLOCATED` | Le ore assegnate superano le ore pianificate del task |
+
+**Sovrapposizione non è conflitto.** Due o più slot della stessa risorsa possono coprire gli stessi giorni senza alcun avviso, finché la somma delle ore di ogni giorno resta entro la capacità (ad esempio 4 h + 4 h su una giornata da 8 h). Avvisi, notifiche, evidenziazioni nella corsia e filtro «Solo conflitti» compaiono **solo quando la somma delle ore supera la capacità**.
 
 **Dove li vedi:**
 
 - Nell'**anteprima** della finestra dello slot, aggiornata mentre cambi i campi.
-- Dopo il salvataggio, un avviso «Slot salvato con avvisi» e gli slot coinvolti segnati con un punto esclamativo e un contorno tratteggiato nella corsia; il filtro «Solo conflitti» mostra solo quelli.
-- Nella vista «Avvisi» ([Avvisi](#advanced-views-alerts)) e, per sovrapposizioni e sovraccarichi, in una **notifica** al responsabile del task, al project manager e agli utenti collegati alla risorsa.
+- Dopo il salvataggio, un avviso «Slot salvato con avvisi» e gli slot coinvolti nel sovraccarico segnati con un punto esclamativo e un contorno tratteggiato nella corsia; il filtro «Solo conflitti» mostra solo quelli.
+- Nella vista «Avvisi» ([Avvisi](#advanced-views-alerts)) e, per i sovraccarichi, in una **notifica** al responsabile del task, al project manager e agli utenti collegati alla risorsa.
 
-**Come risolverli:** accorcia o sposta uno degli slot, riduci il «Carico %», assegna il lavoro a un'altra risorsa o ridistribuisci le ore.
+**Come risolverli:** accorcia o sposta uno degli slot, riduci il «Carico %», dichiara lo straordinario necessario, assegna il lavoro a un'altra risorsa o ridistribuisci le ore.
 
 ## Selezione multipla ed eliminazione {#multi-select}
 
@@ -119,4 +132,4 @@ La pianificazione si può usare senza il mouse:
 
 ## Dal dettaglio del task {#from-task}
 
-Puoi creare e modificare gli slot anche dalla pagina del task: sezione «Slot di assegnazione», pulsante «Nuovo slot» (stessa finestra con anteprima) e, per ogni riga, modifica ed elimina. Una tabella elenca risorsa, periodo, ore, carico ed eccezioni di ogni slot.
+Puoi creare e modificare gli slot anche dalla pagina del task: sezione «Slot di assegnazione», pulsante «Nuovo slot» (stessa finestra con anteprima) e, per ogni riga, modifica ed elimina. Una tabella elenca risorsa, periodo, ore, carico, straordinario ed eccezioni di ogni slot.

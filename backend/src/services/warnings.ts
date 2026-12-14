@@ -2,10 +2,10 @@
 import type { Task, TaskStatus } from '@prisma/client';
 import type { Env } from '../config/env';
 import {
-  EPSILON,
+  addSlotLoad,
   computeSlotDays,
-  distributeHours,
-  resourceDayCapacity,
+  overloadedDates,
+  type DayLoadEntry,
   type SlotParams,
 } from '../lib/capacity';
 import { addDays, daysBetweenInclusive, toDbDate, toISODate } from '../lib/dates';
@@ -29,6 +29,7 @@ const slotParams = (slot: {
   startDate: Date;
   endDate: Date;
   loadPct: number;
+  overtimeHoursPerDay: number;
   allowSaturday: boolean;
   allowSunday: boolean;
   allowHolidays: boolean;
@@ -37,6 +38,7 @@ const slotParams = (slot: {
   startDate: toISODate(slot.startDate),
   endDate: toISODate(slot.endDate),
   loadPct: slot.loadPct,
+  overtimeHoursPerDay: slot.overtimeHoursPerDay,
   allowSaturday: slot.allowSaturday,
   allowSunday: slot.allowSunday,
   allowHolidays: slot.allowHolidays,
@@ -96,7 +98,7 @@ export async function computeWarnings(db: Db, env: Pick<Env, 'DEFAULT_COUNTRY'>,
   for (const slot of slots) byResource.set(slot.resourceId, [...(byResource.get(slot.resourceId) ?? []), slot]);
 
   const slotConflicts: {
-    type: 'SLOT_OVERLAP' | 'RESOURCE_OVERLOAD';
+    type: 'RESOURCE_OVERLOAD';
     resource_id: number;
     resource_name: string;
     dates: string[];
@@ -120,13 +122,17 @@ export async function computeWarnings(db: Db, env: Pick<Env, 'DEFAULT_COUNTRY'>,
     if (!calendar) continue;
     const resourceName = `${resourceSlots[0].resource.firstName} ${resourceSlots[0].resource.lastName}`;
 
-    const loadByDate = new Map<string, { slotId: number; hours: number }[]>();
+    const loadByDate = new Map<string, DayLoadEntry[]>();
+    const slotsByDate = new Map<string, number[]>();
     for (const slot of resourceSlots) {
       const params = slotParams(slot);
       const slotDays = computeSlotDays(params, calendar);
-      for (const [date, hours] of distributeHours(slotDays, slot.allocatedHours)) {
-        if (date < from || date > to || hours <= EPSILON) continue;
-        loadByDate.set(date, [...(loadByDate.get(date) ?? []), { slotId: slot.id, hours }]);
+      const slotLoad = new Map<string, DayLoadEntry[]>();
+      addSlotLoad(slotLoad, slotDays, slot.allocatedHours);
+      for (const [date, entries] of slotLoad) {
+        if (date < from || date > to) continue;
+        loadByDate.set(date, [...(loadByDate.get(date) ?? []), ...entries]);
+        slotsByDate.set(date, [...(slotsByDate.get(date) ?? []), slot.id]);
       }
       if (slot.task.locationType === 'cliente') {
         const blocked = slotDays
@@ -145,27 +151,17 @@ export async function computeWarnings(db: Db, env: Pick<Env, 'DEFAULT_COUNTRY'>,
       }
     }
 
-    const overlapDates: string[] = [];
-    const overloadDates: string[] = [];
-    const overlapSlots = new Set<number>();
-    const overloadSlots = new Set<number>();
-    for (const [date, entries] of [...loadByDate].sort(([a], [b]) => (a < b ? -1 : 1))) {
-      if (entries.length >= 2) {
-        overlapDates.push(date);
-        entries.forEach((e) => overlapSlots.add(e.slotId));
-      }
-      const total = entries.reduce((sum, e) => sum + e.hours, 0);
-      if (total > resourceDayCapacity(calendar, date) + EPSILON) {
-        overloadDates.push(date);
-        entries.forEach((e) => overloadSlots.add(e.slotId));
-      }
-    }
-    const base = { resource_id: resourceId, resource_name: resourceName };
-    if (overlapDates.length > 0) {
-      slotConflicts.push({ type: 'SLOT_OVERLAP', ...base, dates: overlapDates, slot_ids: [...overlapSlots].sort((a, b) => a - b) });
-    }
+    // Solo il superamento della capacità (straordinario dichiarato incluso) è un conflitto: la sovrapposizione no
+    const overloadDates = overloadedDates(calendar, loadByDate);
     if (overloadDates.length > 0) {
-      slotConflicts.push({ type: 'RESOURCE_OVERLOAD', ...base, dates: overloadDates, slot_ids: [...overloadSlots].sort((a, b) => a - b) });
+      const overloadSlots = new Set(overloadDates.flatMap((date) => slotsByDate.get(date) ?? []));
+      slotConflicts.push({
+        type: 'RESOURCE_OVERLOAD',
+        resource_id: resourceId,
+        resource_name: resourceName,
+        dates: overloadDates,
+        slot_ids: [...overloadSlots].sort((a, b) => a - b),
+      });
     }
   }
 

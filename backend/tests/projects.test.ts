@@ -78,9 +78,9 @@ describe('project hierarchy Client → Project → Revision → Task', () => {
     const project = await request(app)
       .post('/api/v1/projects')
       .set(auth)
-      .send({ name: 'Linea 1', client_id: client.body.data.id, code: 'P-01', start_date: '2027-01-10' });
+      .send({ name: 'Linea 1', client_id: client.body.data.id, code: 'P-01' });
     expect(project.status).toBe(201);
-    expect(project.body.data).toMatchObject({ status: 'open', planned_hours: 0, start_date: '2027-01-10' });
+    expect(project.body.data).toMatchObject({ status: 'open', planned_hours: 0, start_date: null, end_date: null });
     const projectUrl = `/api/v1/projects/${project.body.data.id}`;
 
     const revision = await request(app).post(`${projectUrl}/revisions`).set(auth).send({ code: 'A', title: 'Prima' });
@@ -113,7 +113,13 @@ describe('project hierarchy Client → Project → Revision → Task', () => {
     await prisma.task.update({ where: { id: t2.body.data.id }, data: { loggedHours: 5, remainingHours: 15 } });
 
     const fetched = await request(app).get(projectUrl).set(auth);
-    expect(fetched.body.data).toMatchObject({ planned_hours: 50.5, logged_hours: 5, remaining_hours: 45.5 });
+    expect(fetched.body.data).toMatchObject({
+      planned_hours: 50.5,
+      logged_hours: 5,
+      remaining_hours: 45.5,
+      start_date: '2027-01-11',
+      end_date: '2027-02-01',
+    });
     const list = await request(app).get('/api/v1/projects').query({ client_id: client.body.data.id }).set(auth);
     expect(list.body.data).toEqual([expect.objectContaining({ id: project.body.data.id, planned_hours: 50.5 })]);
 
@@ -148,13 +154,15 @@ describe('project hierarchy Client → Project → Revision → Task', () => {
 
     expect((await post({ start_date: '2027-02-10', due_date: '2027-02-01' })).body.error.code).toBe('INVALID_DATE_RANGE');
     expect((await post({ time_slot_start: '14:00', time_slot_end: '09:00' })).body.error.code).toBe('INVALID_TIME_RANGE');
-    expect((await post({ start_linked_to: foreign.id })).body.error.code).toBe('INVALID_TASK_LINK');
+    expect((await post({ start_linked_to_ids: [foreign.id] })).body.error.code).toBe('INVALID_TASK_LINK');
     expect((await post({ start_date: '2027-02-30' })).status).toBe(400);
     expect((await post({ logged_hours: 3 })).status).toBe(400);
 
     const own = await post({});
-    expect((await post({ end_linked_to: own.body.data.id })).status).toBe(201);
-    const self = await request(app).put(`/api/v1/tasks/${own.body.data.id}`).set(auth).send({ start_linked_to: own.body.data.id });
+    const linked = await post({ end_linked_to_ids: [own.body.data.id] });
+    expect(linked.status).toBe(201);
+    expect(linked.body.data.end_linked_to_ids).toEqual([own.body.data.id]);
+    const self = await request(app).put(`/api/v1/tasks/${own.body.data.id}`).set(auth).send({ start_linked_to_ids: [own.body.data.id] });
     expect(self.status).toBe(422);
     expect(self.body.error.code).toBe('INVALID_TASK_LINK');
     expect((await request(app).get('/api/v1/projects/999/tasks').set(auth)).status).toBe(404);
@@ -246,7 +254,7 @@ describe('templates', () => {
     const applied = await request(app)
       .post(`/api/v1/templates/${templateId}/apply`)
       .set(auth)
-      .send({ name: 'Linea ACME', client_id: client.id, start_date: '2027-03-01' });
+      .send({ name: 'Linea ACME', client_id: client.id, base_date: '2027-03-01' });
     expect(applied.status).toBe(201);
     expect(applied.body.data).toMatchObject({ name: 'Linea ACME', client_id: client.id, planned_hours: 40, status: 'open' });
 

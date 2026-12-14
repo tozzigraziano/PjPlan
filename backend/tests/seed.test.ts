@@ -47,7 +47,7 @@ describe('seed', () => {
     const before = await prisma.user.findUniqueOrThrow({ where: { email: 'seed.admin@test.local' } });
 
     const second = await seedDatabase(prisma, { ...options, adminPassword: 'Different-pass-1' });
-    expect(second).toEqual({ adminCreated: false, permissionsCreated: 0 });
+    expect(second).toEqual({ adminCreated: false, permissionsCreated: 0, taskLinksMigrated: 0 });
 
     expect(await prisma.user.count()).toBe(1);
     const after = await prisma.user.findUniqueOrThrow({ where: { email: 'seed.admin@test.local' } });

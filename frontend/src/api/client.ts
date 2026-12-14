@@ -48,12 +48,16 @@ export function toApiError(error: unknown): ApiError {
 const AUTH_ENDPOINTS = ['/auth/login', '/auth/refresh', '/auth/logout'];
 const isAuthEndpoint = (url: string | undefined) => AUTH_ENDPOINTS.some((path) => url?.endsWith(path));
 
+export type ApiMutationMethod = 'post' | 'put' | 'delete';
+
 export interface ApiClientOptions {
   baseURL: string;
   getAccessToken: () => string | null;
   setAccessToken: (token: string) => void;
   /** Chiamata quando il refresh fallisce: la sessione è terminata (logout forzato). */
   onAuthFailure: () => void;
+  /** Chiamata dopo ogni scrittura (POST/PUT/DELETE) andata a buon fine. */
+  onMutation?: (method: ApiMutationMethod, url: string) => void;
   adapter?: AxiosAdapter;
 }
 
@@ -123,12 +127,19 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     return response.data.data as T;
   };
 
+  // Le scritture riuscite sono notificate (es. per invalidare le cache condivise delle viste)
+  const mutate = async <T>(method: ApiMutationMethod, url: string, promise: Promise<{ data: Envelope<T> }>): Promise<T> => {
+    const result = await unwrap<T>(promise);
+    options.onMutation?.(method, url);
+    return result;
+  };
+
   return {
     http,
     refresh,
     get: <T>(url: string, params?: Record<string, unknown>) => unwrap<T>(http.get(url, { params })),
-    post: <T>(url: string, body?: unknown) => unwrap<T>(http.post(url, body ?? {})),
-    put: <T>(url: string, body?: unknown) => unwrap<T>(http.put(url, body ?? {})),
-    del: <T>(url: string) => unwrap<T>(http.delete(url)),
+    post: <T>(url: string, body?: unknown) => mutate<T>('post', url, http.post(url, body ?? {})),
+    put: <T>(url: string, body?: unknown) => mutate<T>('put', url, http.put(url, body ?? {})),
+    del: <T>(url: string) => mutate<T>('delete', url, http.delete(url)),
   };
 }

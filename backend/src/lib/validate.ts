@@ -20,6 +20,8 @@ export const sortOrderSchema = z.number().int().min(-1_000_000).max(1_000_000);
 /** Ore allocate in uno slot (> 0) e percentuale di carico della risorsa sullo slot (1-100). */
 export const allocatedHoursSchema = z.number().finite().gt(0).max(100_000);
 export const loadPctSchema = z.number().int().min(1).max(100);
+/** Straordinario dichiarato per giorno utile di uno slot (0-24 h; il limite sulla capacità del giorno è nella valutazione). */
+export const overtimeHoursSchema = z.number().finite().min(0).max(24);
 export const latSchema = z.number().min(-90).max(90).nullable();
 export const lngSchema = z.number().min(-180).max(180).nullable();
 export const countryCodeSchema = z

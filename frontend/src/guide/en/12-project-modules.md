@@ -32,11 +32,25 @@ If the task already exists use «Link existing task» (only tasks of the same pr
 
 «Attachments» tab (and «Notes and attached documents» section in the task page for the task's attachments).
 
-> **Attachments are links only.** The application **does not upload or store files**: it records a title, the file name and a **link or path** (an http(s) URL or a network or local path such as `\\server\cartella\file.pdf`). http(s) links are clickable; network or local paths are shown as text, to be copied and opened with your own system.
+An attachment can be of two kinds:
 
-1. «New attachment»: «Title», «File name», «Link or path» and notes.
+- **File kept by the server.** Press «Choose file…» and select a file from your computer: it is **uploaded** and kept in a dedicated folder on the server (maximum size 25 MB by default, changeable by whoever runs the server). The list shows «File kept on the server» with a «Download» button: downloading requires being signed in and having read permission on attachments.
+- **Link or path.** Type, in the «Link or path» field, an http(s) URL or a network or local path such as `\\server\cartella\file.pdf`. http(s) links are clickable; network or local paths are shown as text, to be copied and opened with your own system.
+
+> **Why «Choose file…» uploads the file.** For security a browser never reveals the real path of a file picked from the computer: the only way to use it is to upload it to the server. A file chosen with the picker is therefore **always** kept in the dedicated folder, whatever the attachment setting is.
+
+What happens to a **path typed by hand** depends on the setting chosen by the administrator in «Application settings» ([Application settings](#admin-data-settings)):
+
+- «Keep the file at the specified path (only the link is saved)» (default): the path stays a plain reference and the file is not touched.
+- «Copy the file into the dedicated folder and update the path»: if the path is local and inside one of the folders allowed by the administrator, the server **copies the file** into the dedicated folder and **updates the path** to that of the copy. http(s) URLs are never copied and a path outside the allowed folders stays a plain link. If the file named inside an allowed folder does not exist or exceeds the size limit, an error appears and nothing is saved.
+
+The attachment dialog always tells you what will happen, for instance «The file will be uploaded and kept by the server in the dedicated folder.» or «Only the link or path will be saved: the file is not copied.».
+
+1. «New attachment»: «Title», «File name», «Link or path» or «Choose file…», and notes. When a file is chosen the typed path is not used.
 2. With «Level» you choose whether the attachment belongs to the project or to one of its tasks.
 3. The list also shows who entered it.
+4. When editing, choosing another file or changing the path **replaces** the previously stored file (or **deletes** it, if the new value is a plain link); if you do not touch the path the file stays. Deleting the attachment, the task or the project also deletes the stored file.
+5. Stored files are **not part** of the JSON Import/Export ([JSON Import/Export](#admin-data)): an imported attachment keeps its title, file name and notes, but without the file.
 
 ## Meeting minutes {#meetings}
 

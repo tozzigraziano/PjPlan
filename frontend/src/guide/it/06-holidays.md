@@ -16,7 +16,7 @@ L'amministratore (o chi ha i permessi sulla sezione Festività) aggiunge con «N
 
 - «Data» e «Nome» sono obbligatori.
 - «Paese»: vuoto significa che la festività vale per qualsiasi paese predefinito; con un codice vale solo quando coincide con il paese predefinito.
-- «Sede»: se indicata, la festività vale solo per i task di quella sede; vuoto = «Tutte le sedi».
+- «Sede»: se indicata, la festività vale solo per i task di quella sede (quelli a cui una sede è già associata da dati precedenti: il modulo del task non permette più di sceglierla); vuoto = «Tutte le sedi».
 
 ## Come incidono sulla pianificazione {#effects}
 

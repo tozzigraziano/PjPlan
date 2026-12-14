@@ -195,7 +195,7 @@ describe('allocation slots: working days, holidays and availability', () => {
       .set(auth)
       .send({ resource_id: resource.id, start_date: '2027-03-03', end_date: '2027-03-05', allocated_hours: 12 });
     expect(second.status).toBe(201);
-    expect(codes(second.body.data.warnings)).toEqual(['SLOT_OVERLAP', 'RESOURCE_OVERLOAD', 'TASK_OVER_ALLOCATED']);
+    expect(codes(second.body.data.warnings)).toEqual(['RESOURCE_OVERLOAD', 'TASK_OVER_ALLOCATED']);
     expect(second.body.data.warnings[0].slot_ids).toEqual([first.body.data.slot.id]);
     expect(second.body.data.task).toMatchObject({ allocated_hours: 12, unallocated_hours: 0 });
 
@@ -205,7 +205,90 @@ describe('allocation slots: working days, holidays and availability', () => {
       .send({ resource_id: resource.id, start_date: '2027-03-01', end_date: '2027-03-05', exclude_slot_id: first.body.data.slot.id });
     expect(preview.status).toBe(200);
     expect(preview.body.data).toMatchObject({ allocated_hours: 40, capacity_hours: 40, errors: [] });
-    expect(codes(preview.body.data.warnings)).toEqual(['SLOT_OVERLAP', 'RESOURCE_OVERLOAD']);
+    expect(codes(preview.body.data.warnings)).toEqual(['RESOURCE_OVERLOAD']);
+  });
+
+  it('does not warn nor notify when slots overlap within the resource capacity', async () => {
+    const { resource, project, auth, slotsUrl } = await fixture();
+    const other = await prisma.task.create({ data: { projectId: project.id, name: 'Collaudo', plannedHours: 20 } });
+    await request(app)
+      .post(slotsUrl)
+      .set(auth)
+      .send({ resource_id: resource.id, start_date: '2027-03-01', end_date: '2027-03-05', allocated_hours: 20 });
+    const second = await request(app)
+      .post(`/api/v1/tasks/${other.id}/slots`)
+      .set(auth)
+      .send({ resource_id: resource.id, start_date: '2027-03-01', end_date: '2027-03-05', allocated_hours: 20 });
+    expect(second.status).toBe(201);
+    expect(second.body.data.warnings).toEqual([]);
+    expect(await prisma.notification.count({ where: { type: 'assignment_conflict' } })).toBe(0);
+
+    const warnings = await request(app).get('/api/v1/utils/warnings?from=2027-03-01&days=14').set(auth);
+    expect(warnings.body.data.slot_conflicts).toEqual([]);
+
+    // un'ora in più al giorno (somma 9 > 8) è invece un sovraccarico notificato
+    const third = await request(app)
+      .post(`/api/v1/tasks/${other.id}/slots`)
+      .set(auth)
+      .send({ resource_id: resource.id, start_date: '2027-03-01', end_date: '2027-03-01', allocated_hours: 1 });
+    expect(codes(third.body.data.warnings)).toContain('RESOURCE_OVERLOAD');
+  });
+
+  it('allocates overtime on a slot, raising its capacity and the overload threshold of the resource', async () => {
+    const { resource, project, auth, slotsUrl } = await fixture();
+    const noOvertime = await request(app)
+      .post(slotsUrl)
+      .set(auth)
+      .send({ resource_id: resource.id, start_date: '2027-03-01', end_date: '2027-03-05', allocated_hours: 50 });
+    expect(noOvertime.status).toBe(422);
+    expect(noOvertime.body.error.code).toBe('CAPACITY_EXCEEDED');
+
+    const created = await request(app).post(slotsUrl).set(auth).send({
+      resource_id: resource.id,
+      start_date: '2027-03-01',
+      end_date: '2027-03-05',
+      allocated_hours: 50,
+      overtime_hours_per_day: 2,
+    });
+    expect(created.status).toBe(201);
+    expect(created.body.data).toMatchObject({
+      slot: { allocated_hours: 50, overtime_hours_per_day: 2 },
+      usable_days: 5,
+      capacity_hours: 50,
+      normal_capacity_hours: 40,
+      overtime_hours: 10,
+      warnings: [],
+    });
+    const slotId = created.body.data.slot.id as number;
+
+    // 10 h/giorno = 8 normali + 2 di straordinario dichiarato: nessun sovraccarico
+    const warnings = await request(app).get('/api/v1/utils/warnings?from=2027-03-01&days=14').set(auth);
+    expect(warnings.body.data.slot_conflicts).toEqual([]);
+
+    // accorciando lo slot le ore si riscalano mantenendo il rapporto ore/capacità (10 h per giorno utile)
+    const shortened = await request(app).put(`${slotsUrl}/${slotId}`).set(auth).send({ end_date: '2027-03-03' });
+    expect(shortened.body.data.slot.allocated_hours).toBe(30);
+    // togliere lo straordinario riscala le ore alla capacità normale (8 h per giorno utile)
+    const removed = await request(app).put(`${slotsUrl}/${slotId}`).set(auth).send({ overtime_hours_per_day: 0 });
+    expect(removed.body.data.slot).toMatchObject({ overtime_hours_per_day: 0, allocated_hours: 24 });
+
+    // lo straordinario è limitato: capacità normale + straordinario <= 24 ore al giorno
+    const tooMuch = await request(app).put(`${slotsUrl}/${slotId}`).set(auth).send({ overtime_hours_per_day: 17 });
+    expect(tooMuch.status).toBe(422);
+    expect(tooMuch.body.error.code).toBe('INVALID_OVERTIME');
+    expect((await request(app).put(`${slotsUrl}/${slotId}`).set(auth).send({ overtime_hours_per_day: -1 })).status).toBe(400);
+
+    const other = await prisma.task.create({ data: { projectId: project.id, name: 'Collaudo', plannedHours: 20 } });
+    const preview = await request(app).post('/api/v1/utils/check-conflicts').set(auth).send({
+      resource_id: resource.id,
+      start_date: '2027-03-01',
+      end_date: '2027-03-03',
+      allocated_hours: 30,
+      overtime_hours_per_day: 2,
+      task_id: other.id,
+      exclude_slot_id: slotId,
+    });
+    expect(preview.body.data).toMatchObject({ capacity_hours: 30, normal_capacity_hours: 24, overtime_hours: 6, errors: [] });
   });
 
   it('refuses new or changed slots on completed tasks but still allows freeing the calendar', async () => {

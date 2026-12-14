@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { projectsApi, tasksApi, templatesApi } from '../../api/endpoints';
+import { projectsApi, tasksApi, templatesApi, utilsApi } from '../../api/endpoints';
 import type { Milestone, Project, Revision, Task, TemplateMilestone, TemplateTask } from '../../api/types';
 import { confirmDialog, promptDialog } from '../../lib/confirm';
 import { Icon } from '../../components/Icon';
@@ -27,11 +27,14 @@ import { userLabel } from '../../lib/format';
 import { SECTION } from '../../lib/permissions';
 import { resolveProjectTab, visibleProjectTabs } from '../../lib/projectTabs';
 import { deadlineStatus } from '../../lib/progress';
+import { conflictNames, hasLinks, linkSummary, recalcOutcome, type LinkSummary } from '../../lib/taskLinks';
 import { mapLimit, useAsync } from '../../lib/useAsync';
 import { useAuthStore, useCan } from '../../stores/auth';
 import { useLookup } from '../../stores/lookups';
 import { toast } from '../../stores/toast';
+import { CopyProjectDialog } from './CopyProjectDialog';
 import { ProjectDialog } from './ProjectDialog';
+import { ProjectResourcesPanel } from './ProjectResourcesPanel';
 import { AttachmentsPanel } from './tabs/AttachmentsTab';
 import { CommentsTab } from './tabs/CommentsTab';
 import { InterventionsTab } from './tabs/InterventionsTab';
@@ -165,6 +168,7 @@ interface TaskRowProps {
   projectId: number;
   editable: boolean;
   owner: string;
+  links: LinkSummary;
   first: boolean;
   last: boolean;
   onMove: (direction: -1 | 1) => void;
@@ -173,11 +177,12 @@ interface TaskRowProps {
   onDelete: () => void;
 }
 
-function TaskRow({ task, projectId, editable, owner, first, last, onMove, onEdit, onCopy, onDelete }: TaskRowProps) {
+function TaskRow({ task, projectId, editable, owner, links, first, last, onMove, onEdit, onCopy, onDelete }: TaskRowProps) {
   const { t, lang } = useI18n();
   const canUpdate = useCan(SECTION.tasks, 'update') && editable;
   const canCreate = useCan(SECTION.tasks, 'create') && editable;
   const canDelete = useCan(SECTION.tasks, 'delete') && editable;
+  const names = (tasks: Task[]) => tasks.map((item) => item.name).join(', ');
   return (
     <li className="task-row" data-testid={`task-row-${task.id}`}>
       <div className="task-row-main">
@@ -200,6 +205,13 @@ function TaskRow({ task, projectId, editable, owner, first, last, onMove, onEdit
             {task.completion_pct}% · {t('tasks.remainingShort', { hours: formatHours(task.remaining_hours, lang) })}
           </span>
         </div>
+        {(links.after.length > 0 || links.before.length > 0) && (
+          <div className="task-meta text-muted text-small" data-testid={`task-links-${task.id}`}>
+            <Icon name="link" size={12} />
+            {links.after.length > 0 && <span>{t('tasks.linksAfter', { tasks: names(links.after) })}</span>}
+            {links.before.length > 0 && <span>{t('tasks.linksBefore', { tasks: names(links.before) })}</span>}
+          </div>
+        )}
       </div>
       <div className="task-row-bars">
         <TaskBars task={task} compact />
@@ -270,8 +282,13 @@ export function ProjectDetailPage() {
   const me = useAuthStore((s) => s.user);
   const canUpdateProject = useCan(SECTION.projects, 'update');
   const canDeleteProject = useCan(SECTION.projects, 'delete');
+  const canCreateProject = useCan(SECTION.projects, 'create');
+  const canReadResources = useCan(SECTION.resources);
+  const canReadTimeLogs = useCan(SECTION.timeLogs);
+  const canReadSlots = useCan(SECTION.allocationSlots);
   const canCreateTemplate = useCan(SECTION.templates, 'create');
   const canCreateTask = useCan(SECTION.tasks, 'create');
+  const canUpdateTask = useCan(SECTION.tasks, 'update');
   const canCreateRevision = useCan(SECTION.revisions, 'create');
   const canUpdateRevision = useCan(SECTION.revisions, 'update');
   const canDeleteRevision = useCan(SECTION.revisions, 'delete');
@@ -279,6 +296,7 @@ export function ProjectDetailPage() {
   const canUpdateMilestone = useCan(SECTION.milestones, 'update');
   const canDeleteMilestone = useCan(SECTION.milestones, 'delete');
   const [editingProject, setEditingProject] = useState(false);
+  const [copyingProject, setCopyingProject] = useState(false);
   const [taskDialog, setTaskDialog] = useState<{ task: Task | null; revisionId: number | null } | null>(null);
   const [revisionDialog, setRevisionDialog] = useState<Revision | 'new' | null>(null);
   const [milestoneDialog, setMilestoneDialog] = useState<Milestone | 'new' | null>(null);
@@ -305,6 +323,16 @@ export function ProjectDetailPage() {
     patch({ tasks: (tasks.some((item) => item.id === task.id) ? tasks.map((item) => (item.id === task.id ? task : item)) : [...tasks, task]).sort(byOrder) });
     void refreshProject();
   };
+  // Salvare un task con collegamenti può spostare le date di altri task: si ricarica l'elenco
+  const refreshTasks = async () => {
+    try {
+      patch({ tasks: (await projectsApi.tasks(projectId)).sort(byOrder) });
+    } catch {
+      // il dato resta quello precedente
+    }
+  };
+
+  const tasksById = useMemo(() => new Map((data?.tasks ?? []).map((item) => [item.id, item] as const)), [data?.tasks]);
 
   const groups = useMemo(() => {
     if (!data) return [];
@@ -390,7 +418,23 @@ export function ProjectDetailPage() {
       await tasksApi.remove(task.id);
       patch({ tasks: data.tasks.filter((item) => item.id !== task.id) });
       void refreshProject();
+      void refreshTasks();
       toast.success(t('common.deleted'));
+    } catch (error) {
+      fail(error);
+    }
+  };
+
+  const recalculateDates = async () => {
+    try {
+      const result = await utilsApi.calculateDates({ project_id: project.id });
+      const byId = new Map(data.tasks.map((item) => [item.id, item]));
+      const outcome = recalcOutcome(result);
+      if (outcome === 'skipped') toast.warning(t('tasks.recalcSkipped'));
+      else if (outcome === 'unchanged') toast.info(t('tasks.recalcNone'));
+      else toast.success(t('tasks.recalcDone', { count: result.changed.length }));
+      if (result.conflicts.length > 0) toast.warning(t('tasks.recalcConflicts', { tasks: conflictNames(result.conflicts, byId).join(', ') }));
+      await refreshTasks();
     } catch (error) {
       fail(error);
     }
@@ -417,6 +461,7 @@ export function ProjectDetailPage() {
     try {
       await projectsApi.removeMilestone(project.id, milestone.id);
       patch({ milestones: data.milestones.filter((item) => item.id !== milestone.id) });
+      void refreshProject();
       toast.success(t('common.deleted'));
     } catch (error) {
       fail(error);
@@ -430,6 +475,11 @@ export function ProjectDetailPage() {
           <>
             {project.code && <span className="text-muted">{project.code} · </span>}
             {project.name} <ProjectStatusBadge status={project.status} />
+            {project.client_code && (
+              <span className="badge badge-neutral" data-testid="project-client-code" title={t('projects.clientCode')}>
+                {t('projects.clientCode')}: {project.client_code}
+              </span>
+            )}
           </>
         }
         subtitle={project.description ?? undefined}
@@ -438,6 +488,11 @@ export function ProjectDetailPage() {
             {open && canUpdateProject && (
               <button type="button" className="btn" onClick={() => setEditingProject(true)}>
                 <Icon name="edit" /> {t('common.edit')}
+              </button>
+            )}
+            {canCreateProject && (
+              <button type="button" className="btn" onClick={() => setCopyingProject(true)} data-testid="project-copy">
+                <Icon name="copy" /> {t('projects.copy')}
               </button>
             )}
             {open && canCreateTemplate && canReadTasks && (
@@ -492,8 +547,10 @@ export function ProjectDetailPage() {
           <span className="stat-value">{formatHours(project.remaining_hours, lang)} h</span>
         </div>
         <div className="stat">
-          <span className="stat-label">{t('projects.period')}</span>
-          <span className="stat-value">
+          <span className="stat-label" title={t('projects.datesDerivedHint')}>
+            {t('projects.period')}
+          </span>
+          <span className="stat-value" data-testid="project-period" title={t('projects.datesDerivedHint')}>
             {formatDate(project.start_date, lang)} → {formatDate(project.end_date, lang)}
           </span>
         </div>
@@ -539,11 +596,18 @@ export function ProjectDetailPage() {
         <div className="panel">
           <div className="panel-header">
             <h2>{t('tasks.title')}</h2>
-            {open && canCreateTask && (
-              <button type="button" className="btn btn-primary btn-sm" onClick={() => setTaskDialog({ task: null, revisionId: null })}>
-                <Icon name="plus" /> {t('tasks.new')}
-              </button>
-            )}
+            <div className="row-actions">
+              {open && canUpdateTask && data.tasks.some(hasLinks) && (
+                <button type="button" className="btn btn-sm" onClick={() => void recalculateDates()} title={t('tasks.recalcDatesHint')}>
+                  <Icon name="refresh" /> {t('tasks.recalcDates')}
+                </button>
+              )}
+              {open && canCreateTask && (
+                <button type="button" className="btn btn-primary btn-sm" onClick={() => setTaskDialog({ task: null, revisionId: null })}>
+                  <Icon name="plus" /> {t('tasks.new')}
+                </button>
+              )}
+            </div>
           </div>
           {data.tasks.length === 0 && <EmptyState>{t('tasks.empty')}</EmptyState>}
           {groups
@@ -576,6 +640,7 @@ export function ProjectDetailPage() {
                         projectId={project.id}
                         editable={open}
                         owner={userLabel(task.task_owner_id, users, me)}
+                        links={linkSummary(task, tasksById)}
                         first={index === 0}
                         last={index === group.tasks.length - 1}
                         onMove={(direction) => void moveTask(group.tasks, task, direction)}
@@ -590,6 +655,8 @@ export function ProjectDetailPage() {
             ))}
         </div>
       )}
+
+      {canReadResources && (canReadTimeLogs || canReadSlots) && <ProjectResourcesPanel project={project} />}
 
       <div className="detail-grid">
         {canReadRevisions && (
@@ -685,6 +752,16 @@ export function ProjectDetailPage() {
           }}
         />
       )}
+      {copyingProject && (
+        <CopyProjectDialog
+          project={project}
+          onClose={() => setCopyingProject(false)}
+          onCopied={(copy) => {
+            setCopyingProject(false);
+            navigate(`/projects/${copy.id}`);
+          }}
+        />
+      )}
       {taskDialog && (
         <TaskDialog
           project={project}
@@ -696,6 +773,7 @@ export function ProjectDetailPage() {
           onClose={() => setTaskDialog(null)}
           onSaved={(task) => {
             upsertTask(task);
+            void refreshTasks();
             setTaskDialog(null);
           }}
         />
@@ -725,6 +803,7 @@ export function ProjectDetailPage() {
               ? data.milestones.map((item) => (item.id === milestone.id ? milestone : item))
               : [...data.milestones, milestone];
             patch({ milestones: list.sort((a, b) => a.date.localeCompare(b.date)) });
+            void refreshProject();
             setMilestoneDialog(null);
           }}
         />

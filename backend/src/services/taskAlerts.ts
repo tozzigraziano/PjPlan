@@ -31,10 +31,11 @@ export async function overPlannedNotifications(
 }
 
 /** Codici degli avvisi di valutazione slot che meritano una notifica (non bloccanti). */
-const CONFLICT_CODES = new Set(['SLOT_OVERLAP', 'RESOURCE_OVERLOAD']);
+const CONFLICT_CODES = new Set(['RESOURCE_OVERLOAD']);
 
 /**
- * Notifica "conflitto di assegnazione" dopo il salvataggio di uno slot con SLOT_OVERLAP/RESOURCE_OVERLOAD:
+ * Notifica "conflitto di assegnazione" dopo il salvataggio di uno slot con RESOURCE_OVERLOAD (somma delle ore
+ * oltre la capacità, straordinario incluso; la semplice sovrapposizione non notifica):
  * destinatari il responsabile del task, il project manager e gli utenti collegati alla risorsa assegnata.
  */
 export async function slotConflictNotifications(

@@ -13,7 +13,7 @@ Le risorse sono le persone (o i mezzi) a cui si assegna il lavoro. La pagina «A
 
 1. Premi «Nuova risorsa».
 2. Compila «Nome» e «Cognome» e scegli il «Tipo risorsa». Se l'elenco è vuoto, o un tipo è contrassegnato «non autorizzato», chiedi all'amministratore ([Tipi risorsa](#roles-permissions-resource-types)).
-3. Facoltativi: «Ruolo / competenza» e «Reparto» (etichette descrittive, usate anche per filtrare), colore e icona.
+3. Facoltativi: «Ruolo / competenza» e «Reparto» (etichette descrittive, usate anche per filtrare), colore e icona. L'«Email» della risorsa è facoltativa: se la indichi diventa il destinatario di «Prepara email» dalla scheda della risorsa (si aggiunge agli utenti collegati alla risorsa, senza doppioni; vedi [Email con l'HTML negli appunti](#reports-exports-email)) e compare nella scheda.
 4. Imposta le «Ore al giorno» (da 0,5 a 24) e i «Giorni lavorativi» con il selettore dei giorni: di default dal lunedì al venerdì.
 5. Con «Nascondi nella pianificazione» la risorsa non appare nelle viste di pianificazione.
 

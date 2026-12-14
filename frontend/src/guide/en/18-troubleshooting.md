@@ -20,7 +20,7 @@
 
 **The slot is rejected.** Read the message: it is one of the blocking codes in [Conflicts, warnings and errors](#slot-planning-conflicts) (no usable days, resource absent, travel block, hours beyond capacity).
 
-**The slot is saved but marked with an exclamation mark.** It is a warning, not an error: there are overlaps, overload, days excluded because of absences or hours beyond plan. Move or shorten one of the slots, or reduce the «Load %».
+**The slot is saved but marked with an exclamation mark.** It is a warning, not an error: on some days the sum of the resource's hours exceeds its capacity, or there are days excluded because of absences or hours beyond plan. Move or shorten one of the slots, reduce the «Load %» or declare overtime on the slot. Overlapping slots whose sum stays within capacity raise no warning at all.
 
 **After shortening a slot the hours "disappeared".** They went back to **unallocated** on the task: you find them in the three bars and in the «Tasks to allocate» panel ([Interruptions](#interruptions)). Logged hours do not change.
 
@@ -38,13 +38,17 @@
 
 **I cannot edit a project.** If the banner «Closed project: contents are read-only.» appears, reopen it with «Reopen project».
 
-**An attachment does not open.** Attachments are links only: if the value is not an http(s) URL it is shown as text (for example a network path) and has to be opened outside the application. There is no file upload.
+**An attachment does not open.** If it is a «File kept on the server» use «Download»; if «The stored file is no longer available on the server.» appears, the file was removed from the server (or the attachment comes from a JSON import, which does not include files): upload it again with «Choose file…». If instead it is a plain link and the value is not an http(s) URL, it is shown as text (for example a network path) and has to be opened outside the application.
+
+**I cannot upload a file.** If «The file exceeds the maximum allowed size.» appears, the file is over the server limit (25 MB by default, changeable by the administrator). If «The dedicated folder cannot be created or is not writable.» appears, ask the administrator to check the «Dedicated folder for files» in «Application settings».
+
+**The path I typed was not copied.** Copying only happens with «Copy the file into the dedicated folder and update the path» on, for local paths inside the «Folders files may be copied from»; http(s) URLs and paths outside those folders stay links. If the file inside an allowed folder does not exist, «The file does not exist, is not a regular file or is not reachable from the allowed folders.» appears.
 
 **I cannot find a project tab.** Each tab appears only with read permission on its section; «Report» also requires export permission on projects.
 
 ## Map, holidays and views {#views}
 
-**The map does not show tiles or markers.** OpenStreetMap tiles require the Internet. Markers appear only for addresses and sites with coordinates: those without are listed separately and coordinates cannot be entered from the interface ([Sites and coordinates](#registries-plants)).
+**The map does not show tiles or markers.** OpenStreetMap tiles require the Internet. Markers appear only for addresses and sites with coordinates: those of client addresses are entered in the client page ([Addresses](#registries-addresses)), those of sites cannot be entered from the interface ([Sites and coordinates](#registries-plants)); places without coordinates are listed separately.
 
 **Holidays of another country are not loaded.** Automatic calculation is only available for Italy (`IT`): enter the holidays by hand as local ones ([Holidays](#holidays)).
 
@@ -56,9 +60,9 @@
 
 **«Copying to the clipboard failed» appears.** The browser denied access to the clipboard or the page is not secure (HTTPS or localhost is required). Try again, allow clipboard access or download the PDF.
 
-**The report has no recipients.** No active user with an email is linked to the project, task or resource: enter the recipients by hand.
+**The report has no recipients.** No active user with an email is linked to the project, task or resource and the resources involved have no «Email»: enter the recipients by hand or fill in the «Email» in the resource page.
 
-**After an import I have duplicate data.** The import always creates new records: repeating the same file duplicates the data ([Importing](#admin-data-import)). Delete the duplicates by hand.
+**After an import I have duplicate data.** The import always creates new records: repeating the same file duplicates the data ([Importing](#admin-data-import)). Delete the duplicates by hand. Projects with a code that is already in use are not imported instead: the whole import fails and lists the conflicting codes.
 
 ## Notifications {#notifications}
 

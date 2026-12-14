@@ -9,6 +9,7 @@ import { computeProgress } from '../lib/progress';
 import { sendOk } from '../lib/response';
 import { serializeProject, serializeTemplate } from '../lib/serializers';
 import {
+  dateSchema,
   hoursSchema,
   idParamSchema,
   markdownSchema,
@@ -17,7 +18,7 @@ import {
   timeSchema,
 } from '../lib/validate';
 import { createAuthMiddleware } from '../middleware/auth';
-import { createProjectRecord, createProjectSchema } from '../services/projects';
+import { createProjectRecord, projectFields } from '../services/projects';
 import { projectHours } from '../services/tasks';
 
 /**
@@ -63,6 +64,8 @@ const templateFields = {
   tasks: templateTasksSchema.optional(),
   milestones: templateMilestonesSchema.optional(),
 };
+// base_date: data da cui contare gli scostamenti delle milestone del template (default oggi)
+const applyTemplateSchema = z.strictObject({ ...projectFields, base_date: dateSchema.optional() });
 const createSchema = z.strictObject(templateFields);
 const updateSchema = z.strictObject({ ...templateFields, name: nameSchema.optional() });
 
@@ -127,7 +130,7 @@ export function createTemplatesRouter(deps: AppDeps): Router {
     requirePermission(SECTION.projects, 'create'),
     async (req: Request, res: Response) => {
       const { id } = idParamSchema.parse(req.params);
-      const body = createProjectSchema.parse(req.body);
+      const { base_date: baseDateInput, ...body } = applyTemplateSchema.parse(req.body);
       const template = await findTemplate(id);
       const tasks = templateTasksSchema.safeParse(template.tasks);
       const milestones = templateMilestonesSchema.safeParse(template.milestones);
@@ -137,7 +140,7 @@ export function createTemplatesRouter(deps: AppDeps): Router {
 
       const project = await prisma.$transaction(async (tx) => {
         const created = await createProjectRecord(tx, body);
-        const baseDate = body.start_date ?? toISODate(new Date());
+        const baseDate = baseDateInput ?? toISODate(new Date());
         if (milestones.data.length > 0) {
           await tx.milestone.createMany({
             data: milestones.data.map((milestone) => ({

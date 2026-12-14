@@ -2,6 +2,8 @@
 
 The «Views» group of the menu collects the analysis and monitoring screens. Each one requires read access to the sections whose data it uses ([Screens index](#screens-index)); the optional parts (slots, resources, meetings, milestones, sites, absences) appear only if you also have the relevant permission. Where the specification lists only the name of a view, this guide describes the **interpretation adopted by the application**.
 
+The views share the same project, task and slot data and **realign after every change**: if you delete a project or a task, it disappears at once from the Gantt, Kanban, dashboard and the other views (without reloading the page); creating, copying and changing projects, tasks, slots and time logs make the data reload on the next visit.
+
 ## Dashboard {#dashboard}
 
 The Dashboard (shortcut <kbd>g</kbd> <kbd>d</kbd>) is the home page for all roles except «Resource». It shows indicators (KPIs) with doughnut and bar charts; every chart has a legend with the values and a text alternative for screen readers.
@@ -51,7 +53,7 @@ The «Alerts» view (<kbd>g</kbd> <kbd>a</kbd>) groups by type what needs attent
 
 - «Imminent deadlines»: open tasks with remaining hours and a near or already passed deadline;
 - «Hours over plan»: tasks with a time log above the planned hours;
-- «Slot conflicts and overloads»: overlaps and loads beyond a resource's capacity;
+- «Slot conflicts and overloads»: the days when the sum of the hours allocated to a resource exceeds its capacity (declared overtime included); a mere overlap of slots within capacity does not appear;
 - «Travel-block conflicts»: slots of tasks at the client on travel-block days.
 
 Each alert has its text in the chosen language and links to the task, project or resource. Next to «Alerts», the menu shows the number of active alerts, updated when you enter the application, when the window comes back to the foreground and every 5 minutes. With the «Own only» scope you only see the alerts of your own tasks.
@@ -79,7 +81,7 @@ The «Activity map» shows on a map (Leaflet with OpenStreetMap tiles) the **cli
 - Filters: «Client», «Projects», «Only places with tasks», «Open tasks only».
 - The summary says how many places are on the map and how many **have no coordinates**; the latter are listed separately, because they cannot be positioned. The application does not do geocoding.
 - The tiles require an Internet connection: if they do not load the page flags it and markers and list remain usable.
-- Coordinates cannot be entered from the interface: see [Sites and coordinates](#registries-plants).
+- The coordinates of client addresses are entered in the client page ([Addresses](#registries-addresses)); those of sites cannot be entered from the interface ([Sites and coordinates](#registries-plants)).
 
 ## Controls calendar {#calendar}
 

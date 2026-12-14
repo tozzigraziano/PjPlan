@@ -15,6 +15,7 @@ import {
 } from '../lib/serializers';
 import {
   dateSchema,
+  emailSchema,
   idParamSchema,
   idSchema,
   orderSchema,
@@ -28,12 +29,18 @@ import { createAuthMiddleware } from '../middleware/auth';
 import { DEFAULT_WORKING_DAYS, workingDaysSchema } from '../services/calendar';
 
 const personNameSchema = z.string().trim().min(1).max(100);
+// Indirizzo email opzionale della risorsa (destinatario delle email): stringa vuota = nessun indirizzo
+const optionalEmailSchema = z.preprocess(
+  (value) => (typeof value === 'string' && value.trim() === '' ? null : value),
+  emailSchema.nullable(),
+);
 
 const resourceFields = {
   first_name: personNameSchema,
   last_name: personNameSchema,
   resource_type_id: idSchema,
   role_label: textSchema(100).optional(),
+  email: optionalEmailSchema.optional(),
   department: textSchema(100).optional(),
   color: textSchema(30).optional(),
   icon: textSchema(100).optional(),
@@ -157,6 +164,7 @@ export function createResourcesRouter(deps: AppDeps): Router {
         lastName: body.last_name,
         resourceTypeId: body.resource_type_id,
         roleLabel: body.role_label ?? null,
+        email: body.email ?? null,
         department: body.department ?? null,
         color: body.color ?? null,
         icon: body.icon ?? null,
@@ -185,6 +193,7 @@ export function createResourcesRouter(deps: AppDeps): Router {
         lastName: body.last_name,
         resourceTypeId: body.resource_type_id,
         roleLabel: body.role_label,
+        email: body.email,
         department: body.department,
         color: body.color,
         icon: body.icon,

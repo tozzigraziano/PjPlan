@@ -169,7 +169,7 @@ describe('allocation slots export (CSV / Excel)', () => {
     const lines = res.text.slice(1).trimEnd().split('\r\n');
     expect(lines[0]).toBe(SLOT_EXPORT_COLUMNS.join(','));
     expect(lines).toHaveLength(3);
-    expect(lines[1]).toContain(`${mario.id},Mario Rossi,2027-03-01,2027-03-05,40,100,false,false,false,'=SUM(A1)`);
+    expect(lines[1]).toContain(`${mario.id},Mario Rossi,2027-03-01,2027-03-05,40,100,0,false,false,false,'=SUM(A1)`);
     expect(lines[1]).toContain(`${project.id},Impianto <A&B>`);
     expect(lines[2]).toContain('"a,""b"""');
 

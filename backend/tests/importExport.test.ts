@@ -146,6 +146,15 @@ describe('JSON export', () => {
     await seedArchive();
     const { auth } = await loginAs(app, 'admin');
     const dump = (await request(app).get('/api/v1/export').set(auth)).body.data;
+    // il codice progetto è univoco: reimportare lo stesso file fallisce per intero
+    const clash = await request(app).post('/api/v1/import').set(auth).send(dump);
+    expect(clash.status).toBe(409);
+    expect(clash.body.error.code).toBe('PROJECT_CODE_EXISTS');
+    expect(clash.body.error.message).toContain('IMP');
+    expect(await prisma.project.count()).toBe(1);
+    expect(await prisma.resource.count()).toBe(1);
+
+    dump.projects[0].code = 'IMP-2';
     const again = await request(app).post('/api/v1/import').set(auth).send(dump);
     expect(again.status).toBe(201);
     expect(await prisma.project.count()).toBe(2);
@@ -272,9 +281,10 @@ describe('GET /utils/warnings', () => {
     ]);
 
     const byType = Object.fromEntries(data.slot_conflicts.map((c: { type: string }) => [c.type, c]));
-    expect(byType.SLOT_OVERLAP).toMatchObject({ resource_id: resource.id, resource_name: 'Mario Rossi', dates: ['2030-01-08', '2030-01-09'] });
-    expect(byType.SLOT_OVERLAP.slot_ids).toEqual([s1.id, s2.id, travel.id].sort((a, b) => a - b));
-    expect(byType.RESOURCE_OVERLOAD.dates).toEqual(['2030-01-08', '2030-01-09']);
+    expect(data.slot_conflicts).toHaveLength(1);
+    expect(byType.SLOT_OVERLAP).toBeUndefined();
+    expect(byType.RESOURCE_OVERLOAD).toMatchObject({ resource_id: resource.id, resource_name: 'Mario Rossi', dates: ['2030-01-08', '2030-01-09'] });
+    expect(byType.RESOURCE_OVERLOAD.slot_ids).toEqual([s1.id, s2.id, travel.id].sort((a, b) => a - b));
 
     expect(data.travel_conflicts).toEqual([
       expect.objectContaining({ slot_id: travel.id, task_id: customer.id, resource_id: resource.id, dates: ['2030-01-09'] }),

@@ -7,7 +7,8 @@
  *   npm run dev:stack -- --fresh                        (riparte da un DB vuoto)
  *   npm run dev:stack -- --data-dir .e2e-db --port 3100 --fresh   (usato dagli e2e Playwright)
  *
- * Variabili opzionali: ADMIN_EMAIL / ADMIN_PASSWORD (seed), JWT_ACCESS_SECRET / JWT_REFRESH_SECRET.
+ * Variabili opzionali: ADMIN_EMAIL / ADMIN_PASSWORD (seed), JWT_ACCESS_SECRET / JWT_REFRESH_SECRET,
+ * ATTACHMENTS_DIR (default: <cartella dati>/attachments).
  */
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
@@ -92,6 +93,8 @@ async function main(): Promise<void> {
     JWT_REFRESH_SECRET: process.env.JWT_REFRESH_SECRET ?? 'dev-stack-refresh-secret',
     // Lo stack di sviluppo gira su http: il cookie di refresh non può essere Secure
     COOKIE_SECURE: 'false',
+    // I file degli allegati vivono accanto ai dati (e spariscono con --fresh), salvo diversa indicazione
+    ATTACHMENTS_DIR: process.env.ATTACHMENTS_DIR || path.join(options.dataDir, 'attachments'),
     LOG_LEVEL: process.env.LOG_LEVEL ?? 'warn',
   });
 

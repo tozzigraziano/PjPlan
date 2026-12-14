@@ -1,0 +1,60 @@
+import type { batch2It } from './batch2.it';
+
+// English dictionary for the feedback batch 2 entries: it must contain every key of the Italian one (checked by the compiler).
+export const batch2En: Record<keyof typeof batch2It, string> = {
+  'addresses.province': 'Province',
+  'addresses.lat': 'Latitude',
+  'addresses.lng': 'Longitude',
+  'addresses.coordinatesHint': 'Decimal degrees (e.g. 45.4642): required to show the address on the map.',
+  'addresses.latInvalid': 'Invalid latitude: enter a number between -90 and 90.',
+  'addresses.lngInvalid': 'Invalid longitude: enter a number between -180 and 180.',
+  'addresses.coordinates': 'Coordinates: {lat}, {lng}',
+  'addresses.noCoordinates': 'No coordinates: it is not shown on the map.',
+
+  'resources.email': 'Email',
+  'resources.emailHint': 'Recipient of the resource\'s emails; it is added to the linked users.',
+  'report.noRecipientsResource': 'No recipients: set the email on the resource page or link a user.',
+
+  'projects.clientCode': 'Client code',
+  'projects.clientCodeHint': 'Identification code assigned by the client (optional).',
+  'projects.codeHint': 'Our project code: it must be unique.',
+  'projects.codeExists': 'This code is already used by another project: choose a different one.',
+  'error.PROJECT_CODE_EXISTS': 'The project code is already used by another project.',
+  'projects.start': 'Start',
+  'projects.end': 'End',
+  'projects.datesDerivedHint': 'Start and end are calculated from the dates of tasks and milestones.',
+  'projects.templateBaseDate': 'Milestones reference date',
+  'projects.templateBaseDateHint': 'The template milestones start from this date (default: today).',
+  'projects.duplicateCode': 'Duplicate code',
+  'projects.duplicateCodeHint': 'Another project uses the same code: change one of them.',
+
+  'projects.sortBy': 'Sort by',
+  'projects.sort.code': 'Project code',
+  'projects.sort.name': 'Name',
+  'projects.sort.client': 'Client',
+  'projects.sort.manager': 'Project manager',
+  'projects.sort.manual': 'Manual order',
+  'projects.sortAsc': 'Ascending (A→Z)',
+  'projects.sortDesc': 'Descending (Z→A)',
+
+  'projects.copy': 'Copy project',
+  'projects.copyOf': 'Copy project {name}',
+  'projects.copySuffix': 'copy',
+  'projects.copyName': 'Name of the new project',
+  'projects.copyHint':
+    'Copies general data, revisions, milestones and tasks (planned hours, notes, location, owner, links). Logged hours, comments and attachments are not copied: tasks restart as open and the new project is open.',
+  'projects.copyCodeHint': 'The code is not copied: enter the new (unique) code or leave it empty.',
+  'projects.copyIncludeSlots': 'Also copy the assignments (slots)',
+  'projects.copyIncludeSlotsHint': 'Slots keep resource, dates and hours: check the loads in the planning afterwards.',
+  'projects.copyConfirm': 'Create copy',
+  'projects.copied': 'Project copied',
+
+  'projects.resources.title': 'Contributing resources',
+  'projects.resources.hint': 'Resources with logged hours or assignments (slots) on the project tasks.',
+  'projects.resources.empty': 'No resource has logged or assigned hours on this project.',
+  'projects.resources.resource': 'Resource',
+  'projects.resources.role': 'Role',
+  'projects.resources.logged': 'Logged hours',
+  'projects.resources.allocated': 'Allocated hours',
+  'projects.resources.tasks': 'Tasks',
+};

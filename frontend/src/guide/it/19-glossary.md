@@ -6,7 +6,7 @@
 - **Annotazione**: breve nota in testo semplice associata a un task, raccolta nella vista «Annotazioni».
 - **Assenza**: periodo (ferie, malattia, permesso, altro) in cui la risorsa non lavora. Conta solo se approvata e vince sempre sulle eccezioni.
 - **Blocco trasferte**: periodo in cui la risorsa non è disponibile a trasferte; impedisce gli slot sui task presso il cliente.
-- **Capacità**: ore che una risorsa può dedicare a un task in un giorno o in uno slot: `(ore al giorno − permessi) × carico %`.
+- **Capacità**: ore che una risorsa può dedicare a un task in un giorno o in uno slot: `(ore al giorno − permessi) × carico %`, più l'eventuale straordinario dichiarato.
 - **Carico %**: quota della giornata della risorsa dedicata allo slot.
 - **Completamento**: avanzamento in percentuale, `min(100, consuntivate ÷ pianificate × 100)`.
 - **Consuntivo**: registrazione delle ore realmente lavorate su un task.
@@ -29,8 +29,9 @@
 - **Responsabile del task**: utente che supervisiona avanzamento e modifiche di un task e riceve alcune notifiche.
 - **Revisione**: raggruppamento dei task di un progetto.
 - **Risorsa**: persona (o mezzo) a cui si assegna il lavoro; diversa dall'utente, a cui può essere collegata.
-- **Sede**: luogo di lavoro (aziendale o di un cliente), usato per i task e per le festività locali.
-- **Sovraccarico**: giorno in cui le ore assegnate superano la disponibilità della risorsa.
+- **Sede**: luogo di lavoro (aziendale o di un cliente), usato per le festività locali e nella mappa; non si sceglie nel modulo del task.
+- **Sovraccarico**: giorno in cui la somma delle ore assegnate supera la capacità della risorsa (straordinario dichiarato incluso); la semplice sovrapposizione di slot non lo è.
+- **Straordinario**: ore extra per giorno utile dichiarate su uno slot, oltre la capacità normale della risorsa.
 - **Template**: struttura riutilizzabile di task e milestone per creare nuovi progetti.
 - **Tipo risorsa**: categoria di una risorsa; ha una chiave di permesso dedicata `resource_type:<id>`.
 - **Utente**: persona che accede all'applicazione, con un ruolo; può essere collegato a una risorsa.

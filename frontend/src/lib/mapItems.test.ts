@@ -14,6 +14,7 @@ const address = (overrides: Partial<ClientAddress>): ClientAddress => ({
   address: 'Via Roma 1',
   city: 'Torino',
   postal_code: '10100',
+  province: 'TO',
   country: 'IT',
   lat: 45.07,
   lng: 7.68,
@@ -48,7 +49,7 @@ describe('places', () => {
 
   it('builds one place per address and plant with its tasks and client name', () => {
     expect(places.map((p) => p.key)).toEqual(['address-1', 'address-2', 'address-3', 'plant-1', 'plant-2']);
-    expect(places[0]).toMatchObject({ clientName: 'ACME', label: 'Sede', addressText: 'Via Roma 1, 10100 Torino, IT' });
+    expect(places[0]).toMatchObject({ clientName: 'ACME', label: 'Sede', addressText: 'Via Roma 1, 10100 Torino (TO), IT' });
     expect(places[0].tasks.map((t) => t.id)).toEqual([1, 2]);
     expect(places[1].label).toBe('Via Senza 9'); // senza etichetta si usa l'indirizzo
     expect(places[3]).toMatchObject({ plantType: 'cliente', clientName: 'Beta' });

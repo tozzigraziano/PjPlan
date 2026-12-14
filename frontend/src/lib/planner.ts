@@ -200,12 +200,15 @@ export function buildCalendar(
   };
 }
 
-export type SlotFlags = Pick<Slot, 'allow_saturday' | 'allow_sunday' | 'allow_holidays' | 'load_pct'>;
+export type SlotFlags = Pick<Slot, 'allow_saturday' | 'allow_sunday' | 'allow_holidays' | 'load_pct'> & {
+  /** Straordinario dichiarato per giorno utile (default 0). */
+  overtime_hours_per_day?: number;
+};
 
 const NO_OVERRIDES: SlotFlags = { allow_saturday: false, allow_sunday: false, allow_holidays: false, load_pct: 100 };
 
-/** Ore disponibili della risorsa in un giorno (0 se non lavorativo, festivo, assente). */
-export function dayCapacity(calendar: ResourceCalendar, date: ISODate, flags: SlotFlags = NO_OVERRIDES): number {
+/** Capacità normale della risorsa in un giorno per lo slot (0 se non lavorativo, festivo, assente), senza straordinario. */
+export function normalDayCapacity(calendar: ResourceCalendar, date: ISODate, flags: SlotFlags = NO_OVERRIDES): number {
   const dow = dayOfWeek(date);
   const working =
     calendar.workingDays.includes(dow) || (dow === 6 && flags.allow_saturday) || (dow === 0 && flags.allow_sunday);
@@ -214,6 +217,25 @@ export function dayCapacity(calendar: ResourceCalendar, date: ISODate, flags: Sl
   if (calendar.absences.some((a) => a.start_date <= date && date <= a.end_date)) return 0;
   const base = Math.max(0, calendar.hoursPerDay - (calendar.permitHours.get(date) ?? 0));
   return (base * flags.load_pct) / 100;
+}
+
+/**
+ * Ore disponibili in un giorno per lo slot: capacità normale + straordinario dichiarato (solo nei giorni utili,
+ * cioè con capacità normale > 0), come il backend.
+ */
+export function dayCapacity(calendar: ResourceCalendar, date: ISODate, flags: SlotFlags = NO_OVERRIDES): number {
+  const normal = normalDayCapacity(calendar, date, flags);
+  return normal > 0 ? normal + Math.max(0, flags.overtime_hours_per_day ?? 0) : 0;
+}
+
+/** Capacità della risorsa in un giorno con carico: ore al giorno meno i permessi (come il backend, indipendente dai flag dello slot). */
+export function resourceDayCapacity(calendar: ResourceCalendar, date: ISODate): number {
+  return Math.max(0, calendar.hoursPerDay - (calendar.permitHours.get(date) ?? 0));
+}
+
+/** Ore disponibili di un giorno: con carico quelle della risorsa (gli slot possono rendere utile un giorno non lavorativo), altrimenti del calendario. */
+export function availableOn(calendar: ResourceCalendar, date: ISODate, hasLoad: boolean): number {
+  return hasLoad ? resourceDayCapacity(calendar, date) : dayCapacity(calendar, date);
 }
 
 /** Ore dello slot per giorno, distribuite in proporzione alla capacità dei giorni utili (come il backend). */
@@ -252,51 +274,68 @@ export function endDateForHours(
 export interface ResourceLoad {
   /** Ore assegnate per giorno (somma degli slot). */
   load: Map<ISODate, number>;
-  /** Giorni in cui il carico supera la disponibilità della risorsa. */
+  /** Straordinario dichiarato per giorno (somma degli slot attivi quel giorno). */
+  overtime: Map<ISODate, number>;
+  /** Giorni in cui la somma delle ore supera la capacità (normale + straordinario dichiarato). */
   overloadedDays: Set<ISODate>;
-  /** Slot che condividono giorni utili con altri slot della stessa risorsa (sovrapposizioni). */
-  overlappingSlots: Set<number>;
+  /** Slot attivi in almeno un giorno sovraccarico: la semplice sovrapposizione entro la capacità non conta. */
+  conflictingSlots: Set<number>;
 }
 
 const EPSILON = 1e-6;
 
-/** Carico per giorno, sovraccarichi e sovrapposizioni degli slot di una risorsa. */
+/** Carico per giorno, straordinario e sovraccarichi (regola del backend) degli slot di una risorsa. */
 export function analyzeResourceLoad(
   slots: readonly (Pick<Slot, 'id' | 'start_date' | 'end_date' | 'allocated_hours'> & SlotFlags)[],
   calendar: ResourceCalendar,
 ): ResourceLoad {
   const load = new Map<ISODate, number>();
+  const overtime = new Map<ISODate, number>();
   const slotsByDay = new Map<ISODate, number[]>();
   for (const slot of slots) {
     for (const [date, hours] of distributeSlot(slot, calendar)) {
       if (hours <= EPSILON) continue;
       load.set(date, (load.get(date) ?? 0) + hours);
+      overtime.set(date, (overtime.get(date) ?? 0) + Math.max(0, slot.overtime_hours_per_day ?? 0));
       slotsByDay.set(date, [...(slotsByDay.get(date) ?? []), slot.id]);
     }
   }
-  const overlappingSlots = new Set<number>();
-  for (const ids of slotsByDay.values()) if (ids.length > 1) ids.forEach((id) => overlappingSlots.add(id));
   const overloadedDays = new Set<ISODate>();
+  const conflictingSlots = new Set<number>();
   for (const [date, hours] of load) {
-    if (hours > dayCapacity(calendar, date) + EPSILON) overloadedDays.add(date);
+    if (hours > resourceDayCapacity(calendar, date) + (overtime.get(date) ?? 0) + EPSILON) {
+      overloadedDays.add(date);
+      slotsByDay.get(date)?.forEach((id) => conflictingSlots.add(id));
+    }
   }
-  return { load, overloadedDays, overlappingSlots };
+  return { load, overtime, overloadedDays, conflictingSlots };
 }
 
 export interface ResourceSummary {
   allocated: number;
+  /** Ore disponibili normali della finestra. */
   available: number;
+  /** Straordinario dichiarato dagli slot nella finestra (capacità extra oltre `available`). */
+  overtime: number;
 }
 
-/** Ore assegnate e disponibili della risorsa nella finestra visibile. */
-export function summarizeResource(load: ReadonlyMap<ISODate, number>, calendar: ResourceCalendar, range: TimelineRange): ResourceSummary {
+/** Ore assegnate, disponibili e di straordinario dichiarato della risorsa nella finestra visibile. */
+export function summarizeResource(
+  load: ReadonlyMap<ISODate, number>,
+  calendar: ResourceCalendar,
+  range: TimelineRange,
+  overtime: ReadonlyMap<ISODate, number> = new Map(),
+): ResourceSummary {
   let allocated = 0;
   let available = 0;
+  let extra = 0;
   for (const date of eachDay(range.start, range.end)) {
     allocated += load.get(date) ?? 0;
-    available += dayCapacity(calendar, date);
+    available += availableOn(calendar, date, (load.get(date) ?? 0) > EPSILON);
+    extra += overtime.get(date) ?? 0;
   }
-  return { allocated: Math.round(allocated * 100) / 100, available: Math.round(available * 100) / 100 };
+  const round = (value: number) => Math.round(value * 100) / 100;
+  return { allocated: round(allocated), available: round(available), overtime: round(extra) };
 }
 
 /** Task che possono ricevere nuove assegnazioni: non completati/annullati, con ore non ancora assegnate. */

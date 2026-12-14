@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { holidaysApi, projectsApi, resourcesApi, slotsApi } from '../../api/endpoints';
 import type { Absence, ISODate, Permit, Project, Resource, Slot, Task, TravelBlock } from '../../api/types';
 import { maxDate, minDate } from '../../lib/dates';
+import { compareProjects } from '../../lib/projectSort';
 import { SECTION } from '../../lib/permissions';
 import type { TimelineRange } from '../../lib/planner';
 import { mapLimit, useAsync } from '../../lib/useAsync';
@@ -44,7 +45,9 @@ export interface BoardOptions {
 
 export async function loadBoard(options: BoardOptions = {}): Promise<Board> {
   const { resources: withResources = true, slots: withSlots = true } = options;
-  const [resources, projects] = await Promise.all([withResources ? resourcesApi.list() : Promise.resolve([]), projectsApi.list()]);
+  const [resources, projectList] = await Promise.all([withResources ? resourcesApi.list() : Promise.resolve([]), projectsApi.list()]);
+  // Selettori e viste elencano i progetti per codice (ordine naturale) e poi per nome
+  const projects = [...projectList].sort(compareProjects);
   const taskLists = await mapLimit(projects, CONCURRENCY, (project) => projectsApi.tasks(project.id));
   const tasks = taskLists.flat();
   const slotLists = withSlots

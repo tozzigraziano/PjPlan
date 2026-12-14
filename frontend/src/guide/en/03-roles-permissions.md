@@ -52,13 +52,13 @@ Every section has a key. The table explains what it controls and which actions i
 | `templates` | Templates | Project templates |
 | `interventions` | Interventions | Interventions carried out on the project |
 | `issues` | Client issues | Issues and their link to tasks |
-| `attachments` | Attachments | Project and task attachments (links) |
+| `attachments` | Attachments | Project and task attachments: files uploaded to the server and links |
 | `meetings` | Meetings | Meeting minutes |
 | `offers` | Offers | Offers and offer lines |
 | `project_updates` | Project updates | Project updates |
 | `task_comments` | Task comments | Task comments and @mentions |
 | `notifications` | Notifications | The bell; update permission allows marking as read |
-| `settings` | Settings | Default country for holidays (changing it is normally reserved for the administrator) |
+| `settings` | Settings | «Application settings» page (attachments) and default country for holidays (changing it is normally reserved for the administrator) |
 | `import_export` | Import/Export | Import/Export page: «Export» = exports JSON, «Create» = imports |
 
 ## Resource types and `resource_type:<id>` keys {#resource-types}

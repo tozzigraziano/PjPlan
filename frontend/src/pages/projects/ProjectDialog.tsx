@@ -1,10 +1,10 @@
-import { useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent } from 'react';
 import { projectsApi, templatesApi } from '../../api/endpoints';
 import type { Project, ProjectStatus, User } from '../../api/types';
 import { Modal } from '../../components/Modal';
 import { Field } from '../../components/ui';
 import { useI18n } from '../../i18n';
-import { notifyError } from '../../lib/errors';
+import { isApiError, notifyError } from '../../lib/errors';
 import { SECTION } from '../../lib/permissions';
 import { useAsync } from '../../lib/useAsync';
 import { useAuthStore, useCan } from '../../stores/auth';
@@ -57,20 +57,25 @@ export function ProjectDialog({ project, defaultClientId = null, onClose, onSave
   const canUseTemplates = useCan(SECTION.templates);
   const templates = useAsync(() => (!project && canUseTemplates ? templatesApi.list() : Promise.resolve([])), []);
   const [templateId, setTemplateId] = useState('');
+  const codeFieldId = useId();
   const [form, setForm] = useState({
     name: project?.name ?? '',
     code: project?.code ?? '',
+    client_code: project?.client_code ?? '',
     description: project?.description ?? '',
     client_id: project ? project.client_id : defaultClientId,
     project_manager_id: project?.project_manager_id ?? null,
-    start_date: project?.start_date ?? '',
-    end_date: project?.end_date ?? '',
     status: (project?.status ?? 'open') as ProjectStatus,
     notes: project?.notes ?? '',
     general_info: project?.general_info ?? '',
   });
+  const [baseDate, setBaseDate] = useState('');
+  const [codeTaken, setCodeTaken] = useState(false);
   const [busy, setBusy] = useState(false);
-  const set = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) => setForm((current) => ({ ...current, [key]: value }));
+  const set = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) => {
+    if (key === 'code') setCodeTaken(false);
+    setForm((current) => ({ ...current, [key]: value }));
+  };
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -78,11 +83,10 @@ export function ProjectDialog({ project, defaultClientId = null, onClose, onSave
     const body = {
       name: form.name,
       code: form.code.trim() || null,
+      client_code: form.client_code.trim() || null,
       description: form.description.trim() || null,
       client_id: form.client_id,
       project_manager_id: form.project_manager_id,
-      start_date: form.start_date || null,
-      end_date: form.end_date || null,
       notes: form.notes || null,
       general_info: form.general_info || null,
       ...(project ? { status: form.status } : {}),
@@ -90,12 +94,16 @@ export function ProjectDialog({ project, defaultClientId = null, onClose, onSave
     try {
       let saved: Project;
       if (project) saved = await projectsApi.update(project.id, body);
-      else if (templateId) saved = await templatesApi.apply(Number(templateId), body);
+      else if (templateId) saved = await templatesApi.apply(Number(templateId), { ...body, ...(baseDate ? { base_date: baseDate } : {}) });
       else saved = await projectsApi.create(body);
       toast.success(project ? t('common.saved') : t('projects.created'));
       onSaved(saved);
     } catch (error) {
-      notifyError(error);
+      // Codice già usato: messaggio accanto al campo (niente toast) e focus sul codice
+      if (isApiError(error, 'PROJECT_CODE_EXISTS')) {
+        setCodeTaken(true);
+        document.getElementById(codeFieldId)?.focus();
+      } else notifyError(error);
     } finally {
       setBusy(false);
     }
@@ -118,11 +126,19 @@ export function ProjectDialog({ project, defaultClientId = null, onClose, onSave
             </select>
           </Field>
         )}
+        {!project && selectedTemplate && selectedTemplate.milestones.length > 0 && (
+          <Field label={t('projects.templateBaseDate')} hint={t('projects.templateBaseDateHint')} className="span-2">
+            <input type="date" value={baseDate} onChange={(e) => setBaseDate(e.target.value)} />
+          </Field>
+        )}
         <Field label={t('common.name')} className="span-2">
           <input value={form.name} onChange={(e) => set('name', e.target.value)} required maxLength={200} />
         </Field>
-        <Field label={t('projects.code')}>
-          <input value={form.code} onChange={(e) => set('code', e.target.value)} maxLength={50} />
+        <Field label={t('projects.code')} hint={codeTaken ? t('projects.codeExists') : t('projects.codeHint')}>
+          <input id={codeFieldId} value={form.code} onChange={(e) => set('code', e.target.value)} maxLength={50} aria-invalid={codeTaken} data-testid="project-code" />
+        </Field>
+        <Field label={t('projects.clientCode')} hint={t('projects.clientCodeHint')}>
+          <input value={form.client_code} onChange={(e) => set('client_code', e.target.value)} maxLength={100} data-testid="project-client-code" />
         </Field>
         <Field label={t('projects.client')}>
           <select key={clients.length} value={form.client_id ?? ''} onChange={(e) => set('client_id', e.target.value ? Number(e.target.value) : null)}>
@@ -148,12 +164,6 @@ export function ProjectDialog({ project, defaultClientId = null, onClose, onSave
             </select>
           </Field>
         )}
-        <Field label={t('common.startDate')}>
-          <input type="date" value={form.start_date} onChange={(e) => set('start_date', e.target.value)} />
-        </Field>
-        <Field label={t('common.endDate')}>
-          <input type="date" value={form.end_date} min={form.start_date || undefined} onChange={(e) => set('end_date', e.target.value)} />
-        </Field>
         <Field label={t('common.description')} className="span-2">
           <textarea value={form.description} onChange={(e) => set('description', e.target.value)} rows={2} />
         </Field>

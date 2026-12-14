@@ -28,3 +28,8 @@ Thumbs.db
 .dev-db/
 .e2e-db/
 
+# File degli allegati conservati dal server e anteprime PDF di sviluppo
+backend/storage/
+backend/.pdf-preview/
+frontend/e2e/.tmp/
+

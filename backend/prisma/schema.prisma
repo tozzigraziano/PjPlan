@@ -73,6 +73,13 @@ enum TaskStatus {
   @@map("task_status")
 }
 
+enum TaskLinkKind {
+  start
+  end
+
+  @@map("task_link_kind")
+}
+
 enum LocationType {
   sede
   cliente
@@ -204,6 +211,7 @@ model Resource {
   lastName       String   @map("last_name")
   resourceTypeId Int      @map("resource_type_id")
   roleLabel      String?  @map("role_label")
+  email          String?
   department     String?
   color          String?
   icon           String?
@@ -347,6 +355,7 @@ model ClientAddress {
   address    String
   city       String?
   postalCode String?  @map("postal_code")
+  province   String?
   country    String?
   lat        Float?
   lng        Float?
@@ -411,6 +420,8 @@ model Project {
   name             String
   description      String?
   code             String?
+  clientCode       String?       @map("client_code")
+  // startDate/endDate: colonne legacy non più scritte; l'API calcola le date da task e milestone
   startDate        DateTime?     @map("start_date") @db.Date
   endDate          DateTime?     @map("end_date") @db.Date
   status           ProjectStatus @default(open)
@@ -502,7 +513,9 @@ model Task {
   annotation        String?
   notes             String?
   linkedMilestoneId Int?         @map("linked_milestone_id")
+  /// Deprecato: sostituito da task_links (migrati all'avvio dal seed). Non più scritto.
   startLinkedTo     Int?         @map("start_linked_to")
+  /// Deprecato: sostituito da task_links (migrati all'avvio dal seed). Non più scritto.
   endLinkedTo       Int?         @map("end_linked_to")
   sortOrder         Int          @default(0) @map("sort_order")
   createdAt         DateTime     @default(now()) @map("created_at")
@@ -524,6 +537,8 @@ model Task {
   linkedIssues    ClientIssue[]
   attachments     Attachment[]
   comments        TaskComment[]
+  links           TaskLink[]       @relation("TaskLinkOwner")
+  linkedBy        TaskLink[]       @relation("TaskLinkTarget")
 
   @@index([projectId])
   @@index([revisionId])
@@ -538,20 +553,39 @@ model Task {
   @@map("tasks")
 }
 
+/// Collegamenti tra task dello stesso progetto: kind=start → linkedTask è un predecessore (task.start = giorno dopo
+/// la scadenza più tarda); kind=end → linkedTask è un successore (task.due = giorno prima dell'inizio più vicino).
+model TaskLink {
+  id           Int          @id @default(autoincrement())
+  taskId       Int          @map("task_id")
+  linkedTaskId Int          @map("linked_task_id")
+  kind         TaskLinkKind
+  createdAt    DateTime     @default(now()) @map("created_at")
+
+  task       Task @relation("TaskLinkOwner", fields: [taskId], references: [id], onDelete: Cascade)
+  linkedTask Task @relation("TaskLinkTarget", fields: [linkedTaskId], references: [id], onDelete: Cascade)
+
+  @@unique([taskId, linkedTaskId, kind])
+  @@index([linkedTaskId])
+  @@map("task_links")
+}
+
 model AllocationSlot {
-  id             Int      @id @default(autoincrement())
-  taskId         Int      @map("task_id")
-  resourceId     Int      @map("resource_id")
-  startDate      DateTime @map("start_date") @db.Date
-  endDate        DateTime @map("end_date") @db.Date
-  allocatedHours Float    @map("allocated_hours")
-  loadPct        Int      @default(100) @map("load_pct")
-  allowSaturday  Boolean  @default(false) @map("allow_saturday")
-  allowSunday    Boolean  @default(false) @map("allow_sunday")
-  allowHolidays  Boolean  @default(false) @map("allow_holidays")
-  notes          String?
-  createdAt      DateTime @default(now()) @map("created_at")
-  updatedAt      DateTime @updatedAt @map("updated_at")
+  id                  Int      @id @default(autoincrement())
+  taskId              Int      @map("task_id")
+  resourceId          Int      @map("resource_id")
+  startDate           DateTime @map("start_date") @db.Date
+  endDate             DateTime @map("end_date") @db.Date
+  allocatedHours      Float    @map("allocated_hours")
+  loadPct             Int      @default(100) @map("load_pct")
+  /// Straordinario dichiarato per giorno utile: si somma alla capacità normale dello slot.
+  overtimeHoursPerDay Float    @default(0) @map("overtime_hours_per_day")
+  allowSaturday       Boolean  @default(false) @map("allow_saturday")
+  allowSunday         Boolean  @default(false) @map("allow_sunday")
+  allowHolidays       Boolean  @default(false) @map("allow_holidays")
+  notes               String?
+  createdAt           DateTime @default(now()) @map("created_at")
+  updatedAt           DateTime @updatedAt @map("updated_at")
 
   task     Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
   resource Resource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
@@ -644,6 +678,9 @@ model Attachment {
   fileName   String?  @map("file_name")
   fileUrl    String?  @map("file_url")
   notes      String?
+  // File conservato dal server nella cartella allegati (null = solo collegamento); impostato solo dal backend
+  storedPath String?  @map("stored_path")
+  sizeBytes  Int?     @map("size_bytes")
   uploadedBy Int      @map("uploaded_by")
   createdAt  DateTime @default(now()) @map("created_at")
   updatedAt  DateTime @updatedAt @map("updated_at")

@@ -100,6 +100,7 @@ export const viewsIt = {
   'load.total': 'Totale',
   'load.overloadedDays': 'Giorni sovraccarichi: {count}',
   'load.cellTitle': '{name}, {start} – {end}',
+  'load.overtimeNote': 'di cui straordinario dichiarato: {hours} h',
   'load.level.idle': 'Libero',
   'load.level.low': 'Basso (< 50%)',
   'load.level.mid': 'Medio (< 85%)',
@@ -107,7 +108,7 @@ export const viewsIt = {
   'load.level.over': 'Sovraccarico (> 100%)',
 
   // Avvisi
-  'alerts.subtitle': 'Scadenze imminenti, ore oltre il pianificato, conflitti tra slot e trasferte.',
+  'alerts.subtitle': 'Scadenze imminenti, ore oltre il pianificato, sovraccarichi delle risorse e trasferte.',
   'alerts.filters': 'Filtri degli avvisi',
   'alerts.daysAhead': 'Giorni di anticipo',
   'alerts.daysOption': '{days} giorni',
@@ -124,14 +125,12 @@ export const viewsIt = {
   'alerts.group.over_planned_tasks': 'Ore oltre il pianificato',
   'alerts.group.slot_conflicts': 'Conflitti e sovraccarichi di slot',
   'alerts.group.travel_conflicts': 'Conflitti con blocchi trasferte',
-  'alerts.kind.SLOT_OVERLAP': 'Sovrapposizione',
   'alerts.kind.RESOURCE_OVERLOAD': 'Sovraccarico',
   'alerts.deadline.overdue': '«{task}» ({project}): scaduto da {days} gg (scadenza {date}), {hours} h residue.',
   'alerts.deadline.today': '«{task}» ({project}): scade oggi, {hours} h residue.',
   'alerts.deadline.upcoming': '«{task}» ({project}): scade tra {days} gg ({date}), {hours} h residue.',
   'alerts.overPlanned': '«{task}» ({project}): consuntivate {logged} h su {planned} h pianificate (+{excess} h).',
-  'alerts.slot.overlap': '{resource}: slot sovrapposti in {days} giorni ({dates}).',
-  'alerts.slot.overload': '{resource}: carico oltre la capacità in {days} giorni ({dates}).',
+  'alerts.slot.overload': '{resource}: ore assegnate oltre la capacità (straordinario incluso) in {days} giorni ({dates}).',
   'alerts.travel': '{resource}: «{task}» presso il cliente in {days} giorni di blocco trasferte ({dates}).',
 
   // Revisione attività

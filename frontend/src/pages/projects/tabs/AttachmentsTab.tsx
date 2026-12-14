@@ -1,12 +1,22 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { attachmentsApi, projectsApi } from '../../../api/endpoints';
-import type { Attachment } from '../../../api/types';
+import { saveFile } from '../../../api/download';
+import type { Attachment, AttachmentsConfig } from '../../../api/types';
 import { Icon } from '../../../components/Icon';
 import { Modal } from '../../../components/Modal';
 import { AsyncContent, EmptyState, Field } from '../../../components/ui';
 import { useI18n } from '../../../i18n';
+import {
+  attachmentFormData,
+  attachmentOutcome,
+  exceedsLimit,
+  formatBytes,
+  isWebUrl,
+  type AttachmentOutcome,
+} from '../../../lib/attachments';
 import { confirmDialog } from '../../../lib/confirm';
 import { formatDateTime } from '../../../lib/dates';
+import { notifyError } from '../../../lib/errors';
 import { userLabel } from '../../../lib/format';
 import { SECTION } from '../../../lib/permissions';
 import { useAsync } from '../../../lib/useAsync';
@@ -16,7 +26,48 @@ import { toast } from '../../../stores/toast';
 import { textOrNull } from '../../../lib/forms';
 import { EditDeleteButtons, FormActions, type ProjectTabProps } from './shared';
 
-const isWebUrl = (value: string): boolean => /^https?:\/\//i.test(value.trim());
+/** Messaggio su cosa farà il server del documento (cartella dedicata mostrata solo se nota). */
+function outcomeMessage(outcome: AttachmentOutcome, config: AttachmentsConfig | null): string | null {
+  const dir = config?.storage_dir ?? null;
+  switch (outcome.kind) {
+    case 'upload':
+      return dir ? 'attachments.outcome.uploadIn' : 'attachments.outcome.upload';
+    case 'web':
+      return 'attachments.outcome.web';
+    case 'copy':
+      return dir ? 'attachments.outcome.copyIn' : 'attachments.outcome.copy';
+    case 'link':
+      return 'attachments.outcome.link';
+    case 'link-no-roots':
+      return 'attachments.outcome.linkNoRoots';
+    default:
+      return null;
+  }
+}
+
+async function downloadAttachment(item: Attachment): Promise<void> {
+  if (!item.download_url) return;
+  try {
+    saveFile(await attachmentsApi.download(item.download_url, item.file_name ?? 'attachment'));
+  } catch (error) {
+    notifyError(error);
+  }
+}
+
+function DownloadButton({ item }: { item: Attachment }) {
+  const { t } = useI18n();
+  return (
+    <button
+      type="button"
+      className="btn btn-sm"
+      onClick={() => void downloadAttachment(item)}
+      title={t('attachments.downloadTitle', { name: item.file_name ?? item.title })}
+      data-testid="attachment-download"
+    >
+      <Icon name="download" /> {t('attachments.download')}
+    </button>
+  );
+}
 
 function AttachmentDialog({
   projectId,
@@ -37,24 +88,45 @@ function AttachmentDialog({
   const { t } = useI18n();
   const canReadTasks = useCan(SECTION.tasks);
   const tasks = useAsync(() => (canReadTasks && taskId === undefined ? projectsApi.tasks(projectId) : Promise.resolve([])), [projectId, canReadTasks, taskId]);
+  const config = useAsync(() => attachmentsApi.config(), []);
   const [title, setTitle] = useState(item?.title ?? '');
   const [fileName, setFileName] = useState(item?.file_name ?? '');
   const [fileUrl, setFileUrl] = useState(item?.file_url ?? '');
   const [notes, setNotes] = useState(item?.notes ?? '');
   const [task, setTask] = useState(item?.task_id != null ? String(item.task_id) : '');
+  const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  const settings = config.data ?? null;
+  const tooLarge = file !== null && settings !== null && exceedsLimit(file, settings.max_mb);
+  const pathChanged = item === null || fileUrl.trim() !== (item.file_url ?? '');
+  const outcome = attachmentOutcome({ hasFile: file !== null, fileUrl, config: settings });
+  const messageKey = file !== null || pathChanged ? outcomeMessage(outcome, settings) : null;
+
+  const pickFile = (chosen: File | undefined) => {
+    setFile(chosen ?? null);
+    if (chosen && !fileName.trim()) setFileName(chosen.name);
+  };
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    if (tooLarge) return;
     setBusy(true);
     try {
-      const body: Record<string, unknown> = {
-        title: title.trim(),
-        file_name: textOrNull(fileName),
-        file_url: textOrNull(fileUrl),
-        notes: textOrNull(notes),
-        task_id: taskId ?? (task ? Number(task) : null),
-      };
+      const taskValue = taskId ?? (task ? Number(task) : null);
+      let body: Record<string, unknown> | FormData;
+      if (file) {
+        body = attachmentFormData({ title, fileName, notes, taskId: taskValue }, file);
+      } else {
+        body = {
+          title: title.trim(),
+          file_name: textOrNull(fileName),
+          file_url: textOrNull(fileUrl),
+          notes: textOrNull(notes),
+          task_id: taskValue,
+        };
+      }
       const saved = item ? await attachmentsApi.update(projectId, item.id, body) : await attachmentsApi.create(projectId, body);
       toast.success(t('common.saved'));
       onSaved(saved);
@@ -70,7 +142,7 @@ function AttachmentDialog({
       <form className="form" onSubmit={submit}>
         <p className="banner banner-info">
           <Icon name="link" />
-          <span>{t('attachments.linkOnly')}</span>
+          <span>{t('attachments.intro')}</span>
         </p>
         <div className="form-grid">
           <Field label={t('attachments.titleLabel')} className="span-2">
@@ -79,9 +151,49 @@ function AttachmentDialog({
           <Field label={t('attachments.fileName')}>
             <input value={fileName} onChange={(e) => setFileName(e.target.value)} maxLength={255} />
           </Field>
-          <Field label={t('attachments.fileUrl')} hint={t('attachments.fileUrlHint')}>
-            <input value={fileUrl} onChange={(e) => setFileUrl(e.target.value)} maxLength={2000} />
+          <Field label={t('attachments.fileUrl')} hint={file ? t('attachments.pathIgnored') : t('attachments.fileUrlHint')}>
+            <input value={fileUrl} onChange={(e) => setFileUrl(e.target.value)} maxLength={2000} disabled={file !== null} data-testid="attachment-url" />
           </Field>
+          <div className="span-2 attachment-picker">
+            <input
+              ref={fileInput}
+              type="file"
+              className="visually-hidden"
+              tabIndex={-1}
+              data-testid="attachment-file"
+              onChange={(event) => {
+                pickFile(event.target.files?.[0]);
+                event.target.value = '';
+              }}
+            />
+            <button type="button" className="btn" onClick={() => fileInput.current?.click()} data-testid="attachment-choose">
+              <Icon name="upload" /> {t('attachments.chooseFile')}
+            </button>
+            <span className="text-muted text-small" data-testid="attachment-chosen">
+              {file ? t('attachments.chosenFile', { name: file.name, size: formatBytes(file.size) }) : t('attachments.noFile')}
+            </span>
+            {file && (
+              <button type="button" className="btn btn-sm btn-danger-ghost" onClick={() => setFile(null)}>
+                <Icon name="x" /> {t('attachments.removeChosen')}
+              </button>
+            )}
+          </div>
+          {tooLarge && settings && (
+            <p className="form-error span-2" role="alert" data-testid="attachment-too-large">
+              {t('attachments.fileTooLarge', { max: settings.max_mb })}
+            </p>
+          )}
+          {item?.stored && !file && !pathChanged && (
+            <p className="text-muted text-small span-2" data-testid="attachment-stored-hint">
+              <Icon name="file" /> {t('attachments.storedFile')}
+              {item.size_bytes !== null && ` (${formatBytes(item.size_bytes)})`} — {t('attachments.storedHint')}
+            </p>
+          )}
+          {messageKey && (
+            <p className="text-muted text-small span-2" role="status" data-testid="attachment-outcome">
+              {t(messageKey as 'attachments.outcome.upload', { dir: settings?.storage_dir ?? '' })}
+            </p>
+          )}
           {taskId === undefined && (
             <Field label={t('attachments.task')} className="span-2">
               <select value={task} onChange={(e) => setTask(e.target.value)}>
@@ -98,7 +210,7 @@ function AttachmentDialog({
             <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} maxLength={10000} />
           </Field>
         </div>
-        <FormActions busy={busy} onCancel={onClose} />
+        <FormActions busy={busy || tooLarge} onCancel={onClose} />
       </form>
     </Modal>
   );
@@ -109,7 +221,7 @@ interface AttachmentsPanelProps extends ProjectTabProps {
   taskId?: number;
 }
 
-/** Note e documenti allegati del progetto (o di un task): il backend conserva solo titolo, nome e link/percorso. */
+/** Note e documenti allegati del progetto (o di un task): file conservati dal server oppure collegamenti/percorsi. */
 export function AttachmentsPanel({ project, open, onFail, taskId }: AttachmentsPanelProps) {
   const { t, lang } = useI18n();
   const me = useAuthStore((state) => state.user);
@@ -143,7 +255,7 @@ export function AttachmentsPanel({ project, open, onFail, taskId }: AttachmentsP
           </button>
         )}
       </div>
-      <p className="text-muted text-small">{t('attachments.linkOnly')}</p>
+      <p className="text-muted text-small">{t('attachments.intro')}</p>
       <AsyncContent state={state}>
         {(list) =>
           list.length === 0 ? (
@@ -163,13 +275,22 @@ export function AttachmentsPanel({ project, open, onFail, taskId }: AttachmentsP
                 </thead>
                 <tbody>
                   {list.map((item) => (
-                    <tr key={item.id}>
+                    <tr key={item.id} data-testid={`attachment-row-${item.id}`}>
                       <td>
                         <strong>{item.title}</strong>
                         {item.file_name && <div className="text-muted text-small">{item.file_name}</div>}
                       </td>
                       <td className="break-all">
-                        {item.file_url ? (
+                        {item.stored ? (
+                          <div className="stack-sm">
+                            <span className="text-small">
+                              <Icon name="file" /> {t('attachments.storedFile')}
+                              {item.size_bytes !== null && ` (${formatBytes(item.size_bytes)})`}
+                            </span>
+                            <DownloadButton item={item} />
+                            {item.file_url && <code className="text-muted text-small">{item.file_url}</code>}
+                          </div>
+                        ) : item.file_url ? (
                           isWebUrl(item.file_url) ? (
                             <a href={item.file_url} target="_blank" rel="noopener noreferrer">
                               {item.file_url}

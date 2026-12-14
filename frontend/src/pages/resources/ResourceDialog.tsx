@@ -51,6 +51,7 @@ export function ResourceDialog({ resource, onClose, onSaved }: { resource: Resou
     last_name: resource?.last_name ?? '',
     resource_type_id: (resource?.resource_type_id ?? null) as number | null,
     role_label: resource?.role_label ?? '',
+    email: resource?.email ?? '',
     department: resource?.department ?? '',
     color: resource?.color ?? '#2563eb',
     icon: resource?.icon ?? '',
@@ -71,6 +72,7 @@ export function ResourceDialog({ resource, onClose, onSaved }: { resource: Resou
         last_name: form.last_name,
         resource_type_id: form.resource_type_id,
         role_label: form.role_label.trim() || null,
+        email: form.email.trim() || null,
         department: form.department.trim() || null,
         color: form.color || null,
         icon: form.icon.trim() || null,
@@ -115,6 +117,9 @@ export function ResourceDialog({ resource, onClose, onSaved }: { resource: Resou
         </Field>
         <Field label={t('resources.roleLabel')}>
           <input value={form.role_label} onChange={(e) => set('role_label', e.target.value)} maxLength={100} />
+        </Field>
+        <Field label={t('resources.email')} hint={t('resources.emailHint')} className="span-2">
+          <input type="email" value={form.email} onChange={(e) => set('email', e.target.value)} maxLength={254} name="email" autoComplete="off" />
         </Field>
         <Field label={t('resources.department')}>
           <input value={form.department} onChange={(e) => set('department', e.target.value)} maxLength={100} />

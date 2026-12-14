@@ -163,8 +163,8 @@ export function PlannerGrid(props: PlannerGridProps) {
 
       {lanes.map((lane) => {
         const { resource, analysis, summary } = lane;
-        const over = summary.allocated > summary.available + 1e-6;
-        const pct = summary.available > 0 ? Math.min(100, (summary.allocated / summary.available) * 100) : summary.allocated > 0 ? 100 : 0;
+        const over = summary.allocated > summary.available + summary.overtime + 1e-6;
+        const pct = summary.available + summary.overtime > 0 ? Math.min(100, (summary.allocated / (summary.available + summary.overtime)) * 100) : summary.allocated > 0 ? 100 : 0;
         return (
           <div className="planner-row lane-row" key={resource.id} data-testid={`lane-${resource.id}`}>
             <div className="res-cell">
@@ -178,6 +178,12 @@ export function PlannerGrid(props: PlannerGridProps) {
                 </span>
                 <span data-testid={`lane-summary-${resource.id}`}>
                   {t('planner.summary', { allocated: formatHours(summary.allocated, lang), available: formatHours(summary.available, lang) })}
+                  {summary.overtime > 0 && (
+                    <span className="overtime-note" data-testid={`lane-overtime-${resource.id}`}>
+                      {' '}
+                      {t('planner.summaryOvertime', { hours: formatHours(summary.overtime, lang) })}
+                    </span>
+                  )}
                 </span>
               </div>
             </div>
@@ -233,15 +239,16 @@ export function PlannerGrid(props: PlannerGridProps) {
                 const task = tasksById.get(slot.task_id);
                 const project = task ? projectsById.get(task.project_id) : undefined;
                 const editable = canEdit(slot);
-                const conflict = analysis.overlappingSlots.has(slot.id) || flagged.has(slot.id);
-                const label = t('planner.slotLabel', {
-                  task: task?.name ?? `#${slot.task_id}`,
-                  project: project?.name ?? '',
-                  start: formatDate(slot.start_date, lang),
-                  end: formatDate(slot.end_date, lang),
-                  hours: formatHours(slot.allocated_hours, lang),
-                  load: slot.load_pct,
-                });
+                const conflict = analysis.conflictingSlots.has(slot.id) || flagged.has(slot.id);
+                const label =
+                  t('planner.slotLabel', {
+                    task: task?.name ?? `#${slot.task_id}`,
+                    project: project?.name ?? '',
+                    start: formatDate(slot.start_date, lang),
+                    end: formatDate(slot.end_date, lang),
+                    hours: formatHours(slot.allocated_hours, lang),
+                    load: slot.load_pct,
+                  }) + (slot.overtime_hours_per_day > 0 ? ` – ${t('planner.slotOvertime', { hours: formatHours(slot.overtime_hours_per_day, lang) })}` : '');
                 const cls = [
                   'slot',
                   conflict ? 'conflict' : '',
@@ -285,6 +292,11 @@ export function PlannerGrid(props: PlannerGridProps) {
                       {conflict && <span className="slot-flag" aria-hidden="true">!</span>}
                       <span className="slot-title">{task?.name ?? `#${slot.task_id}`}</span>
                       <span className="slot-hours">{formatHours(slot.allocated_hours, lang)}h</span>
+                      {slot.overtime_hours_per_day > 0 && (
+                        <span className="slot-overtime" data-testid={`slot-overtime-${slot.id}`} title={t('planner.slotOvertime', { hours: formatHours(slot.overtime_hours_per_day, lang) })}>
+                          +{formatHours(slot.overtime_hours_per_day, lang)}h
+                        </span>
+                      )}
                     </button>
                     {editable && !placement.clippedEnd && (
                       <span className="resize-handle end" draggable onDragStart={(event) => startResize(event, slot, 'end')} aria-hidden="true" />

@@ -5,10 +5,21 @@
 An **allocation slot** commits a resource to a task for a range of dates. It has a resource, a start and end date, the «Allocated hours», a «Load %», the exceptions for Saturday/Sunday/holidays and notes. A task can have **several slots**, even on different resources and in distant periods.
 
 - The **usable days** of a slot are the resource's working days in the range, excluding holidays (unless an exception applies) and approved absences.
-- The **capacity** of a day is `(resource's hours per day − approved permit hours) × load %`. The slot's capacity is the sum of its usable days.
+- The **capacity** of a day is `(resource's hours per day − approved permit hours) × load %`, plus any **overtime** declared on the slot ([Overtime](#slot-planning-overtime)). The slot's capacity is the sum of its usable days.
 - The slot's hours are **distributed over the usable days** in proportion to each day's capacity. If you do not specify the hours, the slot uses all of its capacity.
 - The «Load %» (from 1 to 100) says how much of the resource's day you dedicate to the task: with 50% and 8 h per day each usable day is worth 4 h.
 - The task's allocated hours are always the sum of the slots; creating, shortening, moving or deleting a slot immediately updates allocated and unallocated hours ([Tasks and the hours model](#tasks-hours-hours)).
+
+## Overtime {#overtime}
+
+If meeting the schedule requires working **beyond the resource's normal capacity** (usually 8 hours per day), declare the overtime on the slot with the «Overtime per day (h)» field of the slot window (from 0 to 24, in steps of 0.25; 0 = no overtime).
+
+- Overtime is **for every usable day** of the slot and is **added to the day's normal capacity**: with 8 h per day and «Overtime per day (h)» = 2 every usable day is worth 10 h, so a 5-day slot accepts up to 50 «Allocated hours» instead of 40.
+- It only applies to usable days: it does not make an absence, a holiday or a day without normal capacity usable. It is not scaled by the «Load %».
+- Normal capacity plus overtime cannot exceed **24 hours per day** (otherwise the `INVALID_OVERTIME` error).
+- The preview shows "normal capacity … h + overtime … h = … h". In the planner the slot carries a label with the overtime hours per day (for example "+2h") and the lane summary shows the declared overtime hours; the task detail and the slot export (column `overtime_hours_per_day`) report it too.
+- If you remove or reduce the overtime without specifying the hours, the slot's hours are rescaled to the new capacity and the hours no longer covered return to unallocated on the task.
+- When overloads are computed, the overtime declared by the slots active on a day **is added to the resource's capacity for that day** ([Conflicts, warnings and blocking errors](#slot-planning-conflicts)): the 10 hours of the example are not an overload. In the «Resource load» view and on the dashboard the available hours include the declared overtime.
 
 ## The Planning page {#planner-page}
 
@@ -34,7 +45,7 @@ Slots are bars coloured by project, with the task name and hours. Filters and ti
 
 - **Move:** drag it onto another day or another lane (another resource). It is saved immediately and keeps its duration in calendar days.
 - **Resize:** drag the handle on the left or right edge. The opposite edge stays fixed.
-- **Edit in detail:** click the slot to open «Edit slot» (resource, dates, hours, load, exceptions, notes); from there you can also delete it with «Delete».
+- **Edit in detail:** click the slot to open «Edit slot» (resource, dates, hours, load, overtime, exceptions, notes); from there you can also delete it with «Delete».
 - If the change is rejected (blocking error) a message appears and the slot stays as it was, highlighted.
 - Slots of completed or cancelled tasks or of closed projects cannot be edited: clicking opens the task.
 
@@ -83,7 +94,8 @@ When you save a slot the application evaluates it and distinguishes two cases:
 | `NO_USABLE_DAYS` | There is no working day for the resource in the range («No usable working days in the range for this resource.») | Widen the dates or turn on the Saturday/Sunday/holidays exceptions |
 | `RESOURCE_UNAVAILABLE` | All working days in the range are covered by approved absences or permits | Move the slot or choose another resource |
 | `TRAVEL_BLOCKED` | The task is «At client» and the resource has travel blocks on some usable days | Exclude those days, choose another resource or change the task's place |
-| `CAPACITY_EXCEEDED` | The hours specified exceed the slot's capacity | Reduce the hours, lengthen the slot or raise the load % |
+| `CAPACITY_EXCEEDED` | The hours specified exceed the slot's capacity (overtime included) | Reduce the hours, lengthen the slot, raise the load % or declare overtime |
+| `INVALID_OVERTIME` | Normal capacity plus overtime exceeds 24 hours per day | Reduce the overtime |
 | `SLOT_RANGE_TOO_LONG` | The slot lasts more than 3 years | Split it into several slots |
 | `INVALID_DATE_RANGE` | The start date is after the end date | Correct the dates |
 
@@ -92,17 +104,18 @@ When you save a slot the application evaluates it and distinguishes two cases:
 | Code | What it means |
 | --- | --- |
 | `ABSENCE_OVERLAP` | Some days of the slot are excluded because the resource has approved absences |
-| `SLOT_OVERLAP` | The resource already has other slots on the same usable days |
-| `RESOURCE_OVERLOAD` | On some days the total load exceeds the resource's availability |
+| `RESOURCE_OVERLOAD` | On some days the **sum of the hours** of the resource's slots exceeds its capacity (hours per day minus permits, plus the overtime declared by the slots of that day) |
 | `TASK_OVER_ALLOCATED` | The allocated hours exceed the task's planned hours |
+
+**Overlapping is not a conflict.** Two or more slots of the same resource can cover the same days with no warning at all, as long as the sum of the hours of each day stays within capacity (for example 4 h + 4 h on an 8 h day). Warnings, notifications, highlighting in the lane and the «Conflicts only» filter appear **only when the sum of the hours exceeds the capacity**.
 
 **Where you see them:**
 
 - In the **preview** of the slot window, updated as you change the fields.
-- After saving, a «Slot saved with warnings» notice and the slots involved marked with an exclamation mark and a dashed outline in the lane; the «Conflicts only» filter shows only those.
-- In the «Alerts» view ([Alerts](#advanced-views-alerts)) and, for overlaps and overloads, in a **notification** to the task owner, the project manager and the users linked to the resource.
+- After saving, a «Slot saved with warnings» notice and the slots involved in the overload marked with an exclamation mark and a dashed outline in the lane; the «Conflicts only» filter shows only those.
+- In the «Alerts» view ([Alerts](#advanced-views-alerts)) and, for overloads, in a **notification** to the task owner, the project manager and the users linked to the resource.
 
-**How to resolve them:** shorten or move one of the slots, reduce the «Load %», assign the work to another resource or redistribute the hours.
+**How to resolve them:** shorten or move one of the slots, reduce the «Load %», declare the overtime needed, assign the work to another resource or redistribute the hours.
 
 ## Multiple selection and deletion {#multi-select}
 
@@ -119,4 +132,4 @@ Planning can be used without a mouse:
 
 ## From the task detail {#from-task}
 
-You can also create and edit slots from the task page: «Allocation slots» section, «New slot» button (same window with preview) and, for each row, edit and delete. A table lists resource, period, hours, load and exceptions of each slot.
+You can also create and edit slots from the task page: «Allocation slots» section, «New slot» button (same window with preview) and, for each row, edit and delete. A table lists resource, period, hours, load, overtime and exceptions of each slot.

@@ -22,7 +22,7 @@ There are three available actions: «Download PDF», «Prepare email» and, for 
 
 ## PDF {#pdf}
 
-«Download PDF» generates on the server a document with the chosen contents and downloads it. To share it with the resource or with others, attach it by hand to a message.
+«Download PDF» generates on the server an A4 document with the chosen contents and downloads it. Tables have fixed-width columns with long text wrapping, the header repeats on every page and the footer shows the title and the page numbering. To share it with the resource or with others, attach it by hand to a message.
 
 ## Email with the HTML in the clipboard {#email}
 
@@ -38,7 +38,7 @@ Things to know:
 - A `mailto:` link can only carry recipients and subject, **not the body**: that is why the report has to be pasted from the clipboard. A box below the buttons reminds you of this.
 - Copying to the clipboard only works on secure pages (HTTPS or localhost) and if the browser allows it. If it fails «Copying to the clipboard failed» appears and the box tells you to try again or to download the PDF.
 - The PDF is **not attached automatically**: download it with «Download PDF» and attach it yourself.
-- Pre-filled recipients: for the **project** the project managers, the task owners and the users linked to resources with slots in the project; for the **task** the project team plus the owner and the task's resources; for the **resource** the users linked to that resource. Only active users with an email count. If there are none, «No recipients found: enter them by hand.» appears.
+- Pre-filled recipients: for the **project** the project managers, the task owners and the users linked to resources with slots in the project; for the **task** the project team plus the owner and the task's resources; for the **resource** the users linked to that resource **plus the «Email» set in the resource page** (without duplicates). The «Email» of the resources with slots is also added to project and task emails. Only active users with an email count. If there are none, «No recipients found: enter them by hand.» appears; for a resource the message is «No recipients: set the email on the resource page or link a user.».
 - If the mail program does not open, the report is still in the clipboard (if the copy succeeded): open one by hand and paste.
 
 ## Project Markdown {#markdown}
@@ -50,7 +50,7 @@ Things to know:
 In Planning, the «Export slots» menu downloads the allocation slots as **CSV** («Download CSV») or **Excel** («Download Excel (.xlsx)»). You need export permission on slots (normally project manager and department manager).
 
 - The file respects the current filters: the chosen project, the resource (only if you have selected **one**: with several resources selected the export includes them all) and the visible period, if the «Visible period only» tick is on (it is at the start).
-- The columns are: `slot_id`, `project_id`, `project`, `task_id`, `task`, `resource_id`, `resource`, `start_date`, `end_date`, `allocated_hours`, `load_pct`, `allow_saturday`, `allow_sunday`, `allow_holidays`, `notes`.
+- The columns are: `slot_id`, `project_id`, `project`, `task_id`, `task`, `resource_id`, `resource`, `start_date`, `end_date`, `allocated_hours`, `load_pct`, `overtime_hours_per_day`, `allow_saturday`, `allow_sunday`, `allow_holidays`, `notes`.
 - The CSV is UTF-8 with BOM, so it opens correctly in Excel; cells that would start like formulas are neutralised.
 - After the download «Slot export downloaded» appears.
 

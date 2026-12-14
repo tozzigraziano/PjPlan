@@ -16,10 +16,7 @@ const warnings: Warnings = {
   over_planned_tasks: [
     { task_id: 5, task_name: 'Staffa', project_id: 2, project_name: 'Impianto', status: 'in_progress', task_owner_id: null, planned_hours: 8, logged_hours: 11, excess_hours: 3 },
   ],
-  slot_conflicts: [
-    { type: 'SLOT_OVERLAP', resource_id: 7, resource_name: 'Anna Rossi', dates: ['2027-03-02', '2027-03-03'], slot_ids: [1, 2] },
-    { type: 'RESOURCE_OVERLOAD', resource_id: 7, resource_name: 'Anna Rossi', dates: ['2027-03-02'], slot_ids: [1, 2] },
-  ],
+  slot_conflicts: [{ type: 'RESOURCE_OVERLOAD', resource_id: 7, resource_name: 'Anna Rossi', dates: ['2027-03-02'], slot_ids: [1, 2] }],
   travel_conflicts: [{ resource_id: 8, resource_name: 'Bob Neri', slot_id: 9, task_id: 6, task_name: 'Posa', dates: ['2027-03-04'] }],
 };
 
@@ -27,7 +24,7 @@ describe('groupWarnings', () => {
   it('groups by type in a fixed order with links to the related task, resource and project', () => {
     const groups = groupWarnings(warnings);
     expect(groups.map((g) => g.type)).toEqual([...ALERT_GROUP_ORDER]);
-    expect(groups.map((g) => g.items.length)).toEqual([3, 1, 2, 1]);
+    expect(groups.map((g) => g.items.length)).toEqual([3, 1, 1, 1]);
 
     const [deadline, overdue, today] = groups[0].items;
     expect(deadline).toMatchObject({ messageKey: 'alerts.deadline.upcoming', severity: 'warning', to: '/projects/2/tasks/1' });
@@ -36,7 +33,7 @@ describe('groupWarnings', () => {
     expect(today.messageKey).toBe('alerts.deadline.today');
 
     expect(groups[1].items[0]).toMatchObject({ messageKey: 'alerts.overPlanned', to: '/projects/2/tasks/5', params: { excess: 3 } });
-    expect(groups[2].items.map((i) => i.kindKey)).toEqual(['alerts.kind.SLOT_OVERLAP', 'alerts.kind.RESOURCE_OVERLOAD']);
+    expect(groups[2].items.map((i) => i.kindKey)).toEqual(['alerts.kind.RESOURCE_OVERLOAD']);
     expect(groups[2].items[0].to).toBe('/planning?view=day&date=2027-03-02&resources=7');
     expect(groups[3].items[0].extraLinks).toEqual([
       { to: '/resources/8', kind: 'resource' },
@@ -47,8 +44,8 @@ describe('groupWarnings', () => {
   it('omits empty groups and counts items overall and per group', () => {
     const only = { ...warnings, imminent_deadlines: [], slot_conflicts: [], travel_conflicts: [] };
     expect(groupWarnings(only).map((g) => g.type)).toEqual(['over_planned_tasks']);
-    expect(countWarnings(warnings)).toBe(7);
-    expect(countsByGroup(warnings)).toEqual({ imminent_deadlines: 3, over_planned_tasks: 1, slot_conflicts: 2, travel_conflicts: 1 });
+    expect(countWarnings(warnings)).toBe(6);
+    expect(countsByGroup(warnings)).toEqual({ imminent_deadlines: 3, over_planned_tasks: 1, slot_conflicts: 1, travel_conflicts: 1 });
     expect(groupWarnings({ ...only, over_planned_tasks: [] })).toEqual([]);
   });
 

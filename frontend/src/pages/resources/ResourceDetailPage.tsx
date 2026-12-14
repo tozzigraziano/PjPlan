@@ -81,6 +81,12 @@ export function ResourceDetailPage() {
               <span className="stat-value">{types.find((type) => type.id === resource.resource_type_id)?.name ?? `#${resource.resource_type_id}`}</span>
             </div>
             <div className="stat">
+              <span className="stat-label">{t('resources.email')}</span>
+              <span className="stat-value" data-testid="resource-email">
+                {resource.email ?? '—'}
+              </span>
+            </div>
+            <div className="stat">
               <span className="stat-label">{t('resources.hoursPerDay')}</span>
               <span className="stat-value">{formatHours(resource.hours_per_day, lang)} h</span>
             </div>

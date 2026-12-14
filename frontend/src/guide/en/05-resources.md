@@ -13,7 +13,7 @@ Resources are the people (or equipment) to whom work is assigned. The «Registry
 
 1. Press «New resource».
 2. Fill in «First name» and «Last name» and choose the «Resource type». If the list is empty, or a type is marked «not permitted», ask the administrator ([Resource types](#roles-permissions-resource-types)).
-3. Optional: «Role / skill» and «Department» (descriptive labels, also used for filtering), colour and icon.
+3. Optional: «Role / skill» and «Department» (descriptive labels, also used for filtering), colour and icon. The resource's «Email» is optional: if you enter it, it becomes the recipient of «Prepare email» from the resource page (it is added to the users linked to the resource, without duplicates; see [Email with the HTML on the clipboard](#reports-exports-email)) and it is shown in the page.
 4. Set the «Hours per day» (from 0.5 to 24) and the «Working days» with the day selector: by default Monday to Friday.
 5. With «Hide from planning» the resource does not appear in the planning views.
 

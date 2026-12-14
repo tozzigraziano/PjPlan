@@ -41,7 +41,7 @@ L'icona a campana nell'header mostra il numero delle notifiche non lette (dalle 
 | Ferie/permessi approvati o respinti | Chi ha fatto la richiesta (non chi ha deciso) | Un approvatore decide la richiesta | «Ferie e permessi» |
 | Segnalazione assegnata | L'utente assegnatario | Una segnalazione cliente gli viene assegnata | Tab «Segnalazioni cliente» del progetto |
 | Ore pianificate superate | Responsabile del task e project manager del progetto (non l'autore) | Un consuntivo porta le ore registrate oltre le pianificate | Task |
-| Conflitto di assegnazione | Responsabile del task, project manager e utenti collegati alla risorsa (non l'autore) | Si salva uno slot con avviso `SLOT_OVERLAP` o `RESOURCE_OVERLOAD` | Task |
+| Conflitto di assegnazione | Responsabile del task, project manager e utenti collegati alla risorsa (non l'autore) | Si salva uno slot con avviso `RESOURCE_OVERLOAD` (somma delle ore oltre la capacità; la semplice sovrapposizione non notifica) | Task |
 
 Le notifiche sono personali: ognuno vede solo le proprie.
 

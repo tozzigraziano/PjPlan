@@ -11,6 +11,7 @@ import 'dotenv/config';
 import { PrismaClient, UserRole } from '@prisma/client';
 import { z } from 'zod';
 import { hashPassword, passwordSchema } from '../src/lib/password';
+import { migrateLegacyTaskLinks } from '../src/services/taskLinks';
 import { emailSchema } from '../src/lib/validate';
 
 export const DEV_DEFAULT_ADMIN_PASSWORD = 'ChangeMe!2026';
@@ -149,6 +150,7 @@ export interface SeedOptions {
 export interface SeedResult {
   adminCreated: boolean;
   permissionsCreated: number;
+  taskLinksMigrated: number;
 }
 
 export async function seedAdmin(prisma: PrismaClient, options: SeedOptions): Promise<boolean> {
@@ -185,7 +187,9 @@ export async function seedPermissions(prisma: PrismaClient): Promise<number> {
 export async function seedDatabase(prisma: PrismaClient, options: SeedOptions): Promise<SeedResult> {
   const adminCreated = await seedAdmin(prisma, options);
   const permissionsCreated = await seedPermissions(prisma);
-  return { adminCreated, permissionsCreated };
+  // Collegamenti task legacy (colonne singole) → task_links: idempotente, ripetibile a ogni avvio
+  const taskLinksMigrated = await migrateLegacyTaskLinks(prisma);
+  return { adminCreated, permissionsCreated, taskLinksMigrated };
 }
 
 

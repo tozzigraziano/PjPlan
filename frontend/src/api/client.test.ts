@@ -87,6 +87,28 @@ describe('createApiClient', () => {
     expect(backend.calls.some((call) => call.url === '/auth/refresh')).toBe(false);
   });
 
+  it('notifies successful writes (post/put/delete) but not reads or failures', async () => {
+    const onMutation = vi.fn();
+    const adapter: AxiosAdapter = async (config) => {
+      if (config.url === '/fail') {
+        const response = { data: { data: null, error: { code: 'CONFLICT', message: 'x' } }, status: 409, statusText: '409', headers: {}, config };
+        throw Object.assign(new Error('HTTP 409'), { isAxiosError: true, config, response });
+      }
+      return { data: { data: {}, error: null }, status: 200, statusText: '200', headers: {}, config };
+    };
+    const client = createApiClient({ baseURL: '', getAccessToken: () => 't', setAccessToken: () => undefined, onAuthFailure: () => undefined, onMutation, adapter });
+    await client.get('/projects');
+    await client.post('/projects', {});
+    await client.put('/projects/1', {});
+    await client.del('/projects/1');
+    await expect(client.post('/fail', {})).rejects.toBeInstanceOf(ApiError);
+    expect(onMutation.mock.calls).toEqual([
+      ['post', '/projects'],
+      ['put', '/projects/1'],
+      ['delete', '/projects/1'],
+    ]);
+  });
+
   it('rebuilds the error envelope when a blob download fails with a JSON error body', async () => {
     const adapter: AxiosAdapter = async (config) => {
       const body = new Blob([JSON.stringify({ data: null, error: { code: 'FORBIDDEN', message: 'Insufficient permissions' } })], { type: 'application/json' });
@@ -102,6 +124,7 @@ describe('fileNameFromDisposition', () => {
   it('reads the file name from Content-Disposition, with a fallback', () => {
     expect(fileNameFromDisposition('attachment; filename="project-3.pdf"', 'x.pdf')).toBe('project-3.pdf');
     expect(fileNameFromDisposition("attachment; filename*=UTF-8''report%20q1.pdf", 'x.pdf')).toBe('report q1.pdf');
+    expect(fileNameFromDisposition(`attachment; filename="citt?.txt"; filename*=UTF-8''citt%C3%A0.txt`, 'x.txt')).toBe('città.txt');
     expect(fileNameFromDisposition(undefined, 'x.pdf')).toBe('x.pdf');
   });
 });

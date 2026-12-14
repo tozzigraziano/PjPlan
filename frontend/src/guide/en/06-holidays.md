@@ -16,7 +16,7 @@ The administrator (or whoever has permissions on the Holidays section) adds the 
 
 - «Date» and «Name» are required.
 - «Country»: empty means the holiday applies to any default country; with a code it only applies when it matches the default country.
-- «Site»: if specified, the holiday only applies to the tasks of that site; empty = «All sites».
+- «Site»: if specified, the holiday only applies to the tasks of that site (those that already have a site from earlier data: the task form no longer lets you choose it); empty = «All sites».
 
 ## How they affect planning {#effects}
 

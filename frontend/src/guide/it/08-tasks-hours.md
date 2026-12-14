@@ -16,10 +16,30 @@ Il modulo del task («Nuovo task» o «Modifica task») raccoglie:
 - **«Ore pianificate»**: il monte ore (anche frazioni di ora, a passi di 0,25).
 - **Date facoltative:** «Data inizio» e «Scadenza». Un task può non avere né l'una né l'altra, per una pianificazione flessibile.
 - **«Fascia oraria»:** inizio e fine della fascia giornaliera prevista (informativa, per pianificazioni di dettaglio).
-- **«Luogo di esecuzione»:** «In sede», «Presso il cliente» o «Remoto». Con «Presso il cliente» scegli l'«Indirizzo del cliente» tra quelli del cliente del progetto; per «In sede» e «Presso il cliente» puoi indicare anche la «Sede».
+- **«Luogo di esecuzione»:** «In sede», «Presso il cliente» o «Remoto». Con «Presso il cliente» scegli l'«Indirizzo del cliente» tra quelli del cliente del progetto. Il modulo non chiede più la sede: un task che ne ha già una la conserva e la mappa lo mostra su quella sede.
 - **«Eccezioni giorni lavorativi»:** «Sabato lavorativo», «Domenica lavorativa» e «Festivi lavorativi» sono i valori predefiniti con cui si propongono i **nuovi slot** del task: non cambiano i giorni lavorativi della risorsa. «Data flessibile» è un'indicazione informativa.
-- **«Milestone collegata»**, «Inizio collegato al task» e «Fine collegata al task»: collegamenti registrati per riferimento. L'applicazione **non** ricalcola automaticamente le date in base a questi collegamenti.
+- **«Milestone collegata»:** collegamento registrato per riferimento, non influisce sulle date.
+- **«Inizio collegato ai task»** e **«Fine collegata ai task»:** puoi scegliere **più di un task** in ciascun elenco (casella per ogni task, con ricerca per nome; i task scelti compaiono come etichette sopra l'elenco). Sono ammessi solo i task dello stesso progetto, diversi dal task stesso e senza cicli (A dopo B e B dopo A). Vedi [Collegamenti tra task e ricalcolo delle date](#tasks-hours-links).
 - **«Annotazione»:** una nota breve in testo semplice, raccolta nella vista «Annotazioni» ([Annotazioni](#advanced-views-annotations)). Descrizione e note supportano il Markdown.
+
+## Collegamenti tra task e ricalcolo delle date {#links}
+
+I collegamenti tengono allineate le date dei task dello stesso progetto. La specifica non ne definisce il significato esatto, quindi l'applicazione adotta questa interpretazione:
+
+- **«Inizio collegato ai task» = predecessori.** Il task inizia il **giorno dopo la scadenza più tarda** tra i task scelti. I task scelti senza scadenza sono ignorati.
+- **«Fine collegata ai task» = successori.** La scadenza del task è il **giorno prima dell'inizio più vicino** tra i task scelti. I task scelti senza data di inizio sono ignorati.
+- Le **ore pianificate non cambiano mai**: si spostano solo le date. Se il nuovo inizio supera la scadenza del task, la scadenza viene portata al giorno di inizio. Se i vincoli sono incompatibili (l'inizio imposto dai predecessori cade dopo la fine imposta dai successori) il task resta invariato e il ricalcolo lo segnala.
+- Un task che non ha predecessori (o successori) con la data necessaria mantiene le date inserite a mano.
+
+**Quando si ricalcola.** Al salvataggio di un task con collegamenti o con date modificate, e a cascata sui task che ne dipendono (anche tramite catene di collegamenti), nella stessa operazione. I task «Completato» e «Annullato» non vengono mai spostati (restano comunque un riferimento per gli altri) e un progetto chiuso non viene toccato.
+
+**«Ricalcola date».** Nel pannello dei task della panoramica del progetto il pulsante «Ricalcola date» (visibile se almeno un task ha collegamenti, con il permesso di modifica sui task e il progetto aperto) ricalcola tutto il progetto e mostra quanti task sono stati aggiornati; se due vincoli sono incompatibili elenca i task lasciati invariati.
+
+**Dove si vedono.** Nella riga del task compaiono "Inizia dopo: …" e "Termina prima di: …"; nel dettaglio del task i collegamenti sono elencati sotto «Inizio collegato ai task» e «Fine collegata ai task».
+
+**Esempio.** "Progettazione" scade il 5 marzo e "Cablaggio" il 12 marzo; "Collaudo" ha entrambi come «Inizio collegato ai task»: inizierà il 13 marzo. Se poi sposti la scadenza di "Cablaggio" al 20 marzo, "Collaudo" passa al 21 marzo e, se a sua volta è collegato a un altro task, lo sposta di conseguenza.
+
+**Limiti.** Sono ammessi solo task dello stesso progetto, mai il task stesso, e i cicli (A dopo B e B dopo A) sono rifiutati. I collegamenti non cambiano slot né ore consuntivate; la data di inizio/scadenza di un task non sposta automaticamente i suoi slot.
 
 ## Stati del task {#statuses}
 

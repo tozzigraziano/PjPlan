@@ -6,7 +6,6 @@ import { toDbDate, toDbTime } from '../lib/dates';
 import { SECTION } from '../lib/permissions';
 import { computeProgress } from '../lib/progress';
 import { sendOk } from '../lib/response';
-import { serializeTask } from '../lib/serializers';
 import {
   dateSchema,
   hoursSchema,
@@ -22,6 +21,8 @@ import {
 } from '../lib/validate';
 import { createAuthMiddleware } from '../middleware/auth';
 import type { Db } from '../services/calendar';
+import { removeStoredFiles, storedPathsOf } from '../services/attachmentStorage';
+import { recalculateDates, replaceTaskLinks, taskLinkIds } from '../services/taskLinks';
 import {
   assertProjectOpen,
   findOpenProject,
@@ -58,8 +59,8 @@ const taskFields = {
   annotation: textSchema(10_000).optional(),
   notes: markdownSchema.optional(),
   linked_milestone_id: nullableId,
-  start_linked_to: nullableId,
-  end_linked_to: nullableId,
+  start_linked_to_ids: z.array(idSchema).max(200).optional(),
+  end_linked_to_ids: z.array(idSchema).max(200).optional(),
   sort_order: sortOrderSchema.optional(),
 };
 const createTaskSchema = z.strictObject(taskFields);
@@ -80,6 +81,18 @@ const merge = <T, U>(value: T | null | undefined, convert: (v: T) => U, current:
   value === undefined ? current : value === null ? null : convert(value);
 const same = <T>(v: T): T => v;
 
+/**
+ * Salva i collegamenti indicati nel body e, se cambiano collegamenti o date, ricalcola le date del task e dei
+ * task che ne dipendono (stessa transazione). Restituisce il task aggiornato.
+ */
+async function applyLinks(tx: Prisma.TransactionClient, task: Task, body: TaskBody): Promise<Task> {
+  const linksGiven = body.start_linked_to_ids !== undefined || body.end_linked_to_ids !== undefined;
+  await replaceTaskLinks(tx, task, { start: body.start_linked_to_ids, end: body.end_linked_to_ids });
+  if (!linksGiven && body.start_date === undefined && body.due_date === undefined) return task;
+  await recalculateDates(tx, task.projectId, [task.id]);
+  return tx.task.findUniqueOrThrow({ where: { id: task.id } });
+}
+
 /** Stato risultante dei riferimenti del task (valori del body sovrapposti a quelli attuali). */
 function mergeRefs(body: TaskBody, current?: Task): TaskRefs {
   return {
@@ -93,8 +106,6 @@ function mergeRefs(body: TaskBody, current?: Task): TaskRefs {
     addressId: merge(body.address_id, same, current?.addressId ?? null),
     plantId: merge(body.plant_id, same, current?.plantId ?? null),
     linkedMilestoneId: merge(body.linked_milestone_id, same, current?.linkedMilestoneId ?? null),
-    startLinkedTo: merge(body.start_linked_to, same, current?.startLinkedTo ?? null),
-    endLinkedTo: merge(body.end_linked_to, same, current?.endLinkedTo ?? null),
   };
 }
 
@@ -131,8 +142,6 @@ function copyData(task: Task, name: string, sortOrder: number): Prisma.TaskUnche
     annotation: task.annotation,
     notes: task.notes,
     linkedMilestoneId: task.linkedMilestoneId,
-    startLinkedTo: task.startLinkedTo,
-    endLinkedTo: task.endLinkedTo,
     sortOrder,
   };
 }
@@ -166,7 +175,7 @@ export function createProjectTasksRouter(deps: AppDeps): Router {
       const plannedHours = body.planned_hours ?? 0;
       const status = body.status ?? 'open';
       const progress = computeProgress(plannedHours, 0, status);
-      return tx.task.create({
+      const created = await tx.task.create({
         data: {
           ...refs,
           projectId,
@@ -186,8 +195,9 @@ export function createProjectTasksRouter(deps: AppDeps): Router {
           sortOrder: body.sort_order ?? (await nextTaskSortOrder(tx, projectId)),
         },
       });
+      return applyLinks(tx, created, body);
     });
-    sendOk(res, serializeTask(task, 0), 201);
+    sendOk(res, await serializeTaskWithAllocation(prisma, task), 201);
   });
 
   return router;
@@ -216,11 +226,11 @@ export function createTasksRouter(deps: AppDeps): Router {
       const current = await findTask(tx, id);
       assertProjectOpen(current.project);
       const refs = mergeRefs(body, current);
-      await validateTaskRefs(tx, current.project, refs, id);
+      await validateTaskRefs(tx, current.project, refs);
       const plannedHours = body.planned_hours ?? current.plannedHours;
       const status = body.status ?? current.status;
       const progress = computeProgress(plannedHours, current.loggedHours, status);
-      return tx.task.update({
+      const updated = await tx.task.update({
         where: { id },
         data: {
           ...refs,
@@ -239,6 +249,7 @@ export function createTasksRouter(deps: AppDeps): Router {
           sortOrder: body.sort_order,
         },
       });
+      return applyLinks(tx, updated, body);
     });
     sendOk(res, await serializeTaskWithAllocation(prisma, task));
   });
@@ -246,12 +257,16 @@ export function createTasksRouter(deps: AppDeps): Router {
   // Slot e time_logs del task sono eliminati in cascata
   router.delete('/:id', requirePermission(SECTION.tasks, 'delete'), async (req: Request, res: Response) => {
     const { id } = idParamSchema.parse(req.params);
-    await prisma.$transaction(async (tx) => {
+    const storedFiles = await prisma.$transaction(async (tx) => {
       await lockTask(tx, id);
       const current = await findTask(tx, id);
       assertProjectOpen(current.project);
+      const files = await storedPathsOf(tx, { taskId: id });
       await tx.task.delete({ where: { id } });
+      return files;
     });
+    // Gli allegati del task sono eliminati in cascata: anche i loro file conservati vanno rimossi
+    await removeStoredFiles(storedFiles);
     sendOk(res, { deleted: true });
   });
 
@@ -263,9 +278,12 @@ export function createTasksRouter(deps: AppDeps): Router {
       const source = await findTask(tx, id);
       assertProjectOpen(source.project);
       const sortOrder = await nextTaskSortOrder(tx, source.projectId);
-      return tx.task.create({ data: copyData(source, body.name ?? source.name, sortOrder) });
+      const created = await tx.task.create({ data: copyData(source, body.name ?? source.name, sortOrder) });
+      const links = await taskLinkIds(tx, source.id);
+      await replaceTaskLinks(tx, created, links);
+      return created;
     });
-    sendOk(res, serializeTask(copy, 0), 201);
+    sendOk(res, await serializeTaskWithAllocation(prisma, copy), 201);
   });
 
   router.put('/:id/order', requirePermission(SECTION.tasks, 'update'), async (req: Request, res: Response) => {

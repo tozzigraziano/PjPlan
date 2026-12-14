@@ -6,7 +6,7 @@
 - **Annotation**: short plain-text note associated with a task, collected in the «Annotations» view.
 - **Absence**: period (vacation, sick leave, permit, other) in which the resource does not work. It counts only if approved and always wins over exceptions.
 - **Travel block**: period in which the resource is not available for travel; it prevents slots on tasks at the client.
-- **Capacity**: hours a resource can dedicate to a task in a day or in a slot: `(hours per day − permits) × load %`.
+- **Capacity**: hours a resource can dedicate to a task in a day or in a slot: `(hours per day − permits) × load %`, plus any declared overtime.
 - **Load %**: share of the resource's day dedicated to the slot.
 - **Completion**: progress as a percentage, `min(100, logged ÷ planned × 100)`.
 - **Time log**: record of the hours actually worked on a task.
@@ -29,8 +29,9 @@
 - **Task owner**: user who supervises a task's progress and changes and receives some notifications.
 - **Revision**: grouping of a project's tasks.
 - **Resource**: person (or equipment) to whom work is assigned; different from the user, to whom it can be linked.
-- **Site**: work location (company or client), used for tasks and for local holidays.
-- **Overload**: day on which the allocated hours exceed the resource's availability.
+- **Site**: work location (company or client), used for local holidays and on the map; it is not chosen in the task form.
+- **Overload**: day on which the sum of the allocated hours exceeds the resource's capacity (declared overtime included); a mere overlap of slots is not one.
+- **Overtime**: extra hours per usable day declared on a slot, beyond the resource's normal capacity.
 - **Template**: reusable structure of tasks and milestones for creating new projects.
 - **Resource type**: category of a resource; it has a dedicated permission key `resource_type:<id>`.
 - **User**: person who accesses the application, with a role; can be linked to a resource.

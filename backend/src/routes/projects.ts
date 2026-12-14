@@ -3,8 +3,8 @@ import { ProjectStatus } from '@prisma/client';
 import { z } from 'zod';
 import type { AppDeps } from '../deps';
 import { toDbDate } from '../lib/dates';
-import { conflict, notFound } from '../lib/errors';
-import { SECTION } from '../lib/permissions';
+import { conflict, forbidden, notFound } from '../lib/errors';
+import { OWN_SCOPE, SECTION } from '../lib/permissions';
 import { sendOk } from '../lib/response';
 import { serializeMilestone, serializeProject, serializeRevision } from '../lib/serializers';
 import {
@@ -17,12 +17,19 @@ import {
 } from '../lib/validate';
 import { createAuthMiddleware } from '../middleware/auth';
 import {
+  assertProjectCodeFree,
+  copyProject,
+  copyProjectSchema,
   createProjectRecord,
   createProjectSchema,
-  nullableDate,
+  lockProjectCodes,
+  normalizeProjectCode,
+  projectCodeKey,
   updateProjectSchema,
   validateProjectRefs,
 } from '../services/projects';
+import { removeStoredFiles, storedPathsOf } from '../services/attachmentStorage';
+import { projectResources } from '../services/projectResources';
 import { findOpenProject, findProject, projectHours, projectHoursByProject } from '../services/tasks';
 
 const listQuerySchema = z.object({
@@ -58,7 +65,7 @@ const childParamsSchema = z.object({ id: paramIdSchema, childId: paramIdSchema }
 export function createProjectsRouter(deps: AppDeps): Router {
   const { prisma } = deps;
   const router = Router();
-  const { authenticate, requirePermission } = createAuthMiddleware(deps);
+  const { authenticate, requirePermission, assertPermission } = createAuthMiddleware(deps);
 
   router.use(authenticate);
 
@@ -81,6 +88,7 @@ export function createProjectsRouter(deps: AppDeps): Router {
               OR: [
                 { name: { contains: query.q, mode: 'insensitive' } },
                 { code: { contains: query.q, mode: 'insensitive' } },
+                { clientCode: { contains: query.q, mode: 'insensitive' } },
               ],
             }
           : {}),
@@ -104,8 +112,17 @@ export function createProjectsRouter(deps: AppDeps): Router {
 
   router.post('/', requirePermission(SECTION.projects, 'create'), async (req: Request, res: Response) => {
     const body = createProjectSchema.parse(req.body);
-    const project = await createProjectRecord(prisma, body);
+    const project = await prisma.$transaction((tx) => createProjectRecord(tx, body));
     sendOk(res, serializeProject(project), 201);
+  });
+
+  // Copia di un progetto esistente (vedi services/projects.ts): il codice va indicato e deve essere libero
+  router.post('/:id/copy', requirePermission(SECTION.projects, 'create'), async (req: Request, res: Response) => {
+    const { id } = idParamSchema.parse(req.params);
+    const body = copyProjectSchema.parse(req.body);
+    if (body.include_slots) await assertPermission(req.user!, SECTION.allocationSlots, 'create');
+    const project = await prisma.$transaction((tx) => copyProject(tx, id, body));
+    await respondProject(res, project.id, 201);
   });
 
   // Un progetto chiuso si può solo riaprire (status: "open", eventualmente insieme ad altre modifiche)
@@ -120,10 +137,14 @@ export function createProjectsRouter(deps: AppDeps): Router {
       const refs = {
         clientId: body.client_id !== undefined ? body.client_id : current.clientId,
         projectManagerId: body.project_manager_id !== undefined ? body.project_manager_id : current.projectManagerId,
-        startDate: body.start_date !== undefined ? (nullableDate(body.start_date) ?? null) : current.startDate,
-        endDate: body.end_date !== undefined ? (nullableDate(body.end_date) ?? null) : current.endDate,
       };
       await validateProjectRefs(tx, refs);
+      // L'unicità si controlla solo se il codice cambia: un progetto con un doppione già esistente resta modificabile
+      const code = body.code !== undefined ? normalizeProjectCode(body.code) : undefined;
+      if (code && projectCodeKey(code) !== projectCodeKey(current.code ?? '')) {
+        await lockProjectCodes(tx);
+        await assertProjectCodeFree(tx, code, id);
+      }
       // Gli indirizzi/sedi cliente dei task devono restare del cliente del progetto
       if (refs.clientId !== current.clientId) {
         const bound = await tx.task.count({
@@ -142,7 +163,8 @@ export function createProjectsRouter(deps: AppDeps): Router {
           ...refs,
           name: body.name,
           description: body.description,
-          code: body.code,
+          code,
+          clientCode: body.client_code !== undefined ? normalizeProjectCode(body.client_code) : undefined,
           status: body.status,
           notes: body.notes,
           generalInfo: body.general_info,
@@ -165,12 +187,49 @@ export function createProjectsRouter(deps: AppDeps): Router {
   // Elimina in cascata revisioni, milestone, task, slot e consuntivi del progetto
   router.delete('/:id', requirePermission(SECTION.projects, 'delete'), async (req: Request, res: Response) => {
     const { id } = idParamSchema.parse(req.params);
-    await prisma.$transaction(async (tx) => {
+    const storedFiles = await prisma.$transaction(async (tx) => {
       await findOpenProject(tx, id);
+      const files = await storedPathsOf(tx, { projectId: id });
       await tx.project.delete({ where: { id } });
+      return files;
     });
+    // Gli allegati sono eliminati in cascata: anche i loro file conservati vanno rimossi
+    await removeStoredFiles(storedFiles);
     sendOk(res, { deleted: true });
   });
+
+  // Risorse che hanno contribuito al progetto (consuntivo e assegnazioni per risorsa e task): sola lettura.
+  // Servono i permessi di lettura su progetti e risorse; ore consuntivate/assegnate solo con la lettura di
+  // time_logs/allocation_slots (altrimenti null). Con data_scope "own" in una delle sezioni: solo la risorsa dell'utente.
+  router.get(
+    '/:id/resources',
+    requirePermission(SECTION.projects, 'read'),
+    requirePermission(SECTION.resources, 'read'),
+    async (req: Request, res: Response) => {
+      const { id } = idParamSchema.parse(req.params);
+      const user = req.user!;
+      const rows = await prisma.rolePermission.findMany({
+        where: {
+          role: user.role,
+          resourceKey: { in: [SECTION.resources, SECTION.timeLogs, SECTION.allocationSlots] },
+          canRead: true,
+        },
+      });
+      const readable = new Map(rows.map((row) => [row.resourceKey, row]));
+      const includeLogged = readable.has(SECTION.timeLogs);
+      const includeAllocated = readable.has(SECTION.allocationSlots);
+      if (!includeLogged && !includeAllocated) throw forbidden();
+      const own = rows.some((row) => row.dataScope === OWN_SCOPE);
+      sendOk(
+        res,
+        await projectResources(prisma, id, {
+          onlyResourceId: own ? (user.resourceId ?? -1) : undefined,
+          includeLogged,
+          includeAllocated,
+        }),
+      );
+    },
+  );
 
   // --- Revisioni ---
 
