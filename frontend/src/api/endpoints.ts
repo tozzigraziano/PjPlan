@@ -217,8 +217,11 @@ export const issuesApi = {
 };
 
 export const attachmentsApi = {
-  list: (projectId: number, taskId?: number) =>
-    api.get<Attachment[]>(`/projects/${projectId}/attachments`, taskId ? { task_id: taskId } : undefined),
+  list: (projectId: number, scope?: { taskId?: number; offerId?: number }) =>
+    api.get<Attachment[]>(
+      `/projects/${projectId}/attachments`,
+      scope?.taskId || scope?.offerId ? { task_id: scope.taskId, offer_id: scope.offerId } : undefined,
+    ),
   /** `body` è JSON oppure FormData (campi di testo + `file`) per caricare un file. */
   create: (projectId: number, body: Body | FormData) => api.post<Attachment>(`/projects/${projectId}/attachments`, body),
   update: (projectId: number, id: number, body: Body | FormData) =>

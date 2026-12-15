@@ -1,24 +1,42 @@
 import { Router, type Request, type Response } from 'express';
+import { OfferStatus, type Prisma } from '@prisma/client';
 import { z } from 'zod';
 import type { AppDeps } from '../deps';
-import { notFound } from '../lib/errors';
+import { toDbDate } from '../lib/dates';
+import { notFound, unprocessable } from '../lib/errors';
 import { SECTION } from '../lib/permissions';
 import { round2 } from '../lib/progress';
 import { sendOk } from '../lib/response';
 import { serializeOffer, serializeOfferLine } from '../lib/serializers';
 import {
+  dateSchema,
   hoursSchema,
   idParamSchema,
+  markdownSchema,
   nameSchema,
   paramIdSchema,
   sortOrderSchema,
   textSchema,
 } from '../lib/validate';
 import { createAuthMiddleware } from '../middleware/auth';
+import { removeStoredFiles, storedPathsOf } from '../services/attachmentStorage';
 import type { Db } from '../services/calendar';
 import { findOpenProject, findProject } from '../services/tasks';
 
-const offerFields = { title: nameSchema, notes: textSchema(10_000).optional() };
+// L'API usa i valori della specifica; in-corso corrisponde al valore Prisma in_corso (@map "in-corso")
+const apiStatusSchema = z.enum(['in-corso', 'inviata', 'accettata', 'rifiutata']);
+const toDbStatus = (status: z.infer<typeof apiStatusSchema>): OfferStatus =>
+  status === 'in-corso' ? OfferStatus.in_corso : status;
+
+const offerFields = {
+  title: nameSchema,
+  code: textSchema(100).optional(),
+  status: apiStatusSchema.optional(),
+  execution_start: dateSchema.nullable().optional(),
+  execution_end: dateSchema.nullable().optional(),
+  // Markdown
+  notes: markdownSchema.optional(),
+};
 const createOfferSchema = z.strictObject(offerFields);
 const updateOfferSchema = z.strictObject({ ...offerFields, title: nameSchema.optional() });
 const copyOfferSchema = z.strictObject({ title: nameSchema.optional() });
@@ -38,6 +56,12 @@ const offerChildParamsSchema = z.object({ projectId: paramIdSchema, childId: par
 const lineParamsSchema = z.object({ id: paramIdSchema, lineId: paramIdSchema });
 
 const linesOrder = [{ sortOrder: 'asc' }, { id: 'asc' }] as const;
+
+function assertExecutionPeriod(start: string | null | undefined, end: string | null | undefined): void {
+  if (start && end && start > end) {
+    throw unprocessable('execution_start must be on or before execution_end', 'INVALID_DATE_RANGE');
+  }
+}
 
 async function loadOffer(db: Db, where: { id: number; projectId?: number }) {
   const offer = await db.offer.findFirst({ where, include: { lines: { orderBy: [...linesOrder] } } });
@@ -76,9 +100,20 @@ export function createProjectOffersRouter(deps: AppDeps): Router {
   router.post('/', requirePermission(SECTION.offers, 'create'), async (req: Request, res: Response) => {
     const { projectId } = projectParamsSchema.parse(req.params);
     const body = createOfferSchema.parse(req.body);
+    assertExecutionPeriod(body.execution_start, body.execution_end);
     const offer = await prisma.$transaction(async (tx) => {
       await findOpenProject(tx, projectId);
-      return tx.offer.create({ data: { projectId, title: body.title, notes: body.notes ?? null } });
+      return tx.offer.create({
+        data: {
+          projectId,
+          title: body.title,
+          code: body.code || null,
+          status: body.status ? toDbStatus(body.status) : 'in_corso',
+          executionStart: body.execution_start ? toDbDate(body.execution_start) : null,
+          executionEnd: body.execution_end ? toDbDate(body.execution_end) : null,
+          notes: body.notes ?? null,
+        },
+      });
     });
     sendOk(res, serializeOffer(offer, []), 201);
   });
@@ -88,24 +123,39 @@ export function createProjectOffersRouter(deps: AppDeps): Router {
     const body = updateOfferSchema.parse(req.body);
     const offer = await prisma.$transaction(async (tx) => {
       await findOpenProject(tx, projectId);
-      const { count } = await tx.offer.updateMany({
-        where: { id: childId, projectId },
-        data: { title: body.title, notes: body.notes },
-      });
-      if (count === 0) throw notFound('Offer not found');
+      const existing = await tx.offer.findFirst({ where: { id: childId, projectId } });
+      if (!existing) throw notFound('Offer not found');
+      const data: Prisma.OfferUncheckedUpdateInput = {
+        title: body.title,
+        code: body.code === undefined ? undefined : body.code || null,
+        status: body.status ? toDbStatus(body.status) : undefined,
+        executionStart: body.execution_start === undefined ? undefined : body.execution_start ? toDbDate(body.execution_start) : null,
+        executionEnd: body.execution_end === undefined ? undefined : body.execution_end ? toDbDate(body.execution_end) : null,
+        notes: body.notes,
+      };
+      // Il periodo risultante (anche con una sola data modificata) deve restare coerente
+      const start = data.executionStart === undefined ? existing.executionStart : (data.executionStart as Date | null);
+      const end = data.executionEnd === undefined ? existing.executionEnd : (data.executionEnd as Date | null);
+      if (start && end && start > end) {
+        throw unprocessable('execution_start must be on or before execution_end', 'INVALID_DATE_RANGE');
+      }
+      await tx.offer.update({ where: { id: childId }, data });
       return loadOffer(tx, { id: childId });
     });
     sendOk(res, serializeOffer(offer, offer.lines));
   });
 
-  // Le righe dell'offerta sono eliminate in cascata
+  // Le righe dell'offerta sono eliminate in cascata, come gli allegati (i file conservati vanno rimossi dal disco)
   router.delete('/:childId', requirePermission(SECTION.offers, 'delete'), async (req: Request, res: Response) => {
     const { projectId, childId } = offerChildParamsSchema.parse(req.params);
-    await prisma.$transaction(async (tx) => {
+    const files = await prisma.$transaction(async (tx) => {
       await findOpenProject(tx, projectId);
+      const stored = await storedPathsOf(tx, { offerId: childId });
       const { count } = await tx.offer.deleteMany({ where: { id: childId, projectId } });
       if (count === 0) throw notFound('Offer not found');
+      return stored;
     });
+    await removeStoredFiles(files);
     sendOk(res, { deleted: true });
   });
 
@@ -137,6 +187,8 @@ export function createOffersRouter(deps: AppDeps): Router {
         data: {
           projectId: source.projectId,
           title: body.title ?? `${source.title} (copy)`.slice(0, 200),
+          executionStart: source.executionStart,
+          executionEnd: source.executionEnd,
           notes: source.notes,
           lines: {
             create: source.lines.map((line) => ({

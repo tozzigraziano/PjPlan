@@ -146,14 +146,14 @@
 - Tipo: miglioria — Priorità: media
 
 ### 22. Offers
-- [ ] Completato
+- [x] Completato
 - Dove: projects/../offers
 - Succede: Difficoltà di inserimento informazioni formattate in note offerta. Assenza informazioni offerta.
 - Atteso: Il sistema dovrebbe permettere testo markdown nelle note offerta. Sono da aggiungere anche le informazioni principali dell'offerta come codice offerta, periodo di esecuzione attività in offerta (data di inizio e fine, si parla solo dell'installazione ed assistenza presso cliente), stato dell'offerta (in corso, inviata, accettata, rifiutata).
 - Tipo: miglioria — Priorità: media
 
 ### 23. Offers
-- [ ] Completato
+- [x] Completato
 - Dove: projects/../offers
 - Succede: Non ho modo di allegare o linkare documenti alle offerte.
 - Atteso: Il sistema dovrebbe permettere di allegare o linkare documenti alle offerte con la stessa logica di come avviene per i progetti.
@@ -249,7 +249,7 @@
 - Tipo: miglioria — Priorità: media
 
 ### 37. Incolla da App Esterne
-- [ ] Completato
+- [x] Completato
 - Dove: /tasks
 - Succede: Quando copio dati da applicazioni esterne (come Email, Excel, ...) in un campo markdown il formato non viene mantenuto correttamente e i dati non vengono riconosciuti.
 - Atteso: La funzionalità di incolla dovrebbe riconoscere automaticamente i dati provenienti da applicazioni esterne, mantenendo il formato.

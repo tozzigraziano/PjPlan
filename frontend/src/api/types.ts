@@ -416,6 +416,8 @@ export interface Attachment {
   id: number;
   project_id: number | null;
   task_id: number | null;
+  /** Se presente, il documento è di quell'offerta del progetto. */
+  offer_id: number | null;
   title: string;
   file_name: string | null;
   file_url: string | null;
@@ -480,12 +482,21 @@ export interface Offer {
   id: number;
   project_id: number;
   title: string;
+  code: string | null;
+  status: OfferStatus;
+  /** Periodo di esecuzione presso il cliente (installazione e assistenza) */
+  execution_start: ISODate | null;
+  execution_end: ISODate | null;
+  /** Markdown */
   notes: string | null;
   total_hours: number;
   total_cost: number;
   lines: OfferLine[];
   created_at: Timestamp;
 }
+
+export const OFFER_STATUSES = ['in-corso', 'inviata', 'accettata', 'rifiutata'] as const;
+export type OfferStatus = (typeof OFFER_STATUSES)[number];
 
 export interface ProjectUpdate {
   id: number;

@@ -1,19 +1,22 @@
 import { useState, type FormEvent } from 'react';
 import { offersApi } from '../../../api/endpoints';
-import type { Offer, OfferLine } from '../../../api/types';
+import { OFFER_STATUSES, type Offer, type OfferLine, type OfferStatus } from '../../../api/types';
 import { Icon } from '../../../components/Icon';
+import { Markdown } from '../../../components/Markdown';
+import { MarkdownTextarea } from '../../../components/MarkdownTextarea';
 import { Modal } from '../../../components/Modal';
 import { AsyncContent, EmptyState, Field } from '../../../components/ui';
 import { useI18n } from '../../../i18n';
 import { confirmDialog } from '../../../lib/confirm';
 import { formatHours } from '../../../lib/dates';
-import { formatMoney, lineCost, offerTotals } from '../../../lib/offers';
+import { executionPeriod, formatMoney, lineCost, offerTotals } from '../../../lib/offers';
 import { SECTION } from '../../../lib/permissions';
 import { useAsync } from '../../../lib/useAsync';
 import { useCan } from '../../../stores/auth';
 import { toast } from '../../../stores/toast';
 import { numberOrNull, textOrNull } from '../../../lib/forms';
 import { EditDeleteButtons, FormActions, type ProjectTabProps } from './shared';
+import { AttachmentsPanel } from './AttachmentsTab';
 
 const withTotals = (offer: Offer, lines: OfferLine[]): Offer => {
   const sorted = [...lines].sort((a, b) => a.sort_order - b.sort_order || a.id - b.id);
@@ -24,14 +27,27 @@ const withTotals = (offer: Offer, lines: OfferLine[]): Offer => {
 function OfferDialog({ projectId, offer, onClose, onSaved, onFail }: { projectId: number; offer: Offer | null; onClose: () => void; onSaved: (offer: Offer) => void; onFail: (error: unknown) => void }) {
   const { t } = useI18n();
   const [title, setTitle] = useState(offer?.title ?? '');
+  const [code, setCode] = useState(offer?.code ?? '');
+  const [status, setStatus] = useState<OfferStatus>(offer?.status ?? 'in-corso');
+  const [start, setStart] = useState(offer?.execution_start ?? '');
+  const [end, setEnd] = useState(offer?.execution_end ?? '');
   const [notes, setNotes] = useState(offer?.notes ?? '');
   const [busy, setBusy] = useState(false);
+  const periodInvalid = start !== '' && end !== '' && start > end;
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    if (periodInvalid) return;
     setBusy(true);
     try {
-      const body = { title: title.trim(), notes: textOrNull(notes) };
+      const body = {
+        title: title.trim(),
+        code: textOrNull(code),
+        status,
+        execution_start: start || null,
+        execution_end: end || null,
+        notes: textOrNull(notes),
+      };
       const saved = offer ? await offersApi.update(projectId, offer.id, body) : await offersApi.create(projectId, body);
       toast.success(t('common.saved'));
       onSaved(saved);
@@ -43,15 +59,40 @@ function OfferDialog({ projectId, offer, onClose, onSaved, onFail }: { projectId
   };
 
   return (
-    <Modal title={offer ? t('offers.edit') : t('offers.new')} onClose={onClose} busy={busy} size="sm">
+    <Modal title={offer ? t('offers.edit') : t('offers.new')} onClose={onClose} busy={busy}>
       <form className="form" onSubmit={submit}>
-        <Field label={t('offers.titleLabel')}>
-          <input value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={200} />
-        </Field>
-        <Field label={t('common.notes')}>
-          <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} maxLength={10000} />
-        </Field>
-        <FormActions busy={busy} onCancel={onClose} />
+        <div className="form-grid">
+          <Field label={t('offers.titleLabel')} className="span-2">
+            <input value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={200} data-testid="offer-title" />
+          </Field>
+          <Field label={t('offers.code')}>
+            <input value={code} onChange={(e) => setCode(e.target.value)} maxLength={100} data-testid="offer-code" />
+          </Field>
+          <Field label={t('common.status')}>
+            <select value={status} onChange={(e) => setStatus(e.target.value as OfferStatus)} data-testid="offer-status">
+              {OFFER_STATUSES.map((value) => (
+                <option key={value} value={value}>
+                  {t(`offerStatus.${value}`)}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label={t('offers.executionStart')} hint={t('offers.executionHint')}>
+            <input type="date" value={start} onChange={(e) => setStart(e.target.value)} data-testid="offer-start" />
+          </Field>
+          <Field label={t('offers.executionEnd')}>
+            <input type="date" value={end} min={start || undefined} onChange={(e) => setEnd(e.target.value)} data-testid="offer-end" />
+          </Field>
+          {periodInvalid && (
+            <p className="form-error span-2" role="alert">
+              {t('offers.periodInvalid')}
+            </p>
+          )}
+          <Field label={t('common.notes')} className="span-2" hint={t('common.markdownHint')}>
+            <MarkdownTextarea value={notes} onValueChange={setNotes} rows={6} maxLength={100000} data-testid="offer-notes" />
+          </Field>
+        </div>
+        <FormActions busy={busy || periodInvalid} onCancel={onClose} />
       </form>
     </Modal>
   );
@@ -123,6 +164,7 @@ export function OffersTab({ project, open, onFail }: ProjectTabProps) {
   const canCreate = useCan(SECTION.offers, 'create') && open;
   const canUpdate = useCan(SECTION.offers, 'update') && open;
   const canDelete = useCan(SECTION.offers, 'delete') && open;
+  const canReadAttachments = useCan(SECTION.attachments);
   const state = useAsync(() => offersApi.list(project.id), [project.id]);
   const [offerDialog, setOfferDialog] = useState<Offer | 'new' | null>(null);
   const [lineDialog, setLineDialog] = useState<{ offer: Offer; line: OfferLine | null } | null>(null);
@@ -184,6 +226,10 @@ export function OffersTab({ project, open, onFail }: ProjectTabProps) {
                 <li key={offer.id} className="record" data-testid={`offer-${offer.id}`}>
                   <div className="record-head">
                     <strong>{offer.title}</strong>
+                    {offer.code && <code data-testid={`offer-${offer.id}-code`}>{offer.code}</code>}
+                    <span className={`badge badge-offer-${offer.status}`} data-testid={`offer-${offer.id}-status`}>
+                      {t(`offerStatus.${offer.status}`)}
+                    </span>
                     <span className="text-muted text-small">
                       {t('offers.totals', { hours: formatHours(offer.total_hours, lang), cost: formatMoney(offer.total_cost, lang) })}
                     </span>
@@ -196,7 +242,12 @@ export function OffersTab({ project, open, onFail }: ProjectTabProps) {
                       <EditDeleteButtons name={offer.title} canEdit={canUpdate} canDelete={canDelete} onEdit={() => setOfferDialog(offer)} onDelete={() => void removeOffer(offer)} />
                     </span>
                   </div>
-                  {offer.notes && <p className="text-muted text-small pre-wrap">{offer.notes}</p>}
+                  {(offer.execution_start || offer.execution_end) && (
+                    <p className="text-small" data-testid={`offer-${offer.id}-period`}>
+                      <strong>{t('offers.executionPeriod')}:</strong> {executionPeriod(offer, lang)}
+                    </p>
+                  )}
+                  {offer.notes && <Markdown source={offer.notes} />}
                   {offer.lines.length === 0 ? (
                     <p className="text-muted text-small">{t('offers.noLines')}</p>
                   ) : (
@@ -245,6 +296,7 @@ export function OffersTab({ project, open, onFail }: ProjectTabProps) {
                       </button>
                     </div>
                   )}
+                  {canReadAttachments && <AttachmentsPanel project={project} open={open} onFail={onFail} offerId={offer.id} />}
                 </li>
               ))}
             </ul>

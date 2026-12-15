@@ -1,6 +1,7 @@
 import { useId, useState, type FormEvent } from 'react';
 import { projectsApi, templatesApi } from '../../api/endpoints';
 import type { Project, ProjectStatus, User } from '../../api/types';
+import { MarkdownTextarea } from '../../components/MarkdownTextarea';
 import { Modal } from '../../components/Modal';
 import { Field } from '../../components/ui';
 import { useI18n } from '../../i18n';
@@ -168,7 +169,7 @@ export function ProjectDialog({ project, defaultClientId = null, onClose, onSave
           <textarea value={form.description} onChange={(e) => set('description', e.target.value)} rows={2} />
         </Field>
         <Field label={t('projects.generalInfo')} className="span-2" hint={t('common.markdownHint')}>
-          <textarea value={form.general_info} onChange={(e) => set('general_info', e.target.value)} rows={3} />
+          <MarkdownTextarea value={form.general_info} onValueChange={(value) => set('general_info', value)} rows={3} />
         </Field>
         <Field label={t('common.notes')} className="span-2">
           <textarea value={form.notes} onChange={(e) => set('notes', e.target.value)} rows={2} />

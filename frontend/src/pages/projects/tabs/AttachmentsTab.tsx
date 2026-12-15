@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react';
-import { attachmentsApi, projectsApi } from '../../../api/endpoints';
+import { attachmentsApi, offersApi, projectsApi } from '../../../api/endpoints';
 import { saveFile } from '../../../api/download';
 import type { Attachment, AttachmentsConfig } from '../../../api/types';
 import { Icon } from '../../../components/Icon';
@@ -72,6 +72,7 @@ function DownloadButton({ item }: { item: Attachment }) {
 function AttachmentDialog({
   projectId,
   taskId,
+  offerId,
   item,
   onClose,
   onSaved,
@@ -80,20 +81,25 @@ function AttachmentDialog({
   projectId: number;
   /** Task fissato (pannello nel dettaglio task); senza, l'allegato è del progetto e il task è facoltativo. */
   taskId?: number;
+  /** Offerta fissata (pannello nell'offerta). */
+  offerId?: number;
   item: Attachment | null;
   onClose: () => void;
   onSaved: (item: Attachment) => void;
   onFail: (error: unknown) => void;
 }) {
   const { t } = useI18n();
+  const scoped = taskId !== undefined || offerId !== undefined;
   const canReadTasks = useCan(SECTION.tasks);
-  const tasks = useAsync(() => (canReadTasks && taskId === undefined ? projectsApi.tasks(projectId) : Promise.resolve([])), [projectId, canReadTasks, taskId]);
+  const canReadOffers = useCan(SECTION.offers);
+  const tasks = useAsync(() => (canReadTasks && !scoped ? projectsApi.tasks(projectId) : Promise.resolve([])), [projectId, canReadTasks, scoped]);
+  const offers = useAsync(() => (canReadOffers && !scoped ? offersApi.list(projectId) : Promise.resolve([])), [projectId, canReadOffers, scoped]);
   const config = useAsync(() => attachmentsApi.config(), []);
   const [title, setTitle] = useState(item?.title ?? '');
   const [fileName, setFileName] = useState(item?.file_name ?? '');
   const [fileUrl, setFileUrl] = useState(item?.file_url ?? '');
   const [notes, setNotes] = useState(item?.notes ?? '');
-  const [task, setTask] = useState(item?.task_id != null ? String(item.task_id) : '');
+  const [target, setTarget] = useState(item?.task_id != null ? `task:${item.task_id}` : item?.offer_id != null ? `offer:${item.offer_id}` : '');
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -114,10 +120,12 @@ function AttachmentDialog({
     if (tooLarge) return;
     setBusy(true);
     try {
-      const taskValue = taskId ?? (task ? Number(task) : null);
+      const [kind, rawId] = target.split(':');
+      const taskValue = taskId ?? (!scoped && kind === 'task' ? Number(rawId) : null);
+      const offerValue = offerId ?? (!scoped && kind === 'offer' ? Number(rawId) : null);
       let body: Record<string, unknown> | FormData;
       if (file) {
-        body = attachmentFormData({ title, fileName, notes, taskId: taskValue }, file);
+        body = attachmentFormData({ title, fileName, notes, taskId: taskValue, offerId: offerValue }, file);
       } else {
         body = {
           title: title.trim(),
@@ -125,6 +133,7 @@ function AttachmentDialog({
           file_url: textOrNull(fileUrl),
           notes: textOrNull(notes),
           task_id: taskValue,
+          offer_id: offerValue,
         };
       }
       const saved = item ? await attachmentsApi.update(projectId, item.id, body) : await attachmentsApi.create(projectId, body);
@@ -194,15 +203,28 @@ function AttachmentDialog({
               {t(messageKey as 'attachments.outcome.upload', { dir: settings?.storage_dir ?? '' })}
             </p>
           )}
-          {taskId === undefined && (
+          {!scoped && (
             <Field label={t('attachments.task')} className="span-2">
-              <select value={task} onChange={(e) => setTask(e.target.value)}>
+              <select value={target} onChange={(e) => setTarget(e.target.value)} data-testid="attachment-level">
                 <option value="">{t('attachments.projectLevel')}</option>
-                {(tasks.data ?? []).map((entry) => (
-                  <option key={entry.id} value={entry.id}>
-                    {entry.name}
-                  </option>
-                ))}
+                {(tasks.data ?? []).length > 0 && (
+                  <optgroup label={t('attachments.levelTasks')}>
+                    {(tasks.data ?? []).map((entry) => (
+                      <option key={`task:${entry.id}`} value={`task:${entry.id}`}>
+                        {entry.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+                {(offers.data ?? []).length > 0 && (
+                  <optgroup label={t('attachments.levelOffers')}>
+                    {(offers.data ?? []).map((entry) => (
+                      <option key={`offer:${entry.id}`} value={`offer:${entry.id}`}>
+                        {entry.title}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
               </select>
             </Field>
           )}
@@ -219,10 +241,12 @@ function AttachmentDialog({
 interface AttachmentsPanelProps extends ProjectTabProps {
   /** Se presente mostra solo gli allegati di questo task (dettaglio task). */
   taskId?: number;
+  /** Se presente mostra solo gli allegati di questa offerta (scheda offerte). */
+  offerId?: number;
 }
 
-/** Note e documenti allegati del progetto (o di un task): file conservati dal server oppure collegamenti/percorsi. */
-export function AttachmentsPanel({ project, open, onFail, taskId }: AttachmentsPanelProps) {
+/** Note e documenti allegati del progetto (o di un task, o di un'offerta): file conservati dal server oppure collegamenti/percorsi. */
+export function AttachmentsPanel({ project, open, onFail, taskId, offerId }: AttachmentsPanelProps) {
   const { t, lang } = useI18n();
   const me = useAuthStore((state) => state.user);
   const users = useLookup('users') ?? [];
@@ -230,9 +254,18 @@ export function AttachmentsPanel({ project, open, onFail, taskId }: AttachmentsP
   const canUpdate = useCan(SECTION.attachments, 'update') && open;
   const canDelete = useCan(SECTION.attachments, 'delete') && open;
   const canReadTasks = useCan(SECTION.tasks);
-  const state = useAsync(() => attachmentsApi.list(project.id, taskId), [project.id, taskId]);
-  const tasks = useAsync(() => (canReadTasks && taskId === undefined ? projectsApi.tasks(project.id) : Promise.resolve([])), [project.id, canReadTasks, taskId]);
+  const canReadOffers = useCan(SECTION.offers);
+  const scoped = taskId !== undefined || offerId !== undefined;
+  const state = useAsync(() => attachmentsApi.list(project.id, { taskId, offerId }), [project.id, taskId, offerId]);
+  const tasks = useAsync(() => (canReadTasks && !scoped ? projectsApi.tasks(project.id) : Promise.resolve([])), [project.id, canReadTasks, scoped]);
+  const offers = useAsync(() => (canReadOffers && !scoped ? offersApi.list(project.id) : Promise.resolve([])), [project.id, canReadOffers, scoped]);
   const [dialog, setDialog] = useState<Attachment | 'new' | null>(null);
+
+  const levelOf = (item: Attachment): string => {
+    if (item.task_id != null) return tasks.data?.find((entry) => entry.id === item.task_id)?.name ?? `#${item.task_id}`;
+    if (item.offer_id != null) return `${t('attachments.offerPrefix')} ${offers.data?.find((entry) => entry.id === item.offer_id)?.title ?? `#${item.offer_id}`}`;
+    return t('attachments.projectLevel');
+  };
 
   const remove = async (item: Attachment) => {
     if (!(await confirmDialog({ title: t('attachments.delete'), message: t('common.deleteConfirm', { name: item.title }), danger: true, confirmLabel: t('common.delete') }))) return;
@@ -246,7 +279,7 @@ export function AttachmentsPanel({ project, open, onFail, taskId }: AttachmentsP
   };
 
   return (
-    <div className="panel" data-testid={taskId === undefined ? 'tab-attachments' : 'task-attachments'}>
+    <div className="panel" data-testid={offerId !== undefined ? `offer-${offerId}-attachments` : taskId === undefined ? 'tab-attachments' : 'task-attachments'}>
       <div className="panel-header">
         <h2>{t('attachments.title')}</h2>
         {canCreate && (
@@ -267,7 +300,7 @@ export function AttachmentsPanel({ project, open, onFail, taskId }: AttachmentsP
                   <tr>
                     <th>{t('attachments.titleLabel')}</th>
                     <th>{t('attachments.fileUrl')}</th>
-                    {taskId === undefined && <th>{t('attachments.task')}</th>}
+                    {!scoped && <th>{t('attachments.task')}</th>}
                     <th>{t('attachments.uploadedBy')}</th>
                     <th>{t('common.notes')}</th>
                     <th className="col-actions">{t('common.actions')}</th>
@@ -302,9 +335,7 @@ export function AttachmentsPanel({ project, open, onFail, taskId }: AttachmentsP
                           '—'
                         )}
                       </td>
-                      {taskId === undefined && (
-                        <td>{item.task_id != null ? (tasks.data?.find((entry) => entry.id === item.task_id)?.name ?? `#${item.task_id}`) : t('attachments.projectLevel')}</td>
-                      )}
+                      {!scoped && <td>{levelOf(item)}</td>}
                       <td>
                         {userLabel(item.uploaded_by, users, me)}
                         <div className="text-muted text-small">{formatDateTime(item.created_at, lang)}</div>
@@ -325,6 +356,7 @@ export function AttachmentsPanel({ project, open, onFail, taskId }: AttachmentsP
         <AttachmentDialog
           projectId={project.id}
           taskId={taskId}
+          offerId={offerId}
           item={dialog === 'new' ? null : dialog}
           onClose={() => setDialog(null)}
           onFail={onFail}

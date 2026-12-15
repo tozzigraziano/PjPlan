@@ -28,3 +28,11 @@ export async function assertTaskOfProject(db: Db, taskId: number, projectId: num
     throw unprocessable(`${field} must reference a task of the same project`, 'INVALID_TASK');
   }
 }
+
+/** L'offerta deve esistere e appartenere al progetto indicato. */
+export async function assertOfferOfProject(db: Db, offerId: number, projectId: number, field = 'offer_id'): Promise<void> {
+  const offer = await db.offer.findUnique({ where: { id: offerId }, select: { projectId: true } });
+  if (offer?.projectId !== projectId) {
+    throw unprocessable(`${field} must reference an offer of the same project`, 'INVALID_OFFER');
+  }
+}

@@ -18,7 +18,7 @@ import {
   removeStoredFiles,
   type StoredFile,
 } from '../services/attachmentStorage';
-import { assertTaskOfProject } from '../services/refs';
+import { assertOfferOfProject, assertTaskOfProject } from '../services/refs';
 import { findOpenProject, findProject } from '../services/tasks';
 
 const ALLOWED_URL_SCHEMES = new Set(['http', 'https', 'file']);
@@ -43,18 +43,25 @@ const attachmentFields = {
   file_name: textSchema(255).optional(),
   file_url: fileUrlSchema.nullable().optional(),
   notes: textSchema(10_000).optional(),
-  // Senza task_id l'allegato è del progetto; con task_id è un documento di quel task (che deve essere del progetto)
+  // Senza task_id/offer_id l'allegato è del progetto; con task_id è un documento di quel task, con offer_id di quella
+  // offerta (entrambi devono essere del progetto; non si possono indicare insieme)
   task_id: idSchema.nullable().optional(),
+  offer_id: idSchema.nullable().optional(),
 };
-const createSchema = z.strictObject(attachmentFields);
-const updateSchema = z.strictObject({ ...attachmentFields, title: nameSchema.optional() });
+const refinements = (body: { task_id?: number | null; offer_id?: number | null }, ctx: z.RefinementCtx) => {
+  if (body.task_id != null && body.offer_id != null) {
+    ctx.addIssue({ code: 'custom', message: 'Provide either task_id or offer_id, not both', path: ['offer_id'] });
+  }
+};
+const createSchema = z.strictObject(attachmentFields).superRefine(refinements);
+const updateSchema = z.strictObject({ ...attachmentFields, title: nameSchema.optional() }).superRefine(refinements);
 
-const listQuerySchema = z.object({ task_id: paramIdSchema.optional() });
+const listQuerySchema = z.object({ task_id: paramIdSchema.optional(), offer_id: paramIdSchema.optional() });
 const projectParamsSchema = z.object({ projectId: paramIdSchema });
 const childParamsSchema = z.object({ projectId: paramIdSchema, childId: paramIdSchema });
 
 const MB = 1024 * 1024;
-const MULTIPART_FIELDS = ['title', 'file_name', 'notes', 'task_id'] as const;
+const MULTIPART_FIELDS = ['title', 'file_name', 'notes', 'task_id', 'offer_id'] as const;
 
 /**
  * Corpo della richiesta: JSON oppure multipart (campi di testo + file). I campi multipart sono stringhe:
@@ -71,7 +78,7 @@ function readBody(req: Request): Record<string, unknown> {
     if (typeof value !== 'string') throw badRequest(`${field} must be a text field`, 'VALIDATION_ERROR');
     const trimmed = value.trim();
     if (field === 'title') body[field] = trimmed;
-    else if (field === 'task_id') body[field] = trimmed === '' || trimmed === 'null' ? null : Number(trimmed);
+    else if (field === 'task_id' || field === 'offer_id') body[field] = trimmed === '' || trimmed === 'null' ? null : Number(trimmed);
     else body[field] = trimmed === '' ? null : trimmed;
   }
   if (raw.file_url !== undefined && !(typeof raw.file_url === 'string' && raw.file_url.trim() === '')) {
@@ -167,7 +174,7 @@ export function createAttachmentsRouter(deps: AppDeps): Router {
     const query = listQuerySchema.parse(req.query);
     await findProject(prisma, projectId);
     const attachments = await prisma.attachment.findMany({
-      where: { projectId, taskId: query.task_id },
+      where: { projectId, taskId: query.task_id, offerId: query.offer_id },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     });
     sendOk(res, attachments.map(serializeAttachment));
@@ -207,12 +214,14 @@ export function createAttachmentsRouter(deps: AppDeps): Router {
       const attachment = await prisma.$transaction(async (tx) => {
         await findOpenProject(tx, projectId);
         if (body.task_id != null) await assertTaskOfProject(tx, body.task_id, projectId);
+        if (body.offer_id != null) await assertOfferOfProject(tx, body.offer_id, projectId);
         const typed = body.file_url ?? null;
         if (!stored && typed) stored = await copyTypedPathIfAllowed(settings, typed, maxBytes);
         return tx.attachment.create({
           data: {
             projectId,
             taskId: body.task_id ?? null,
+            offerId: body.offer_id ?? null,
             title: body.title,
             fileName: body.file_name ?? (uploaded ? uploadedName(uploaded.originalname) : stored ? originalNameOf(stored.path) : null),
             fileUrl: stored ? stored.path : typed,
@@ -244,11 +253,14 @@ export function createAttachmentsRouter(deps: AppDeps): Router {
       const attachment = await prisma.$transaction(async (tx) => {
         await findOpenProject(tx, projectId);
         if (body.task_id != null) await assertTaskOfProject(tx, body.task_id, projectId);
+        if (body.offer_id != null) await assertOfferOfProject(tx, body.offer_id, projectId);
         const existing = await tx.attachment.findFirst({ where: { id: childId, projectId } });
         if (!existing) throw notFound('Attachment not found');
 
         const data: Prisma.AttachmentUncheckedUpdateInput = {
-          taskId: body.task_id,
+          // Spostare l'allegato su un task o su un'offerta lo toglie dall'altro riferimento
+          taskId: body.task_id !== undefined ? body.task_id : body.offer_id != null ? null : undefined,
+          offerId: body.offer_id !== undefined ? body.offer_id : body.task_id != null ? null : undefined,
           title: body.title,
           fileName: body.file_name,
           notes: body.notes,

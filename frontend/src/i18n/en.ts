@@ -2,6 +2,7 @@ import type { it } from './it';
 import { guideEn } from './guide.en';
 import { batch2En } from './batch2.en';
 import { batch3En } from './batch3.en';
+import { batch4En } from './batch4.en';
 import { viewsEn } from './views.en';
 
 // Dizionario inglese: deve contenere tutte le chiavi del dizionario italiano (verificato dal compilatore).
@@ -55,7 +56,7 @@ export const en: Record<keyof typeof it, string> = {
   'common.endDate': 'End date',
   'common.hideDetails': 'Hide details',
   'common.loading': 'Loading…',
-  'common.markdownHint': 'Markdown supported',
+  'common.markdownHint': 'Markdown supported; content pasted from email, Excel or web pages is converted',
   'common.moveDown': 'Move {name} down',
   'common.moveUp': 'Move {name} up',
   'common.name': 'Name',
@@ -825,5 +826,6 @@ export const en: Record<keyof typeof it, string> = {
   ...viewsEn,
   ...batch2En,
   ...batch3En,
+  ...batch4En,
   ...guideEn,
 };

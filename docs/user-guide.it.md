@@ -129,6 +129,18 @@ Le scorciatoie funzionano solo per le voci che il tuo ruolo può usare e non son
 
 **Non esiste una ricerca globale.** Ogni elenco ha il proprio campo di ricerca o i propri filtri: Progetti, Clienti, Risorse, Revisione attività, Annotazioni e il pannello dei task da assegnare nella Pianificazione. Le viste avanzate offrono filtri per progetto, risorsa, responsabile o stato. In molte pagine (Pianificazione, Gantt, Kanban, Revisione attività, Annotazioni) i filtri finiscono nell'indirizzo della pagina: puoi salvarlo tra i preferiti o condividerlo. Questa guida ha una ricerca propria, nella colonna a sinistra, che filtra le sezioni e evidenzia le parole trovate; la guida si apre dall'icona a libro nell'header, segue la lingua scelta e il pulsante «Stampa» permette di stamparla o di salvarla in PDF dal browser.
 
+<a id="getting-started-markdown-paste"></a>
+
+### Campi Markdown e incolla da altre applicazioni
+
+Nei campi che supportano il Markdown (informazioni generali del progetto, descrizione e note del task, descrizione delle segnalazioni, minute delle riunioni, aggiornamenti di progetto e note delle offerte) il testo incollato da altre applicazioni viene **convertito automaticamente in Markdown**, così il formato si mantiene:
+
+- da **email, pagine web e Word**: titoli, grassetto, corsivo, barrato, collegamenti, elenchi puntati e numerati (anche annidati), citazioni, blocchi di codice e tabelle;
+- da **Excel e fogli di calcolo**: un intervallo di celle diventa una tabella Markdown (la prima riga è l'intestazione), anche quando negli appunti c'è solo testo con colonne separate da tabulazioni;
+- il **testo semplice** (per esempio copiato da un editor di codice) viene incollato com'è.
+
+Nei campi senza Markdown, come i commenti, l'incolla non cambia. Il risultato si può correggere a mano prima di salvare; sono conservate la struttura e la formattazione di base, non colori, caratteri o immagini.
+
 <a id="roles-permissions"></a>
 
 ## Ruoli e permessi
@@ -940,7 +952,7 @@ Cosa succede a un **percorso digitato a mano** dipende dall'impostazione scelta 
 Il dialogo dell'allegato dice sempre cosa succederà, per esempio «Il file verrà caricato e conservato dal server nella cartella dedicata.» oppure «Verrà salvato solo il collegamento o il percorso: il file non viene copiato.».
 
 1. «Nuovo allegato»: «Titolo», «Nome del file», «Collegamento o percorso» oppure «Scegli file…», e note. Scegliendo un file il percorso digitato non viene usato.
-2. Con «Livello» scegli se l'allegato appartiene al progetto o a uno dei suoi task.
+2. Con «Livello» scegli se l'allegato appartiene al progetto, a uno dei suoi task o a una delle sue offerte.
 3. L'elenco mostra anche chi lo ha inserito.
 4. In modifica, scegliendo un altro file o cambiando il percorso il file conservato precedente viene **sostituito** (o **eliminato**, se il nuovo valore è un semplice collegamento); se non tocchi il percorso il file resta. Eliminando l'allegato, il task o il progetto si elimina anche il file conservato.
 5. I file conservati **non fanno parte** dell'Import/Export JSON ([Import/Export JSON](#admin-data)): un allegato importato mantiene titolo, nome del file e note, ma senza il file.
@@ -961,10 +973,11 @@ Tab «Minute riunioni».
 
 Tab «Offerte»: preventivi del progetto, suddivisi in fasi.
 
-1. «Nuova offerta» (titolo e note).
+1. «Nuova offerta»: titolo, «Codice offerta», «Stato» (In corso, Inviata, Accettata, Rifiutata), «Inizio esecuzione» e «Fine esecuzione» (il periodo di installazione e assistenza presso il cliente; la fine non può precedere l'inizio) e note. Le note supportano il Markdown (titoli, elenchi, tabelle, grassetto…) e, incollando da email, Excel o pagine web, il formato viene convertito ([Campi Markdown e incolla da altre applicazioni](#getting-started-markdown-paste)).
 2. Nell'offerta aggiungi le righe con «Nuova riga»: «Fase», «Ore stimate», «Costo unitario» (costo per ora, senza valuta) e ordine. Il costo della riga è ore × costo unitario.
-3. L'offerta mostra il totale delle ore e del costo.
-4. «Copia offerta» duplica l'offerta con le sue righe, utile per varianti.
+3. L'offerta mostra il totale delle ore e del costo, il codice, lo stato e il periodo di esecuzione.
+4. «Copia offerta» duplica l'offerta con le sue righe e il periodo di esecuzione, utile per varianti: codice e allegati non vengono copiati e lo stato riparte da «In corso».
+5. Ogni offerta ha la propria sezione «Note e documenti allegati», che funziona come quella del progetto ([Note e documenti allegati](#project-modules-attachments)): file caricati sul server oppure collegamenti/percorsi. Gli allegati di un'offerta compaiono anche nel tab «Allegati» del progetto, con il livello «Offerta» e il nome dell'offerta, e si eliminano insieme ad essa.
 
 Le offerte non creano task né ore pianificate: sono un archivio di stima.
 

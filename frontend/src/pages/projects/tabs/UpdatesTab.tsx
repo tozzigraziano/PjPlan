@@ -3,6 +3,7 @@ import { projectUpdatesApi } from '../../../api/endpoints';
 import type { ProjectUpdate } from '../../../api/types';
 import { Icon } from '../../../components/Icon';
 import { Markdown } from '../../../components/Markdown';
+import { MarkdownTextarea } from '../../../components/MarkdownTextarea';
 import { Modal } from '../../../components/Modal';
 import { AsyncContent, EmptyState, Field } from '../../../components/ui';
 import { useI18n } from '../../../i18n';
@@ -45,7 +46,7 @@ function UpdateDialog({ projectId, update, onClose, onSaved, onFail }: { project
           <input value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={200} />
         </Field>
         <Field label={t('updates.content')} hint={t('common.markdownHint')}>
-          <textarea value={content} onChange={(e) => setContent(e.target.value)} rows={8} maxLength={100000} />
+          <MarkdownTextarea value={content} onValueChange={setContent} rows={8} maxLength={100000} />
         </Field>
         <FormActions busy={busy} onCancel={onClose} />
       </form>

@@ -2185,6 +2185,22 @@ p.banner {
   background: var(--color-success-soft);
   color: var(--color-success);
 }
+.badge-offer-in-corso {
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+.badge-offer-inviata {
+  background: var(--color-warning-soft);
+  color: var(--color-warning);
+}
+.badge-offer-accettata {
+  background: var(--color-success-soft);
+  color: var(--color-success);
+}
+.badge-offer-rifiutata {
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
 .table tfoot th {
   text-align: left;
   border-top: 2px solid var(--color-border-strong);

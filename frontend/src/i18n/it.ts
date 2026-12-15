@@ -2,6 +2,7 @@
 import { guideIt } from './guide.it';
 import { batch2It } from './batch2.it';
 import { batch3It } from './batch3.it';
+import { batch4It } from './batch4.it';
 import { viewsIt } from './views.it';
 
 export const it = {
@@ -54,7 +55,7 @@ export const it = {
   'common.endDate': 'Data fine',
   'common.hideDetails': 'Nascondi dettagli',
   'common.loading': 'Caricamento…',
-  'common.markdownHint': 'Supporta Markdown',
+  'common.markdownHint': 'Supporta Markdown; incollando da email, Excel o pagine web il formato viene convertito',
   'common.moveDown': 'Sposta giù {name}',
   'common.moveUp': 'Sposta su {name}',
   'common.name': 'Nome',
@@ -824,5 +825,6 @@ export const it = {
   ...viewsIt,
   ...batch2It,
   ...batch3It,
+  ...batch4It,
   ...guideIt,
 } as const;

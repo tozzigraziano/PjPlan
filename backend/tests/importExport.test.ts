@@ -55,7 +55,18 @@ async function seedArchive() {
     data: { projectId: project.id, title: 'Perdita', severity: 'alta', status: 'in_corso', assignedToUserId: pm.id, linkedTaskId: second.id, dueDate: new Date('2027-05-01') },
   });
   await prisma.attachment.create({ data: { projectId: project.id, taskId: first.id, title: 'Schema', fileUrl: 'https://example.com/s.pdf', uploadedBy: admin.id } });
-  const offer = await prisma.offer.create({ data: { projectId: project.id, title: 'Offerta' } });
+  const offer = await prisma.offer.create({
+    data: {
+      projectId: project.id,
+      title: 'Offerta',
+      code: 'OFF-1',
+      status: 'accettata',
+      executionStart: new Date('2027-03-01'),
+      executionEnd: new Date('2027-03-12'),
+      notes: '**Condizioni**',
+    },
+  });
+  await prisma.attachment.create({ data: { projectId: project.id, offerId: offer.id, title: 'Preventivo', fileUrl: 'https://example.com/o.pdf', uploadedBy: admin.id } });
   await prisma.offerLine.createMany({
     data: [
       { offerId: offer.id, phase: 'Progetto', estimatedHours: 10, unitCost: 50.5, sortOrder: 0 },
@@ -130,7 +141,9 @@ describe('JSON export', () => {
 
     const after = (await request(app).get('/api/v1/export').set(freshAuth)).body.data;
     expect(strip(after)).toEqual(strip(before));
-
+    expect(after.projects[0].offers[0]).toMatchObject({ code: 'OFF-1', status: 'accettata', execution_start: '2027-03-01', execution_end: '2027-03-12' });
+    expect(after.projects[0].offers[0].attachments).toHaveLength(1);
+    expect(after.projects[0].attachments).toHaveLength(1);
     // i riferimenti sono stati rimappati e il consuntivo è ricalcolato dai time_logs importati
     const task = await prisma.task.findFirstOrThrow({ where: { name: 'Cablaggio' }, include: { allocationSlots: true, timeLogs: true } });
     expect(task).toMatchObject({ loggedHours: 5, remainingHours: 15, completionPct: 25 });

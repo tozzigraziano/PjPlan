@@ -57,3 +57,13 @@ Le scorciatoie funzionano solo per le voci che il tuo ruolo può usare e non son
 ## Ricerca e filtri {#search}
 
 **Non esiste una ricerca globale.** Ogni elenco ha il proprio campo di ricerca o i propri filtri: Progetti, Clienti, Risorse, Revisione attività, Annotazioni e il pannello dei task da assegnare nella Pianificazione. Le viste avanzate offrono filtri per progetto, risorsa, responsabile o stato. In molte pagine (Pianificazione, Gantt, Kanban, Revisione attività, Annotazioni) i filtri finiscono nell'indirizzo della pagina: puoi salvarlo tra i preferiti o condividerlo. Questa guida ha una ricerca propria, nella colonna a sinistra, che filtra le sezioni e evidenzia le parole trovate; la guida si apre dall'icona a libro nell'header, segue la lingua scelta e il pulsante «Stampa» permette di stamparla o di salvarla in PDF dal browser.
+
+## Campi Markdown e incolla da altre applicazioni {#markdown-paste}
+
+Nei campi che supportano il Markdown (informazioni generali del progetto, descrizione e note del task, descrizione delle segnalazioni, minute delle riunioni, aggiornamenti di progetto e note delle offerte) il testo incollato da altre applicazioni viene **convertito automaticamente in Markdown**, così il formato si mantiene:
+
+- da **email, pagine web e Word**: titoli, grassetto, corsivo, barrato, collegamenti, elenchi puntati e numerati (anche annidati), citazioni, blocchi di codice e tabelle;
+- da **Excel e fogli di calcolo**: un intervallo di celle diventa una tabella Markdown (la prima riga è l'intestazione), anche quando negli appunti c'è solo testo con colonne separate da tabulazioni;
+- il **testo semplice** (per esempio copiato da un editor di codice) viene incollato com'è.
+
+Nei campi senza Markdown, come i commenti, l'incolla non cambia. Il risultato si può correggere a mano prima di salvare; sono conservate la struttura e la formattazione di base, non colori, caratteri o immagini.

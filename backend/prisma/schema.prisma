@@ -112,6 +112,15 @@ enum IssueStatus {
   @@map("issue_status")
 }
 
+enum OfferStatus {
+  in_corso @map("in-corso")
+  inviata
+  accettata
+  rifiutata
+
+  @@map("offer_status")
+}
+
 // ---------------------------------------------------------------------------
 // Utenti e permessi
 // ---------------------------------------------------------------------------
@@ -674,6 +683,7 @@ model Attachment {
   id         Int      @id @default(autoincrement())
   projectId  Int?     @map("project_id")
   taskId     Int?     @map("task_id")
+  offerId    Int?     @map("offer_id")
   title      String
   fileName   String?  @map("file_name")
   fileUrl    String?  @map("file_url")
@@ -687,10 +697,12 @@ model Attachment {
 
   project        Project? @relation(fields: [projectId], references: [id], onDelete: Cascade)
   task           Task?    @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  offer          Offer?   @relation(fields: [offerId], references: [id], onDelete: Cascade)
   uploadedByUser User     @relation(fields: [uploadedBy], references: [id], onDelete: Restrict)
 
   @@index([projectId])
   @@index([taskId])
+  @@index([offerId])
   @@index([uploadedBy])
   @@map("attachments")
 }
@@ -734,16 +746,22 @@ model MeetingResource {
 }
 
 model Offer {
-  id        Int      @id @default(autoincrement())
-  projectId Int      @map("project_id")
-  title     String
-  notes     String?
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  id             Int         @id @default(autoincrement())
+  projectId      Int         @map("project_id")
+  title          String
+  code           String?
+  status         OfferStatus @default(in_corso)
+  // Periodo di esecuzione delle attività presso il cliente (installazione e assistenza)
+  executionStart DateTime?   @map("execution_start") @db.Date
+  executionEnd   DateTime?   @map("execution_end") @db.Date
+  notes          String?
+  createdAt      DateTime    @default(now()) @map("created_at")
+  updatedAt      DateTime    @updatedAt @map("updated_at")
 
   project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
 
-  lines OfferLine[]
+  lines       OfferLine[]
+  attachments Attachment[]
 
   @@index([projectId])
   @@map("offers")

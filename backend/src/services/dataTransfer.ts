@@ -13,7 +13,7 @@
 // transazione (tutto o niente). Eccezioni: i tipi risorsa con lo stesso nome e le impostazioni (settings) con la
 // stessa chiave già presenti vengono riutilizzati/saltati. Importare due volte lo stesso file duplica i dati.
 // Le ore consuntivate dei task sono sempre ricalcolate dai time_logs importati.
-import { LocationType, Prisma, TaskStatus } from '@prisma/client';
+import { LocationType, OfferStatus, Prisma, TaskStatus, type Attachment } from '@prisma/client';
 import { z } from 'zod';
 import { toDbDate, toDbTime, toISODate, formatTime } from '../lib/dates';
 import { conflict, unprocessable } from '../lib/errors';
@@ -46,6 +46,16 @@ export async function buildExport(db: Db) {
   const emailOf = new Map(users.map((user) => [user.id, user.email]));
   const email = (id: number | null): string | null => (id === null ? null : (emailOf.get(id) ?? null));
   const byId = { orderBy: { id: 'asc' as const } };
+  const exportAttachment = (a: Attachment) => ({
+    task_id: a.taskId,
+    title: a.title,
+    file_name: a.fileName,
+    // I file conservati dal server non fanno parte del dump (e il loro percorso è del server): restano i metadati
+    file_url: a.storedPath ? null : a.fileUrl,
+    file_stored: a.storedPath !== null,
+    notes: a.notes,
+    uploaded_by_email: email(a.uploadedBy),
+  });
 
   const [settings, resourceTypes, resources, clients, plants, localHolidays, templates, projects, meetings] =
     await Promise.all([
@@ -75,7 +85,7 @@ export async function buildExport(db: Db) {
           interventions: byId,
           issues: byId,
           attachments: byId,
-          offers: { include: { lines: byId }, orderBy: { id: 'asc' } },
+          offers: { include: { lines: byId, attachments: byId }, orderBy: { id: 'asc' } },
           updates: byId,
         },
         orderBy: { id: 'asc' },
@@ -250,19 +260,15 @@ export async function buildExport(db: Db) {
         linked_task_id: i.linkedTaskId,
         due_date: day(i.dueDate),
       })),
-      attachments: p.attachments.map((a) => ({
-        task_id: a.taskId,
-        title: a.title,
-        file_name: a.fileName,
-        // I file conservati dal server non fanno parte del dump (e il loro percorso è del server): restano i metadati
-        file_url: a.storedPath ? null : a.fileUrl,
-        file_stored: a.storedPath !== null,
-        notes: a.notes,
-        uploaded_by_email: email(a.uploadedBy),
-      })),
+      attachments: p.attachments.filter((a) => a.offerId === null).map(exportAttachment),
       offers: p.offers.map((o) => ({
         title: o.title,
+        code: o.code,
+        status: o.status === 'in_corso' ? 'in-corso' : o.status,
+        execution_start: day(o.executionStart),
+        execution_end: day(o.executionEnd),
         notes: o.notes,
+        attachments: o.attachments.map(exportAttachment),
         lines: o.lines.map((l) => ({
           phase: l.phase,
           estimated_hours: l.estimatedHours,
@@ -439,6 +445,17 @@ const taskSchema = z.object({
   comments: z.array(commentSchema).default([]),
 });
 
+const attachmentImportSchema = z.object({
+  task_id: fileId.nullable().optional(),
+  title: label,
+  file_name: text(255),
+  file_url: text(2000),
+  // Informativo: nel file originale c'era un file conservato dal server, non incluso nel dump
+  file_stored: z.boolean().optional(),
+  notes: text(),
+  uploaded_by_email: emailRef,
+});
+
 const projectSchema = z.object({
   id: fileId,
   client_id: fileId.nullable().optional(),
@@ -486,25 +503,17 @@ const projectSchema = z.object({
       }),
     )
     .default([]),
-  attachments: z
-    .array(
-      z.object({
-        task_id: fileId.nullable().optional(),
-        title: label,
-        file_name: text(255),
-        file_url: text(2000),
-        // Informativo: nel file originale c'era un file conservato dal server, non incluso nel dump
-        file_stored: z.boolean().optional(),
-        notes: text(),
-        uploaded_by_email: emailRef,
-      }),
-    )
-    .default([]),
+  attachments: z.array(attachmentImportSchema).default([]),
   offers: z
     .array(
       z.object({
         title: label,
-        notes: text(),
+        code: text(100),
+        status: z.enum(['in-corso', 'inviata', 'accettata', 'rifiutata']).optional(),
+        execution_start: dateSchema.nullable().optional(),
+        execution_end: dateSchema.nullable().optional(),
+        notes: longText,
+        attachments: z.array(attachmentImportSchema.omit({ task_id: true })).default([]),
         lines: z
           .array(
             z.object({
@@ -971,10 +980,17 @@ export async function importData(tx: Prisma.TransactionClient, data: ImportData,
       count('attachments');
     }
     for (const offer of project.offers) {
-      await tx.offer.create({
+      if (offer.execution_start && offer.execution_end && offer.execution_start > offer.execution_end) {
+        throw unprocessable('Offer execution_start must be on or before execution_end', 'INVALID_DATE_RANGE');
+      }
+      const createdOffer = await tx.offer.create({
         data: {
           projectId: created.id,
           title: offer.title,
+          code: nullIfEmpty(offer.code) || null,
+          status: offer.status === 'in-corso' || offer.status === undefined ? OfferStatus.in_corso : offer.status,
+          executionStart: toDate(offer.execution_start),
+          executionEnd: toDate(offer.execution_end),
           notes: nullIfEmpty(offer.notes),
           lines: {
             create: offer.lines.map((line, index) => ({
@@ -987,6 +1003,20 @@ export async function importData(tx: Prisma.TransactionClient, data: ImportData,
           },
         },
       });
+      for (const attachment of offer.attachments) {
+        await tx.attachment.create({
+          data: {
+            projectId: created.id,
+            offerId: createdOffer.id,
+            title: attachment.title,
+            fileName: nullIfEmpty(attachment.file_name),
+            fileUrl: nullIfEmpty(attachment.file_url),
+            notes: nullIfEmpty(attachment.notes),
+            uploadedBy: userIdOrImporter(attachment.uploaded_by_email),
+          },
+        });
+        count('attachments');
+      }
       count('offers');
       count('offer_lines', offer.lines.length);
     }

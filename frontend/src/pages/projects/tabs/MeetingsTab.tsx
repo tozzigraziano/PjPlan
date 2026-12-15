@@ -3,6 +3,7 @@ import { meetingsApi } from '../../../api/endpoints';
 import type { Meeting } from '../../../api/types';
 import { Icon } from '../../../components/Icon';
 import { Markdown } from '../../../components/Markdown';
+import { MarkdownTextarea } from '../../../components/MarkdownTextarea';
 import { Modal } from '../../../components/Modal';
 import { AsyncContent, Checkbox, EmptyState, Field } from '../../../components/ui';
 import { useI18n } from '../../../i18n';
@@ -124,7 +125,7 @@ function MeetingDialog({
             <textarea value={agenda} onChange={(e) => setAgenda(e.target.value)} rows={3} maxLength={20000} />
           </Field>
           <Field label={t('meetings.minutes')} className="span-2" hint={t('common.markdownHint')}>
-            <textarea value={minutes} onChange={(e) => setMinutes(e.target.value)} rows={7} maxLength={100000} />
+            <MarkdownTextarea value={minutes} onValueChange={setMinutes} rows={7} maxLength={100000} />
           </Field>
           <Field label={t('common.notes')} className="span-2">
             <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} maxLength={10000} />

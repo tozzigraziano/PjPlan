@@ -240,6 +240,61 @@ describe('offers', () => {
     await request(app).delete(`${base}/offers/${id}`).set(auth);
     expect(await prisma.offerLine.count()).toBe(2);
   });
+
+  it('stores code, status, execution period and markdown notes, rejecting an inverted period', async () => {
+    const { auth, base } = await setup();
+    const notes = '## Condizioni\n\n| Voce | Ore |\n| --- | --- |\n| Montaggio | 8 |';
+    const created = await request(app)
+      .post(`${base}/offers`)
+      .set(auth)
+      .send({ title: 'Offerta B', code: 'OFF-2026-01', status: 'inviata', execution_start: '2026-05-04', execution_end: '2026-05-15', notes });
+    expect(created.status).toBe(201);
+    expect(created.body.data).toMatchObject({ code: 'OFF-2026-01', status: 'inviata', execution_start: '2026-05-04', execution_end: '2026-05-15', notes });
+    const id = created.body.data.id as number;
+
+    const defaults = await request(app).post(`${base}/offers`).set(auth).send({ title: 'Senza dati' });
+    expect(defaults.body.data).toMatchObject({ code: null, status: 'in-corso', execution_start: null, execution_end: null });
+
+    const accepted = await request(app).put(`${base}/offers/${id}`).set(auth).send({ status: 'in-corso', code: '' });
+    expect(accepted.body.data).toMatchObject({ status: 'in-corso', code: null, execution_start: '2026-05-04' });
+
+    const badPeriod = await request(app).put(`${base}/offers/${id}`).set(auth).send({ execution_end: '2026-05-01' });
+    expect(badPeriod.status).toBe(422);
+    expect(badPeriod.body.error.code).toBe('INVALID_DATE_RANGE');
+    expect((await request(app).post(`${base}/offers`).set(auth).send({ title: 'X', execution_start: '2026-06-02', execution_end: '2026-06-01' })).status).toBe(422);
+    expect((await request(app).post(`${base}/offers`).set(auth).send({ title: 'X', status: 'boh' })).status).toBe(400);
+    expect((await request(app).put(`${base}/offers/${id}`).set(auth).send({ execution_start: null, execution_end: null })).body.data).toMatchObject({
+      execution_start: null,
+      execution_end: null,
+    });
+  });
+
+  it('attaches and links documents to an offer like project attachments', async () => {
+    const { auth, base, task } = await setup();
+    const other = await prisma.project.create({ data: { name: 'Altro' } });
+    const foreignOffer = await prisma.offer.create({ data: { projectId: other.id, title: 'Estranea' } });
+    const offer = (await request(app).post(`${base}/offers`).set(auth).send({ title: 'Offerta C' })).body.data;
+
+    const link = await request(app)
+      .post(`${base}/attachments`)
+      .set(auth)
+      .send({ title: 'Preventivo firmato', file_url: 'https://example.com/offerta.pdf', offer_id: offer.id });
+    expect(link.status).toBe(201);
+    expect(link.body.data).toMatchObject({ offer_id: offer.id, task_id: null, file_url: 'https://example.com/offerta.pdf' });
+
+    expect((await request(app).get(`${base}/attachments?offer_id=${offer.id}`).set(auth)).body.data).toHaveLength(1);
+    await request(app).post(`${base}/attachments`).set(auth).send({ title: 'Di progetto' });
+    expect((await request(app).get(`${base}/attachments`).set(auth)).body.data).toHaveLength(2);
+
+    const foreign = await request(app).post(`${base}/attachments`).set(auth).send({ title: 'X', offer_id: foreignOffer.id });
+    expect(foreign.body.error.code).toBe('INVALID_OFFER');
+    const both = await request(app).post(`${base}/attachments`).set(auth).send({ title: 'X', offer_id: offer.id, task_id: task.id });
+    expect(both.status).toBe(400);
+
+    // Spostare l'allegato su un task lo toglie dall'offerta
+    const moved = await request(app).put(`${base}/attachments/${link.body.data.id}`).set(auth).send({ task_id: task.id });
+    expect(moved.body.data).toMatchObject({ task_id: task.id, offer_id: null });
+  });
 });
 
 describe('meetings', () => {

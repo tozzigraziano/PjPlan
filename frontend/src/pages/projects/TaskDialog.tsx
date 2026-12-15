@@ -10,6 +10,7 @@ import {
   type Task,
   type TaskStatus,
 } from '../../api/types';
+import { MarkdownTextarea } from '../../components/MarkdownTextarea';
 import { Modal } from '../../components/Modal';
 import { TaskLinkPicker } from '../../components/TaskLinkPicker';
 import { Checkbox, Field } from '../../components/ui';
@@ -235,13 +236,13 @@ export function TaskDialog({ project, task, revisions, milestones, tasks, defaul
         />
         <p className="span-2 field-hint">{t('tasks.linksRecalcNote')}</p>
         <Field label={t('common.description')} className="span-2" hint={t('common.markdownHint')}>
-          <textarea value={form.description} onChange={(e) => set('description', e.target.value)} rows={3} />
+          <MarkdownTextarea value={form.description} onValueChange={(value) => set('description', value)} rows={3} />
         </Field>
         <Field label={t('tasks.annotation')} className="span-2">
           <input value={form.annotation} onChange={(e) => set('annotation', e.target.value)} />
         </Field>
         <Field label={t('common.notes')} className="span-2" hint={t('common.markdownHint')}>
-          <textarea value={form.notes} onChange={(e) => set('notes', e.target.value)} rows={3} />
+          <MarkdownTextarea value={form.notes} onValueChange={(value) => set('notes', value)} rows={3} />
         </Field>
         <div className="form-actions span-2">
           <button type="button" className="btn" onClick={onClose} disabled={busy}>

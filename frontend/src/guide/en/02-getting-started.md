@@ -57,3 +57,13 @@ Shortcuts only work for the items your role can use and are not active while you
 ## Search and filters {#search}
 
 **There is no global search.** Each list has its own search field or filters: Projects, Clients, Resources, Task review, Annotations and the panel of tasks to allocate in Planning. The advanced views offer filters by project, resource, owner or status. On many pages (Planning, Gantt, Kanban, Task review, Annotations) the filters end up in the page address: you can bookmark it or share it. This guide has its own search, in the left-hand column, which filters the sections and highlights the words found; the guide opens from the book icon in the header, follows the language you chose, and the «Print» button lets you print it or save it as a PDF from the browser.
+
+## Markdown fields and pasting from other applications {#markdown-paste}
+
+In the fields that support Markdown (project general information, task description and notes, issue description, meeting minutes, project updates and offer notes) text pasted from other applications is **converted to Markdown automatically**, so the formatting is kept:
+
+- from **email, web pages and Word**: headings, bold, italic, strikethrough, links, bulleted and numbered lists (also nested), quotes, code blocks and tables;
+- from **Excel and spreadsheets**: a range of cells becomes a Markdown table (the first row is the header), even when the clipboard only holds text with tab-separated columns;
+- **plain text** (for instance copied from a code editor) is pasted as it is.
+
+In fields without Markdown, such as comments, pasting is unchanged. You can fix the result by hand before saving; the structure and basic formatting are kept, not colours, fonts or images.

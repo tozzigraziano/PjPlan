@@ -1,4 +1,5 @@
-import type { OfferLine } from '../api/types';
+import type { Offer, OfferLine } from '../api/types';
+import { formatDate } from './dates';
 
 const round2 = (value: number): number => Math.round((value + Number.EPSILON) * 100) / 100;
 
@@ -16,4 +17,11 @@ export function offerTotals(lines: readonly Pick<OfferLine, 'estimated_hours' | 
 
 export function formatMoney(value: number, lang: string): string {
   return new Intl.NumberFormat(lang === 'it' ? 'it-IT' : 'en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
+}
+
+/** Periodo di esecuzione dell'offerta ("inizio – fine"; la data mancante è "…"). */
+export function executionPeriod(offer: Pick<Offer, 'execution_start' | 'execution_end'>, lang: string): string {
+  if (!offer.execution_start && !offer.execution_end) return '';
+  const part = (date: string | null) => (date ? formatDate(date, lang) : '…');
+  return `${part(offer.execution_start)} – ${part(offer.execution_end)}`;
 }

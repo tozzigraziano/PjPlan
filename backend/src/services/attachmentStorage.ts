@@ -98,7 +98,10 @@ export async function removeStoredFiles(paths: (string | null | undefined)[]): P
 }
 
 /** Percorsi dei file conservati degli allegati selezionati (da leggere PRIMA di una cancellazione a cascata). */
-export async function storedPathsOf(db: Db | PrismaClient, where: { projectId?: number; taskId?: number }): Promise<string[]> {
+export async function storedPathsOf(
+  db: Db | PrismaClient,
+  where: { projectId?: number; taskId?: number; offerId?: number },
+): Promise<string[]> {
   const rows = await db.attachment.findMany({ where: { ...where, storedPath: { not: null } }, select: { storedPath: true } });
   return rows.flatMap((row) => (row.storedPath ? [row.storedPath] : []));
 }

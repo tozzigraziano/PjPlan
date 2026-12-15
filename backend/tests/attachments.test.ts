@@ -125,6 +125,28 @@ describe('upload and download', () => {
     expect(storedFiles()).toHaveLength(1);
   });
 
+  it('keeps offer uploads separate, downloadable, and removes their files with the offer', async () => {
+    const { auth, base, project } = await setup();
+    const offer = await prisma.offer.create({ data: { projectId: project.id, title: 'Offerta' } });
+    const upload = await request(app)
+      .post(base)
+      .set(auth)
+      .field('title', 'Capitolato')
+      .field('offer_id', String(offer.id))
+      .attach('file', Buffer.from('contenuto'), 'capitolato.txt');
+    expect(upload.status).toBe(201);
+    expect(upload.body.data).toMatchObject({ offer_id: offer.id, task_id: null, stored: true, file_name: 'capitolato.txt' });
+    expect(storedFiles()).toHaveLength(1);
+
+    const download = await request(app).get(`${base}/${upload.body.data.id}/content`).set(auth);
+    expect(download.status).toBe(200);
+    expect((await request(app).get(`${base}?offer_id=${offer.id}`).set(auth)).body.data).toHaveLength(1);
+
+    await request(app).delete(`${base.replace('/attachments', '/offers')}/${offer.id}`).set(auth);
+    expect(await prisma.attachment.count({ where: { offerId: offer.id } })).toBe(0);
+    expect(storedFiles()).toHaveLength(0);
+  });
+
   it('rejects files over ATTACHMENTS_MAX_MB with 413 and leaves nothing behind', async () => {
     const { auth, base } = await setup();
     const res = await request(smallApp).post(base).set(auth).field('title', 'Grande').attach('file', Buffer.alloc(5000, 1), 'big.bin');

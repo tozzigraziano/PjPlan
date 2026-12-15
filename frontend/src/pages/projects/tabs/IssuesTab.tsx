@@ -4,6 +4,7 @@ import { issuesApi, projectsApi } from '../../../api/endpoints';
 import { ISSUE_SEVERITIES, ISSUE_SOURCES, ISSUE_STATUSES, type Issue, type IssueSeverity, type IssueSource, type IssueStatus, type Task } from '../../../api/types';
 import { Icon } from '../../../components/Icon';
 import { Markdown } from '../../../components/Markdown';
+import { MarkdownTextarea } from '../../../components/MarkdownTextarea';
 import { Modal } from '../../../components/Modal';
 import { AsyncContent, EmptyState, Field } from '../../../components/ui';
 import { useI18n } from '../../../i18n';
@@ -122,7 +123,7 @@ function IssueDialog({
             </select>
           </Field>
           <Field label={t('common.description')} className="span-2" hint={t('common.markdownHint')}>
-            <textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={4} maxLength={100000} />
+            <MarkdownTextarea value={description} onValueChange={setDescription} rows={4} maxLength={100000} />
           </Field>
         </div>
         <FormActions busy={busy} onCancel={onClose} />

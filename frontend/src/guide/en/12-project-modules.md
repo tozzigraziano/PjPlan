@@ -47,7 +47,7 @@ What happens to a **path typed by hand** depends on the setting chosen by the ad
 The attachment dialog always tells you what will happen, for instance «The file will be uploaded and kept by the server in the dedicated folder.» or «Only the link or path will be saved: the file is not copied.».
 
 1. «New attachment»: «Title», «File name», «Link or path» or «Choose file…», and notes. When a file is chosen the typed path is not used.
-2. With «Level» you choose whether the attachment belongs to the project or to one of its tasks.
+2. With «Level» you choose whether the attachment belongs to the project, to one of its tasks or to one of its offers.
 3. The list also shows who entered it.
 4. When editing, choosing another file or changing the path **replaces** the previously stored file (or **deletes** it, if the new value is a plain link); if you do not touch the path the file stays. Deleting the attachment, the task or the project also deletes the stored file.
 5. Stored files are **not part** of the JSON Import/Export ([JSON Import/Export](#admin-data)): an imported attachment keeps its title, file name and notes, but without the file.
@@ -64,10 +64,11 @@ The attachment dialog always tells you what will happen, for instance «The file
 
 «Offers» tab: project quotes, divided into phases.
 
-1. «New offer» (title and notes).
+1. «New offer»: title, «Offer code», «Status» (In progress, Sent, Accepted, Rejected), «Execution start» and «Execution end» (the installation and support period at the customer site; the end cannot be before the start) and notes. Notes support Markdown (headings, lists, tables, bold…) and, when pasting from email, Excel or web pages, the formatting is converted ([Markdown fields and pasting from other applications](#getting-started-markdown-paste)).
 2. In the offer add lines with «New line»: «Phase», «Estimated hours», «Unit cost» (cost per hour, no currency) and order. The line's cost is hours × unit cost.
-3. The offer shows the total hours and cost.
-4. «Copy offer» duplicates the offer with its lines, useful for variants.
+3. The offer shows the total hours and cost, the code, the status and the execution period.
+4. «Copy offer» duplicates the offer with its lines and execution period, useful for variants: the code and attachments are not copied and the status restarts as «In progress».
+5. Each offer has its own «Notes and attached documents» section, which works like the project's ([Notes and attached documents](#project-modules-attachments)): files uploaded to the server or links/paths. An offer's attachments also appear in the project's «Attachments» tab, with the «Offer» level and the offer name, and are deleted together with it.
 
 Offers do not create tasks or planned hours: they are an estimate archive.
 

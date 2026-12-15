@@ -45,11 +45,12 @@ export interface AttachmentFormFields {
   fileName: string;
   notes: string;
   taskId: number | null;
+  offerId?: number | null;
 }
 
 /**
  * Corpo multipart per caricare un file: i campi vuoti non marcati come tali restano omessi (il nome file diventa
- * quello del file scelto), `task_id` vuoto = allegato del progetto.
+ * quello del file scelto), `task_id`/`offer_id` vuoti = allegato del progetto.
  */
 export function attachmentFormData(fields: AttachmentFormFields, file: File): FormData {
   const form = new FormData();
@@ -57,6 +58,7 @@ export function attachmentFormData(fields: AttachmentFormFields, file: File): Fo
   if (fields.fileName.trim()) form.append('file_name', fields.fileName.trim());
   form.append('notes', fields.notes);
   form.append('task_id', fields.taskId === null ? '' : String(fields.taskId));
+  if (fields.offerId !== undefined) form.append('offer_id', fields.offerId === null ? '' : String(fields.offerId));
   form.append('file', file);
   return form;
 }
