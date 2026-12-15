@@ -200,8 +200,57 @@
 - Tipo: miglioria — Priorità: media
 
 ### 30. Task Date
-- [ ] Completato
+- [x] Completato
 - Dove: /projects/:id/tasks
 - Succede: Il collegamento tra i task e le loro date di inizio/scadenza funziona solo quando collego non più di 2 task, mi spiego, quando collego tipo una data di scadenza, quindi il task deve essere completato prima dell'inizio di un altro, la data di inizio di quel task non viene compilata automaticamente, non ho quindi la data di riferimento per collegare un altro task.
 - Atteso: Il sistema dovrebbe calcolare automaticamente le date di inizio e scadenza dei task collegati, in modo da avere sempre una visione chiara delle dipendenze temporali tra i task, per il calcolo delle date è da inserire tra le impostazioni applicazione una sezione dove posso impostare le ore giornaliere in base al tipo di esecuzione (in sede, da remoto, presso cliente) in quanto spesso consideriamo 8 ore in sede, 8 da remoto, 10 presso cliente, ma devo poter scegliere.
+- Tipo: miglioria — Priorità: alta
+
+### 31. Ricerca Task in Pianificazione
+- [ ] Completato
+- Dove: /planning
+- Succede: Quando cerco un task nella pianificazione, non sempre riesco a trovarlo facilmente.
+- Atteso: è da potenziare la funzionalità di ricerca dei task nella pianificazione, in modo da renderla più efficace e veloce, magari a parole chiave e cercando non solo i dati dei task ma anche nel nome progetto e nome cliente al quale il task è associato.
+- Tipo: miglioria — Priorità: media
+
+### 32. Filtri Avanzati Pianificazione
+- [ ] Completato
+- Dove: /planning
+- Succede: Quando visualizzo la pianificazione, il filtro progetti visualizza solo il nome del progetto, senza informazioni aggiuntive come il cliente associato.
+- Atteso: Il filtro progetti dovrebbe mostrare anche informazioni aggiuntive come il cliente associato, il codice progetto interno e quello del cliente, in modo da facilitare la selezione del progetto corretto. È inoltre da visualizzare anche il numero di task non ancora assegnati per quel progetto.
+- Tipo: miglioria — Priorità: media
+
+### 33. Stato Progetto
+- [ ] Completato
+- Dove: /projects/:id
+- Succede: L'impostazione dello stato progetto aperto/chiuso è poco utile se devo modificarla nei dati del progetto.
+- Atteso: La soluzione migliore è permettere di impostare aperto/chiuso direttamente nelle revisioni del progetto, lo stato del progetto deve essere aggiornato di conseguenza (aperto quando almeno una revisione è ancora aperta, chiuso quando tutte le revisioni sono chiuse).
+- Tipo: miglioria — Priorità: media
+
+### 34. Dashboard
+- [ ] Completato
+- Dove: /dashboard
+- Succede: La dashboard attuale non fornisce una visione chiara dello stato dei progetti e dei task, rendendo difficile avere un quadro generale delle attività non ancora assegnate.
+- Atteso: La dashboard dovrebbe mostrare chiaramente il numero di task non ancora assegnati, insieme ad altre informazioni sintetiche sullo stato dei progetti e dei task, in modo da avere una visione immediata delle attività che richiedono attenzione.
+- Tipo: miglioria — Priorità: alta
+
+### 35. Gantt
+- [ ] Completato
+- Dove: /gantt
+- Succede: L'attuale visualizzazione Gantt non da visibilità immediata dei task non ancora assegnati.
+- Atteso: è necessario che la visualizzazione Gantt evidenzi chiaramente i task non ancora assegnati, in modo da poterli individuare rapidamente e assegnare le risorse necessarie, l'idea è di utilizzare un colore per distinguerli dagli altri task.
+- Tipo: miglioria — Priorità: alta
+
+### 36. Stato Progetto
+- [ ] Completato
+- Dove: /projects/:id
+- Succede: Non c'è una visibilità chiara dello scostamento del monte ore previsto rispetto a quello effettivo.
+- Atteso: Lo stato del progetto dovrebbe mostrare chiaramente lo scostamento tra il monte ore previsto e quello effettivo, in modo da avere una visibilità immediata delle eventuali discrepanze e poter intervenire tempestivamente. Lo scostamento dovrebbe essere visualizzato anche sui task completati in base alle ore consuntivate.
+- Tipo: miglioria — Priorità: media
+
+### 37. Incolla da App Esterne
+- [ ] Completato
+- Dove: /tasks
+- Succede: Quando copio dati da applicazioni esterne (come Email, Excel, ...) in un campo markdown il formato non viene mantenuto correttamente e i dati non vengono riconosciuti.
+- Atteso: La funzionalità di incolla dovrebbe riconoscere automaticamente i dati provenienti da applicazioni esterne, mantenendo il formato.
 - Tipo: miglioria — Priorità: media

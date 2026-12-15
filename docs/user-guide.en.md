@@ -197,7 +197,7 @@ Every section has a key. The table explains what it controls and which actions i
 | `project_updates` | Project updates | Project updates |
 | `task_comments` | Task comments | Task comments and @mentions |
 | `notifications` | Notifications | The bell; update permission allows marking as read |
-| `settings` | Settings | «Application settings» page (attachments) and default country for holidays (changing it is normally reserved for the administrator) |
+| `settings` | Settings | «Application settings» page (daily hours of tasks, attachments) and default country for holidays (changing it is normally reserved for the administrator) |
 | `import_export` | Import/Export | Import/Export page: «Export» = exports JSON, «Create» = imports |
 
 <a id="roles-permissions-resource-types"></a>
@@ -520,18 +520,20 @@ The task form («New task» or «Edit task») collects:
 
 Links keep the dates of the tasks of the same project aligned. The specification does not define their exact meaning, so the application adopts this interpretation:
 
-- **«Start linked to tasks» = predecessors.** The task starts the **day after the latest due date** among the chosen tasks. Chosen tasks without a due date are ignored.
-- **«End linked to tasks» = successors.** The task's due date is the **day before the earliest start date** among the chosen tasks. Chosen tasks without a start date are ignored.
-- **Planned hours never change**: only dates move. If the new start is after the task's due date, the due date is moved to the start day. If the constraints are incompatible (the start imposed by the predecessors falls after the end imposed by the successors) the task is left unchanged and the recalculation reports it.
+- **«Start linked to tasks» = predecessors.** The task starts on the **first working day after the latest due date** among the chosen tasks. Chosen tasks without a due date are ignored.
+- **«End linked to tasks» = successors.** The task's due date is the **last working day before the earliest start date** among the chosen tasks. Chosen tasks without a start date are ignored.
+- **The other date is calculated from the hours.** If the task has its start linked and the due date is missing (or falls before the start), the due date is calculated from the start; if it has its end linked and the start is missing (or falls after the due date), the start is calculated backwards from the due date. The duration is **planned hours ÷ daily hours** of the execution place («On site (company)», «Remote», «At client»; 8, 8 and 10 hours by default, changeable in «Application settings», see [Application settings](#admin-data-settings)), rounded up, with a minimum of 1 day. This way the dates propagate along the whole chain of linked tasks. A date that is already entered and consistent is not touched.
+- **Working days.** Monday to Friday are counted; Saturday and Sunday only if the task has «Working Saturday» / «Working Sunday»; holidays (national and local) are excluded unless «Working holidays» is set.
+- **Planned hours never change**: only dates move. If the constraints are incompatible (the start imposed by the predecessors falls after the end imposed by the successors) the task is left unchanged and the recalculation reports it.
 - A task that has no predecessors (or successors) with the needed date keeps the dates entered by hand.
 
-**When it is recalculated.** When a task with links or with changed dates is saved, and cascading to the tasks that depend on it (also through chains of links), in the same operation. «Completed» and «Cancelled» tasks are never moved (they still act as a reference for the others) and a closed project is not touched.
+**When it is recalculated.** When a task with links, changed dates or changed planned hours is saved, and cascading to the tasks that depend on it (also through chains of links), in the same operation. «Completed» and «Cancelled» tasks are never moved (they still act as a reference for the others) and a closed project is not touched.
 
 **«Recalculate dates».** In the tasks panel of the project overview, the «Recalculate dates» button (shown when at least one task has links, with the update permission on tasks and the project open) recalculates the whole project and shows how many tasks were updated; if two constraints are incompatible it lists the tasks left unchanged.
 
 **Where you see them.** The task row shows "Starts after: …" and "Ends before: …"; in the task detail the links are listed under «Start linked to tasks» and «End linked to tasks».
 
-**Example.** "Design" is due on 5 March and "Wiring" on 12 March; "Testing" has both as «Start linked to tasks»: it will start on 13 March. If you then move the due date of "Wiring" to 20 March, "Testing" moves to 21 March and, if it is in turn linked to another task, moves that one accordingly.
+**Example.** "Design" is due on Thursday 4 March and "Wiring" on Thursday 11 March; "Testing" (16 planned hours, on site at 8 hours per day) has both as «Start linked to tasks»: it will start on Friday 12 March and be due on Monday 15 March. If you then move the due date of "Wiring" to Thursday 18 March, "Testing" moves to Friday 19 March (due Monday 22) and, if it is in turn linked to another task, moves that one accordingly.
 
 **Limits.** Only tasks of the same project are allowed, never the task itself, and cycles (A after B and B after A) are rejected. Links do not change slots or logged hours; a task's start/due date does not automatically move its slots.
 
@@ -1292,10 +1294,11 @@ It is not a continuous synchronisation tool: for the same reason (new records on
 
 ### Application settings
 
-The «Administration» › «Application settings» page (path `/admin/settings`) is visible to whoever has read permission on the `settings` section; changing values also requires update permission (by default only the administrator). It contains the **attachment** settings ([Notes and attached documents](#project-modules-attachments)); they are stored with «Save».
+The «Administration» › «Application settings» page (path `/admin/settings`) is visible to whoever has read permission on the `settings` section; changing values also requires update permission (by default only the administrator). It contains the **daily hours of tasks** and the **attachment** settings ([Notes and attached documents](#project-modules-attachments)); each group is stored with «Save».
 
 | Setting | Meaning |
 | --- | --- |
+| «On site (company)», «Remote», «At client» («Daily hours of tasks» group) | Working hours per day for each execution place, between 0.5 and 24 (default 8, 8 and 10). They are used to calculate the duration in days of a task (planned hours ÷ hours per day) when recalculating the dates of linked tasks ([Task links and date recalculation](#tasks-hours-links)). They apply to later recalculations: dates already saved do not change by themselves. |
 | «Paths typed by hand» | «Keep the file at the specified path (only the link is saved)» (default) or «Copy the file into the dedicated folder and update the path». It only concerns paths typed by hand: a file chosen with «Choose file…» is always uploaded to the dedicated folder. |
 | «Dedicated folder for files» | Absolute path on the server where files are kept. Empty = default folder (`backend/storage/attachments`, or the one given by the server's `ATTACHMENTS_DIR` variable). It is created if missing and must be writable. When you change it, files already stored are **not moved**: they stay downloadable from their original location. |
 | «Folders files may be copied from» | One absolute folder per line. In copy mode a typed path is copied **only** if the file (after resolving any symbolic links) is inside one of these folders. |
@@ -1342,7 +1345,7 @@ This table lists all the application's screens, the path (address) used to reach
 | Administration | Users | `/admin/users` | `users` | User management ([User management](#roles-permissions-users)) |
 | Administration | Permissions | `/admin/permissions` | `permissions` | Permissions matrix ([The permissions matrix](#roles-permissions-matrix)) |
 | Administration | Resource types | `/admin/resource-types` | `resource_types` | Resource types ([Resource types](#roles-permissions-resource-types)) |
-| Administration | Application settings | `/admin/settings` | `settings` | Attachment settings ([Application settings](#admin-data-settings)) |
+| Administration | Application settings | `/admin/settings` | `settings` | Daily hours of tasks and attachment settings ([Application settings](#admin-data-settings)) |
 | Administration | Import/Export | `/admin/data` | `import_export` (export or create) | JSON copy of the data ([JSON Import/Export](#admin-data)) |
 
 <a id="screens-index-detail"></a>

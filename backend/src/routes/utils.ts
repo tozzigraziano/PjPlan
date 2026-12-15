@@ -79,8 +79,9 @@ export function createUtilsRouter(deps: AppDeps): Router {
 
   /**
    * POST /utils/calculate-dates { project_id } | { task_id }: ricalcola start_date/due_date dai collegamenti dei
-   * task (inizio = giorno dopo la scadenza più tarda dei predecessori; fine = giorno prima dell'inizio più vicino
-   * dei successori), propagando ai task dipendenti. Con task_id: quel task e quelli che ne dipendono; con project_id:
+   * task (inizio = primo giorno lavorativo dopo la scadenza più tarda dei predecessori; fine = ultimo giorno
+   * lavorativo prima dell'inizio più vicino dei successori; l'altra data è calcolata dalle ore pianificate e dalle
+   * ore giornaliere per luogo di esecuzione, setting `task_daily_hours`), propagando ai task dipendenti. Con task_id: quel task e quelli che ne dipendono; con project_id:
    * tutto il progetto. Un progetto chiuso non viene toccato (`skipped: true`). Risposta: `changed` (task con date
    * variate, con valori prima/dopo), `conflicts` (task con vincoli incompatibili, lasciati invariati).
    */
@@ -89,7 +90,7 @@ export function createUtilsRouter(deps: AppDeps): Router {
     const result = await prisma.$transaction(async (tx) => {
       const projectId = body.project_id ?? (await findTask(tx, body.task_id!)).projectId;
       if (body.project_id !== undefined) await findProject(tx, projectId);
-      return recalculateDates(tx, projectId, body.task_id !== undefined ? [body.task_id] : 'all');
+      return recalculateDates(tx, env, projectId, body.task_id !== undefined ? [body.task_id] : 'all');
     });
     sendOk(res, result);
   });

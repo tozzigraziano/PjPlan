@@ -19,6 +19,7 @@ import {
   getAttachmentSettings,
 } from '../services/attachmentStorage';
 import { DEFAULT_COUNTRY_SETTING, getDefaultCountry } from '../services/calendar';
+import { dailyHoursSchema, getTaskDailyHours, TASK_DAILY_HOURS_SETTING } from '../services/taskDailyHours';
 
 interface SettingHandler {
   /** Leggibile da qualunque utente autenticato (valore non sensibile): le altre chiavi richiedono `settings`/read. */
@@ -61,6 +62,19 @@ const SETTINGS: Record<string, SettingHandler> = {
         );
       }
       await save(deps, DEFAULT_COUNTRY_SETTING, value);
+    },
+  },
+
+  // Ore giornaliere per luogo di esecuzione (sede/remoto/cliente), usate per calcolare le date dei task collegati
+  [TASK_DAILY_HOURS_SETTING]: {
+    public: false,
+    read: async ({ prisma }) => {
+      const { value, isDefault } = await getTaskDailyHours(prisma);
+      return { value, isDefault };
+    },
+    write: async (deps, body) => {
+      const { value } = bodySchema(dailyHoursSchema.nullable()).parse(body);
+      await save(deps, TASK_DAILY_HOURS_SETTING, value);
     },
   },
 
@@ -138,7 +152,7 @@ function parseKey(params: Request['params']): string {
 
 /**
  * GET/PUT /settings/:key — impostazioni applicative: `default_country` (codice ISO 3166-1 alpha-2) e quelle degli
- * allegati (`attachments_mode`, `attachments_storage_dir`, `attachments_source_roots`).
+ * allegati (`attachments_mode`, `attachments_storage_dir`, `attachments_source_roots`) e `task_daily_hours`.
  */
 export function createSettingsRouter(deps: AppDeps): Router {
   const { prisma } = deps;

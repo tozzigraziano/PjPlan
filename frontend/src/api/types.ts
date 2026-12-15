@@ -439,6 +439,9 @@ export interface AttachmentsConfig {
 
 export type AttachmentsMode = 'link' | 'copy';
 
+/** Setting `task_daily_hours`: ore giornaliere per luogo di esecuzione, usate per calcolare le date dei task collegati. */
+export type DailyHours = Record<LocationType, number>;
+
 /** GET/PUT /settings/:key (allegati): value è quello effettivo, is_default indica nessuna riga salvata. */
 export interface AppSetting<T> {
   key: string;

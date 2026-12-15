@@ -42,10 +42,11 @@ It is not a continuous synchronisation tool: for the same reason (new records on
 
 ## Application settings {#settings}
 
-The «Administration» › «Application settings» page (path `/admin/settings`) is visible to whoever has read permission on the `settings` section; changing values also requires update permission (by default only the administrator). It contains the **attachment** settings ([Notes and attached documents](#project-modules-attachments)); they are stored with «Save».
+The «Administration» › «Application settings» page (path `/admin/settings`) is visible to whoever has read permission on the `settings` section; changing values also requires update permission (by default only the administrator). It contains the **daily hours of tasks** and the **attachment** settings ([Notes and attached documents](#project-modules-attachments)); each group is stored with «Save».
 
 | Setting | Meaning |
 | --- | --- |
+| «On site (company)», «Remote», «At client» («Daily hours of tasks» group) | Working hours per day for each execution place, between 0.5 and 24 (default 8, 8 and 10). They are used to calculate the duration in days of a task (planned hours ÷ hours per day) when recalculating the dates of linked tasks ([Task links and date recalculation](#tasks-hours-links)). They apply to later recalculations: dates already saved do not change by themselves. |
 | «Paths typed by hand» | «Keep the file at the specified path (only the link is saved)» (default) or «Copy the file into the dedicated folder and update the path». It only concerns paths typed by hand: a file chosen with «Choose file…» is always uploaded to the dedicated folder. |
 | «Dedicated folder for files» | Absolute path on the server where files are kept. Empty = default folder (`backend/storage/attachments`, or the one given by the server's `ATTACHMENTS_DIR` variable). It is created if missing and must be writable. When you change it, files already stored are **not moved**: they stay downloadable from their original location. |
 | «Folders files may be copied from» | One absolute folder per line. In copy mode a typed path is copied **only** if the file (after resolving any symbolic links) is inside one of these folders. |

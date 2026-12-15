@@ -85,11 +85,12 @@ const same = <T>(v: T): T => v;
  * Salva i collegamenti indicati nel body e, se cambiano collegamenti o date, ricalcola le date del task e dei
  * task che ne dipendono (stessa transazione). Restituisce il task aggiornato.
  */
-async function applyLinks(tx: Prisma.TransactionClient, task: Task, body: TaskBody): Promise<Task> {
+async function applyLinks(tx: Prisma.TransactionClient, env: AppDeps['env'], task: Task, body: TaskBody): Promise<Task> {
   const linksGiven = body.start_linked_to_ids !== undefined || body.end_linked_to_ids !== undefined;
   await replaceTaskLinks(tx, task, { start: body.start_linked_to_ids, end: body.end_linked_to_ids });
-  if (!linksGiven && body.start_date === undefined && body.due_date === undefined) return task;
-  await recalculateDates(tx, task.projectId, [task.id]);
+  const hoursChanged = body.planned_hours !== undefined || body.location_type !== undefined;
+  if (!linksGiven && !hoursChanged && body.start_date === undefined && body.due_date === undefined) return task;
+  await recalculateDates(tx, env, task.projectId, [task.id]);
   return tx.task.findUniqueOrThrow({ where: { id: task.id } });
 }
 
@@ -195,7 +196,7 @@ export function createProjectTasksRouter(deps: AppDeps): Router {
           sortOrder: body.sort_order ?? (await nextTaskSortOrder(tx, projectId)),
         },
       });
-      return applyLinks(tx, created, body);
+      return applyLinks(tx, deps.env, created, body);
     });
     sendOk(res, await serializeTaskWithAllocation(prisma, task), 201);
   });
@@ -249,7 +250,7 @@ export function createTasksRouter(deps: AppDeps): Router {
           sortOrder: body.sort_order,
         },
       });
-      return applyLinks(tx, updated, body);
+      return applyLinks(tx, deps.env, updated, body);
     });
     sendOk(res, await serializeTaskWithAllocation(prisma, task));
   });

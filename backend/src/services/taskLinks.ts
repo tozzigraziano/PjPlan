@@ -1,10 +1,12 @@
 // Collegamenti tra task (tabella task_links): validazione, salvataggio, ricalcolo delle date e migrazione dei dati legacy.
 import type { Prisma, PrismaClient, Task } from '@prisma/client';
-import { toDbDate, toISODate } from '../lib/dates';
+import type { Env } from '../config/env';
+import { addDays, toDbDate, toISODate } from '../lib/dates';
 import { unprocessable } from '../lib/errors';
 import { CLOSED_TASK_STATUSES } from '../lib/progress';
 import { computeLinkedDates, dependentsClosure, findLinkCycle, type LinkEdge } from '../lib/taskLinks';
-import type { Db } from './calendar';
+import { getDefaultCountry, loadHolidays, type Db } from './calendar';
+import { getTaskDailyHours } from './taskDailyHours';
 
 export interface TaskLinkIds {
   start: number[];
@@ -108,6 +110,7 @@ export interface RecalculationResult {
  */
 export async function recalculateDates(
   tx: Prisma.TransactionClient,
+  env: Pick<Env, 'DEFAULT_COUNTRY'>,
   projectId: number,
   seeds: number[] | 'all',
 ): Promise<RecalculationResult> {
@@ -115,24 +118,62 @@ export async function recalculateDates(
   if (project?.status === 'closed') {
     return { project_id: projectId, skipped: true, reason: 'PROJECT_CLOSED', changed: [], conflicts: [] };
   }
-  const [tasks, edges] = await Promise.all([
+  const [tasks, edges, dailyHours, country] = await Promise.all([
     tx.task.findMany({
       where: { projectId },
-      select: { id: true, name: true, startDate: true, dueDate: true, status: true },
+      select: {
+        id: true,
+        name: true,
+        startDate: true,
+        dueDate: true,
+        status: true,
+        plannedHours: true,
+        locationType: true,
+        plantId: true,
+        saturdayWork: true,
+        sundayWork: true,
+        holidayWork: true,
+      },
       orderBy: { id: 'asc' },
     }),
     projectEdges(tx, projectId),
+    getTaskDailyHours(tx),
+    getDefaultCountry(tx, env),
   ]);
   const scope = seeds === 'all' ? new Set(tasks.map((task) => task.id)) : dependentsClosure(edges, seeds);
+  const known = tasks.flatMap((task) => [task.startDate, task.dueDate]).filter((d): d is Date => d !== null).map(toISODate).sort();
+  // Finestra delle festività: dalle date note fino a ~3 anni dopo, per coprire anche i task lunghi o i calcoli a catena
+  const calendar =
+    known.length > 0
+      ? await loadHolidays(tx, country, addDays(known[0], -400), addDays(known[known.length - 1], 1100))
+      : { holidays: new Set<string>(), plantHolidays: new Map<number, Set<string>>() };
+  const holidaysByPlant = new Map<number | null, ReadonlySet<string>>();
   const { changes, conflicts } = computeLinkedDates(
     tasks.map((task) => ({
       id: task.id,
       startDate: task.startDate ? toISODate(task.startDate) : null,
       dueDate: task.dueDate ? toISODate(task.dueDate) : null,
       editable: !CLOSED_TASK_STATUSES.includes(task.status),
+      plannedHours: task.plannedHours,
+      dailyHours: dailyHours.value[task.locationType],
+      saturdayWork: task.saturdayWork,
+      sundayWork: task.sundayWork,
+      holidayWork: task.holidayWork,
+      plantId: task.plantId,
     })),
     edges,
     scope,
+    {
+      // Festività nazionali/locali generali più quelle della sede del task (memorizzate per sede)
+      holidays: (plantId) => {
+        let set = holidaysByPlant.get(plantId);
+        if (!set) {
+          set = new Set([...calendar.holidays, ...(plantId === null ? [] : (calendar.plantHolidays.get(plantId) ?? []))]);
+          holidaysByPlant.set(plantId, set);
+        }
+        return set;
+      },
+    },
   );
 
   const byId = new Map(tasks.map((task) => [task.id, task]));

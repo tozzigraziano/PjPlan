@@ -58,7 +58,7 @@ Every section has a key. The table explains what it controls and which actions i
 | `project_updates` | Project updates | Project updates |
 | `task_comments` | Task comments | Task comments and @mentions |
 | `notifications` | Notifications | The bell; update permission allows marking as read |
-| `settings` | Settings | «Application settings» page (attachments) and default country for holidays (changing it is normally reserved for the administrator) |
+| `settings` | Settings | «Application settings» page (daily hours of tasks, attachments) and default country for holidays (changing it is normally reserved for the administrator) |
 | `import_export` | Import/Export | Import/Export page: «Export» = exports JSON, «Create» = imports |
 
 ## Resource types and `resource_type:<id>` keys {#resource-types}

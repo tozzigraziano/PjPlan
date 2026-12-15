@@ -26,18 +26,20 @@ The task form («New task» or «Edit task») collects:
 
 Links keep the dates of the tasks of the same project aligned. The specification does not define their exact meaning, so the application adopts this interpretation:
 
-- **«Start linked to tasks» = predecessors.** The task starts the **day after the latest due date** among the chosen tasks. Chosen tasks without a due date are ignored.
-- **«End linked to tasks» = successors.** The task's due date is the **day before the earliest start date** among the chosen tasks. Chosen tasks without a start date are ignored.
-- **Planned hours never change**: only dates move. If the new start is after the task's due date, the due date is moved to the start day. If the constraints are incompatible (the start imposed by the predecessors falls after the end imposed by the successors) the task is left unchanged and the recalculation reports it.
+- **«Start linked to tasks» = predecessors.** The task starts on the **first working day after the latest due date** among the chosen tasks. Chosen tasks without a due date are ignored.
+- **«End linked to tasks» = successors.** The task's due date is the **last working day before the earliest start date** among the chosen tasks. Chosen tasks without a start date are ignored.
+- **The other date is calculated from the hours.** If the task has its start linked and the due date is missing (or falls before the start), the due date is calculated from the start; if it has its end linked and the start is missing (or falls after the due date), the start is calculated backwards from the due date. The duration is **planned hours ÷ daily hours** of the execution place («On site (company)», «Remote», «At client»; 8, 8 and 10 hours by default, changeable in «Application settings», see [Application settings](#admin-data-settings)), rounded up, with a minimum of 1 day. This way the dates propagate along the whole chain of linked tasks. A date that is already entered and consistent is not touched.
+- **Working days.** Monday to Friday are counted; Saturday and Sunday only if the task has «Working Saturday» / «Working Sunday»; holidays (national and local) are excluded unless «Working holidays» is set.
+- **Planned hours never change**: only dates move. If the constraints are incompatible (the start imposed by the predecessors falls after the end imposed by the successors) the task is left unchanged and the recalculation reports it.
 - A task that has no predecessors (or successors) with the needed date keeps the dates entered by hand.
 
-**When it is recalculated.** When a task with links or with changed dates is saved, and cascading to the tasks that depend on it (also through chains of links), in the same operation. «Completed» and «Cancelled» tasks are never moved (they still act as a reference for the others) and a closed project is not touched.
+**When it is recalculated.** When a task with links, changed dates or changed planned hours is saved, and cascading to the tasks that depend on it (also through chains of links), in the same operation. «Completed» and «Cancelled» tasks are never moved (they still act as a reference for the others) and a closed project is not touched.
 
 **«Recalculate dates».** In the tasks panel of the project overview, the «Recalculate dates» button (shown when at least one task has links, with the update permission on tasks and the project open) recalculates the whole project and shows how many tasks were updated; if two constraints are incompatible it lists the tasks left unchanged.
 
 **Where you see them.** The task row shows "Starts after: …" and "Ends before: …"; in the task detail the links are listed under «Start linked to tasks» and «End linked to tasks».
 
-**Example.** "Design" is due on 5 March and "Wiring" on 12 March; "Testing" has both as «Start linked to tasks»: it will start on 13 March. If you then move the due date of "Wiring" to 20 March, "Testing" moves to 21 March and, if it is in turn linked to another task, moves that one accordingly.
+**Example.** "Design" is due on Thursday 4 March and "Wiring" on Thursday 11 March; "Testing" (16 planned hours, on site at 8 hours per day) has both as «Start linked to tasks»: it will start on Friday 12 March and be due on Monday 15 March. If you then move the due date of "Wiring" to Thursday 18 March, "Testing" moves to Friday 19 March (due Monday 22) and, if it is in turn linked to another task, moves that one accordingly.
 
 **Limits.** Only tasks of the same project are allowed, never the task itself, and cycles (A after B and B after A) are rejected. Links do not change slots or logged hours; a task's start/due date does not automatically move its slots.
 

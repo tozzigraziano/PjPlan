@@ -136,7 +136,7 @@ Tutte le tabelle includono `created_at` e `updated_at`.
 - **`project_updates`**: `id`, `project_id` (FK → `projects`), `author_id` (FK → `users`), `title`, `content` (Markdown).
 - **`task_comments`**, **`comment_mentions`**, **`notifications`**: commenti con `@menzioni` e notifiche push real-time.
 - **`templates`**: `id`, `name`, `description`, `tasks` (JSON), `milestones` (JSON).
-- **`settings`**: `key` (PK), `value`. Chiavi gestite: `default_country`, `attachments_mode` (`link` | `copy`), `attachments_storage_dir`, `attachments_source_roots` (elenco di cartelle assolute).
+- **`settings`**: `key` (PK), `value`. Chiavi gestite: `default_country`, `attachments_mode` (`link` | `copy`), `attachments_storage_dir`, `attachments_source_roots` (elenco di cartelle assolute), `task_daily_hours` (oggetto `{ sede, remoto, cliente }` con le ore al giorno, 0,5–24, default 8/8/10: servono a calcolare in giorni la durata di un task nel ricalcolo delle date dei task collegati).
 
 ---
 
@@ -149,7 +149,7 @@ Formato risposta uniforme: `{ data: ..., error: null }` oppure `{ data: null, er
 - **Holidays:** `GET /holidays/national/:year` (con paese), `GET/POST/PUT/DELETE /holidays/local`.
 - **Projects, Revisions & Sub-modules:** `GET/POST/PUT/DELETE /projects`, `PUT /projects/:id/order`, `POST /projects/:id/copy`, `GET /projects/:id/resources`, `GET/POST/PUT/DELETE /projects/:id/revisions`, `GET/POST/PUT/DELETE /projects/:id/milestones`, `GET/POST/PUT/DELETE /projects/:id/interventions`, `GET/POST/PUT/DELETE /projects/:id/issues`, `POST /issues/:id/create-task`, `PUT /issues/:id/link-task`, `GET/POST/PUT/DELETE /projects/:id/attachments` (POST/PUT anche multipart con `file`), `GET /projects/:id/attachments/:attachmentId/content` (download autenticato del file conservato), `GET /attachments/config`, `GET/POST/PUT/DELETE /projects/:id/updates`, `GET/POST/PUT/DELETE /projects/:id/offers`, `GET/POST/PUT/DELETE /offers/:id/lines`, `POST /offers/:id/copy`, `GET/POST/PUT/DELETE /meetings`, `GET /projects/:id/export/pdf`, `GET /projects/:id/export/markdown`.
 - **Tasks, Slots, Time Logs & Comments:** `GET/POST /projects/:projectId/tasks`, `GET/PUT/DELETE /tasks/:id`, `POST /tasks/:id/copy`, `PUT /tasks/:id/order`, `GET /tasks/:id/export/pdf`, `GET/POST/PUT/DELETE /tasks/:taskId/slots`, `GET/POST/PUT/DELETE /tasks/:taskId/time-logs`, `GET/POST/PUT/DELETE /tasks/:taskId/comments`, `PUT/DELETE /comments/:id`.
-- **Templates, Notifications, Settings, Import/Export & Utils:** `GET/POST/PUT/DELETE /templates`, `POST /templates/:id/apply`, `GET /notifications`, `PUT /notifications/:id/read`, `PUT /notifications/read-all`, `GET/PUT /settings/:key`, `GET /export`, `POST /import`, `POST /utils/calculate-dates` (`{ project_id }` o `{ task_id }`: ricalcola le date dai collegamenti dei task e le propaga ai task dipendenti; restituisce i task variati), `POST /utils/check-conflicts`, `GET /utils/warnings`.
+- **Templates, Notifications, Settings, Import/Export & Utils:** `GET/POST/PUT/DELETE /templates`, `POST /templates/:id/apply`, `GET /notifications`, `PUT /notifications/:id/read`, `PUT /notifications/read-all`, `GET/PUT /settings/:key`, `GET /export`, `POST /import`, `POST /utils/calculate-dates` (`{ project_id }` o `{ task_id }`: ricalcola le date dai collegamenti dei task (e, per la data mancante, dalle ore pianificate / ore giornaliere del luogo di esecuzione) e le propaga ai task dipendenti; restituisce i task variati), `POST /utils/check-conflicts`, `GET /utils/warnings`.
 
 ---
 

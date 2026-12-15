@@ -26,7 +26,8 @@ describe('task links: pure date calculation', () => {
   it('ends a task the day before the EARLIEST start date of its successors', () => {
     const tasks = [task(1, '2027-03-01', null), task(2, '2027-03-20', '2027-03-25'), task(3, '2027-03-15', '2027-03-18')];
     const result = computeLinkedDates(tasks, [end(1, 2), end(1, 3)], all(tasks));
-    expect(result.changes).toEqual([{ taskId: 1, startDate: '2027-03-01', dueDate: '2027-03-14' }]);
+    // il giorno prima del lunedì 15 è domenica: la scadenza arretra al venerdì 12
+    expect(result.changes).toEqual([{ taskId: 1, startDate: '2027-03-01', dueDate: '2027-03-12' }]);
   });
 
   it('propagates along chains in topological order, regardless of ids', () => {
@@ -42,7 +43,7 @@ describe('task links: pure date calculation', () => {
   it('moves the due date along only when the new start would pass it, and flags incompatible constraints', () => {
     const tasks = [task(1, null, '2027-03-20'), task(2, '2027-03-01', '2027-03-30')];
     expect(computeLinkedDates(tasks, [start(2, 1)], all(tasks)).changes).toEqual([
-      { taskId: 2, startDate: '2027-03-21', dueDate: '2027-03-30' },
+      { taskId: 2, startDate: '2027-03-22', dueDate: '2027-03-30' },
     ]);
 
     // inizio vincolato al 2027-03-21 e fine vincolata al 2027-03-10 dal successore: conflitto, task invariato
@@ -73,6 +74,54 @@ describe('task links: pure date calculation', () => {
     const tasks = [task(1, '2027-03-01', '2027-03-04'), task(2, '2027-03-05', '2027-03-09')];
     expect(computeLinkedDates(tasks, [end(1, 2), start(2, 1)], all(tasks)).changes).toEqual([]);
   });
+
+  it('derives the missing start from the due date and the planned hours (end link only), then chains further', () => {
+    // 3 parte lunedì 22; 2 deve finire prima (ven 19), dura 3 giorni (24 h / 8 h) → parte mer 17; 1 (10 h presso cliente =
+    // 1 giorno) deve finire prima dell'inizio di 2 → mar 16
+    const tasks = [
+      { ...task(1, null, null), plannedHours: 10, dailyHours: 10 },
+      { ...task(2, null, null), plannedHours: 24, dailyHours: 8 },
+      task(3, '2027-03-22', '2027-03-26'),
+    ];
+    const result = computeLinkedDates(tasks, [end(2, 3), end(1, 2)], all(tasks));
+    expect(result.changes).toEqual([
+      { taskId: 1, startDate: '2027-03-16', dueDate: '2027-03-16' },
+      { taskId: 2, startDate: '2027-03-17', dueDate: '2027-03-19' },
+    ]);
+  });
+
+  it('derives the due date from the planned hours and the daily hours of the execution type, skipping non working days', () => {
+    const base = { ...task(2, null, null), plannedHours: 40 };
+    const tasks = (dailyHours: number) => [task(1, null, '2027-03-04'), { ...base, dailyHours }];
+    const due = (dailyHours: number, extra: Partial<LinkTask> = {}) => {
+      const list = tasks(dailyHours);
+      list[1] = { ...list[1], ...extra };
+      return computeLinkedDates(list, [start(2, 1)], new Set([2])).changes[0];
+    };
+    // inizio ven 5; 40 h con 8 h/giorno = 5 giorni lavorativi → ven 5, 8, 9, 10, 11
+    expect(due(8)).toEqual({ taskId: 2, startDate: '2027-03-05', dueDate: '2027-03-11' });
+    // presso cliente (10 h/giorno): 4 giorni → ven 5, 8, 9, 10
+    expect(due(10)).toEqual({ taskId: 2, startDate: '2027-03-05', dueDate: '2027-03-10' });
+    // con il sabato lavorativo: ven 5, sab 6, 8, 9, 10
+    expect(due(8, { saturdayWork: true })).toEqual({ taskId: 2, startDate: '2027-03-05', dueDate: '2027-03-10' });
+    // festivo: venerdì 5 non lavorativo (salvo holiday_work) → inizio lun 8
+    const holidays = { holidays: () => new Set(['2027-03-05']) };
+    const list = tasks(8);
+    expect(computeLinkedDates(list, [start(2, 1)], new Set([2]), holidays).changes[0]).toEqual({
+      taskId: 2,
+      startDate: '2027-03-08',
+      dueDate: '2027-03-12',
+    });
+    list[1] = { ...list[1], holidayWork: true };
+    expect(computeLinkedDates(list, [start(2, 1)], new Set([2]), holidays).changes[0].startDate).toBe('2027-03-05');
+  });
+
+  it('keeps a due date that is already consistent with the start', () => {
+    const tasks = [task(1, null, '2027-03-04'), { ...task(2, null, '2027-03-30'), plannedHours: 8, dailyHours: 8 }];
+    expect(computeLinkedDates(tasks, [start(2, 1)], all(tasks)).changes).toEqual([
+      { taskId: 2, startDate: '2027-03-05', dueDate: '2027-03-30' },
+    ]);
+  });
 });
 
 describe('task links: API', () => {
@@ -97,15 +146,16 @@ describe('task links: API', () => {
     const a = await create({ name: 'A', start_date: '2027-03-01', due_date: '2027-03-05', planned_hours: 10 });
     const b = await create({ name: 'B', start_date: '2027-03-01', due_date: '2027-03-12' });
     const c = await create({ name: 'C', planned_hours: 16, start_linked_to_ids: [a.id, b.id] });
+    // inizio dopo la scadenza più tarda (ven 12 → lun 15); scadenza dalle ore: 16 h / 8 h = 2 giorni lavorativi
     expect(await get(c.id)).toMatchObject({
-      start_date: '2027-03-13',
-      due_date: null,
+      start_date: '2027-03-15',
+      due_date: '2027-03-16',
       planned_hours: 16,
       start_linked_to_ids: [a.id, b.id],
     });
+    // D eredita l'inizio dalla scadenza di C e mantiene la scadenza già coerente
     const d = await create({ name: 'D', start_date: '2027-03-01', due_date: '2027-03-20', start_linked_to_ids: [c.id] });
-    // C non ha ancora scadenza: D ignora C
-    expect((await get(d.id)).start_date).toBe('2027-03-01');
+    expect(await get(d.id)).toMatchObject({ start_date: '2027-03-17', due_date: '2027-03-20' });
 
     // la scadenza di C sposta D, che resta valido (inizio <= scadenza)
     const putC = await request(app).put(`/api/v1/tasks/${c.id}`).set(auth).send({ due_date: '2027-03-18' });
@@ -114,7 +164,7 @@ describe('task links: API', () => {
 
     // spostando la scadenza di B (con A già prima) C resta dopo la scadenza più tarda tra i suoi predecessori
     await request(app).put(`/api/v1/tasks/${b.id}`).set(auth).send({ due_date: '2027-03-02' });
-    expect(await get(c.id)).toMatchObject({ start_date: '2027-03-06', due_date: '2027-03-18' });
+    expect(await get(c.id)).toMatchObject({ start_date: '2027-03-08', due_date: '2027-03-18' });
     expect((await get(d.id)).start_date).toBe('2027-03-19');
   });
 
@@ -124,6 +174,37 @@ describe('task links: API', () => {
     const s2 = await create({ name: 'S2', start_date: '2027-04-06', due_date: '2027-04-20' });
     const t = await create({ name: 'T', start_date: '2027-04-01', end_linked_to_ids: [s1.id, s2.id] });
     expect(await get(t.id)).toMatchObject({ start_date: '2027-04-01', due_date: '2027-04-05', end_linked_to_ids: [s1.id, s2.id] });
+  });
+
+  it('fills the start date of an end-linked task from the planned hours and the daily hours setting', async () => {
+    const { auth, create, get } = await project();
+    const s = await create({ name: 'S', start_date: '2027-04-13', due_date: '2027-04-20' });
+    // presso cliente 10 h/giorno (default): 30 h = 3 giorni, fine lun 12 → inizio gio 8
+    const t = await create({ name: 'T', planned_hours: 30, location_type: 'cliente', end_linked_to_ids: [s.id] });
+    expect(await get(t.id)).toMatchObject({ start_date: '2027-04-08', due_date: '2027-04-12' });
+
+    // un task che dipende da T eredita le date a catena
+    const u = await create({ name: 'U', planned_hours: 8, end_linked_to_ids: [t.id] });
+    expect(await get(u.id)).toMatchObject({ start_date: '2027-04-07', due_date: '2027-04-07' });
+
+    const settings = await request(app).put('/api/v1/settings/task_daily_hours').set(auth).send({ value: { sede: 8, remoto: 8, cliente: 6 } });
+    expect(settings.status).toBe(200);
+    // con 6 h/giorno 30 h = 5 giorni: ricalcolo esplicito dopo aver svuotato l'inizio
+    await request(app).put(`/api/v1/tasks/${t.id}`).set(auth).send({ start_date: null });
+    expect(await get(t.id)).toMatchObject({ start_date: '2027-04-06', due_date: '2027-04-12' });
+  });
+
+  it('exposes and validates the task_daily_hours setting', async () => {
+    const { auth } = await project();
+    const url = '/api/v1/settings/task_daily_hours';
+    const initial = await request(app).get(url).set(auth);
+    expect(initial.body.data).toMatchObject({ key: 'task_daily_hours', value: { sede: 8, remoto: 8, cliente: 10 }, is_default: true });
+    expect((await request(app).put(url).set(auth).send({ value: { sede: 8, remoto: 8 } })).status).toBe(400);
+    expect((await request(app).put(url).set(auth).send({ value: { sede: 8, remoto: 8, cliente: 25 } })).status).toBe(400);
+    const saved = await request(app).put(url).set(auth).send({ value: { sede: 7.5, remoto: 6, cliente: 12 } });
+    expect(saved.body.data).toMatchObject({ value: { sede: 7.5, remoto: 6, cliente: 12 }, is_default: false });
+    const reset = await request(app).put(url).set(auth).send({ value: null });
+    expect(reset.body.data.is_default).toBe(true);
   });
 
   it('rejects links to other projects, to itself and dependency cycles; keeps links on partial updates', async () => {
@@ -172,10 +253,10 @@ describe('task links: API', () => {
     expect(single.body.data.changed.map((c: { task_id: number }) => c.task_id)).toEqual([b.id, c.id]);
     expect(single.body.data.changed[0]).toMatchObject({
       task_name: 'B',
-      start_date: { from: '2027-03-01', to: '2027-03-06' },
-      due_date: { from: '2027-03-03', to: '2027-03-06' },
+      start_date: { from: '2027-03-01', to: '2027-03-08' },
+      due_date: { from: '2027-03-03', to: '2027-03-08' },
     });
-    expect(await get(c.id)).toMatchObject({ start_date: '2027-03-07', due_date: '2027-03-30' });
+    expect(await get(c.id)).toMatchObject({ start_date: '2027-03-09', due_date: '2027-03-30' });
 
     expect((await calc({ project_id: p.id })).body.data.changed).toEqual([]);
     expect((await calc({})).status).toBe(400);
@@ -204,7 +285,7 @@ describe('task links: API', () => {
     const b = await create({ name: 'B', start_linked_to_ids: [a.id], end_linked_to_ids: [s.id] });
     const copy = await request(app).post(`/api/v1/tasks/${b.id}/copy`).set(auth).send({});
     expect(copy.body.data).toMatchObject({ start_linked_to_ids: [a.id], end_linked_to_ids: [s.id] });
-    expect((await get(b.id)).start_date).toBe('2027-03-06');
+    expect((await get(b.id)).start_date).toBe('2027-03-08');
 
     const dump = (await request(app).get('/api/v1/export').set(auth)).body.data;
     const exported = dump.projects[0].tasks.find((t: { id: number }) => t.id === b.id);

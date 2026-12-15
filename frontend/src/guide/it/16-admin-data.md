@@ -42,10 +42,11 @@ Non è uno strumento di sincronizzazione continua: per lo stesso motivo (nuovi r
 
 ## Impostazioni applicazione {#settings}
 
-La pagina «Amministrazione» › «Impostazioni applicazione» (percorso `/admin/settings`) è visibile a chi ha il permesso di lettura sulla sezione `settings`; per modificare serve anche il permesso di modifica (per impostazione predefinita solo l'amministratore). Contiene le impostazioni degli **allegati** ([Note e documenti allegati](#project-modules-attachments)); si salvano con «Salva».
+La pagina «Amministrazione» › «Impostazioni applicazione» (percorso `/admin/settings`) è visibile a chi ha il permesso di lettura sulla sezione `settings`; per modificare serve anche il permesso di modifica (per impostazione predefinita solo l'amministratore). Contiene le **ore giornaliere dei task** e le impostazioni degli **allegati** ([Note e documenti allegati](#project-modules-attachments)); ogni gruppo si salva con «Salva».
 
 | Impostazione | Significato |
 | --- | --- |
+| «In sede», «Remoto», «Presso il cliente» (gruppo «Ore giornaliere dei task») | Ore di lavoro al giorno per luogo di esecuzione, tra 0,5 e 24 (predefinite 8, 8 e 10). Servono a calcolare la durata in giorni di un task (ore pianificate ÷ ore al giorno) nel ricalcolo delle date dei task collegati ([Collegamenti tra task e ricalcolo delle date](#tasks-hours-links)). Valgono dai ricalcoli successivi: le date già salvate non cambiano da sole. |
 | «Percorsi digitati a mano» | «Mantieni il file nel percorso indicato (viene salvato solo il collegamento)» (predefinita) oppure «Copia il file nella cartella dedicata e aggiorna il percorso». Riguarda solo i percorsi scritti a mano: un file scelto con «Scegli file…» è sempre caricato nella cartella dedicata. |
 | «Cartella dedicata dei file» | Percorso assoluto sul server in cui sono conservati i file. Vuoto = cartella predefinita (`backend/storage/attachments`, oppure quella indicata dalla variabile `ATTACHMENTS_DIR` del server). Viene creata se manca e deve essere scrivibile. Cambiandola, i file già conservati **non vengono spostati**: restano scaricabili dalla posizione originale. |
 | «Cartelle da cui è consentita la copia» | Una cartella assoluta per riga. In modalità copia un percorso digitato viene copiato **solo** se il file (dopo aver risolto eventuali collegamenti simbolici) sta dentro una di queste cartelle. |

@@ -58,7 +58,7 @@ Ogni sezione ha una chiave. La tabella spiega cosa controlla e a quali azioni si
 | `project_updates` | Aggiornamenti progetto | Aggiornamenti di progetto |
 | `task_comments` | Commenti task | Commenti ai task e @menzioni |
 | `notifications` | Notifiche | Campanella; la modifica permette di segnare come lette |
-| `settings` | Impostazioni | Pagina «Impostazioni applicazione» (allegati) e paese predefinito delle festività (la modifica è riservata, di norma, all'amministratore) |
+| `settings` | Impostazioni | Pagina «Impostazioni applicazione» (ore giornaliere dei task, allegati) e paese predefinito delle festività (la modifica è riservata, di norma, all'amministratore) |
 | `import_export` | Import/Export | Pagina Import/Export: «Esportazione» = esporta JSON, «Creazione» = importa |
 
 ## Tipi risorsa e chiavi `resource_type:<id>` {#resource-types}

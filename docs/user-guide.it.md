@@ -197,7 +197,7 @@ Ogni sezione ha una chiave. La tabella spiega cosa controlla e a quali azioni si
 | `project_updates` | Aggiornamenti progetto | Aggiornamenti di progetto |
 | `task_comments` | Commenti task | Commenti ai task e @menzioni |
 | `notifications` | Notifiche | Campanella; la modifica permette di segnare come lette |
-| `settings` | Impostazioni | Pagina «Impostazioni applicazione» (allegati) e paese predefinito delle festività (la modifica è riservata, di norma, all'amministratore) |
+| `settings` | Impostazioni | Pagina «Impostazioni applicazione» (ore giornaliere dei task, allegati) e paese predefinito delle festività (la modifica è riservata, di norma, all'amministratore) |
 | `import_export` | Import/Export | Pagina Import/Export: «Esportazione» = esporta JSON, «Creazione» = importa |
 
 <a id="roles-permissions-resource-types"></a>
@@ -520,18 +520,20 @@ Il modulo del task («Nuovo task» o «Modifica task») raccoglie:
 
 I collegamenti tengono allineate le date dei task dello stesso progetto. La specifica non ne definisce il significato esatto, quindi l'applicazione adotta questa interpretazione:
 
-- **«Inizio collegato ai task» = predecessori.** Il task inizia il **giorno dopo la scadenza più tarda** tra i task scelti. I task scelti senza scadenza sono ignorati.
-- **«Fine collegata ai task» = successori.** La scadenza del task è il **giorno prima dell'inizio più vicino** tra i task scelti. I task scelti senza data di inizio sono ignorati.
-- Le **ore pianificate non cambiano mai**: si spostano solo le date. Se il nuovo inizio supera la scadenza del task, la scadenza viene portata al giorno di inizio. Se i vincoli sono incompatibili (l'inizio imposto dai predecessori cade dopo la fine imposta dai successori) il task resta invariato e il ricalcolo lo segnala.
+- **«Inizio collegato ai task» = predecessori.** Il task inizia il **primo giorno lavorativo dopo la scadenza più tarda** tra i task scelti. I task scelti senza scadenza sono ignorati.
+- **«Fine collegata ai task» = successori.** La scadenza del task è l'**ultimo giorno lavorativo prima dell'inizio più vicino** tra i task scelti. I task scelti senza data di inizio sono ignorati.
+- **L'altra data si calcola dalle ore.** Se il task ha l'inizio collegato e la scadenza manca (o cade prima dell'inizio), la scadenza è calcolata dall'inizio; se ha la fine collegata e manca l'inizio (o cade dopo la scadenza), l'inizio è calcolato a ritroso dalla scadenza. La durata è **ore pianificate ÷ ore giornaliere** del luogo di esecuzione («In sede», «Remoto», «Presso il cliente»; di default 8, 8 e 10 ore, modificabili in «Impostazioni applicazione», vedi [Impostazioni applicazione](#admin-data-settings)), arrotondata per eccesso, con un minimo di 1 giorno. Così le date si propagano lungo tutta la catena di task collegati. Una data già inserita e coerente non viene toccata.
+- **Giorni lavorativi.** Si contano da lunedì a venerdì; il sabato e la domenica solo se il task ha «Sabato lavorativo» / «Domenica lavorativa»; i festivi (nazionali e locali) sono esclusi salvo «Festivi lavorativi».
+- Le **ore pianificate non cambiano mai**: si spostano solo le date. Se i vincoli sono incompatibili (l'inizio imposto dai predecessori cade dopo la fine imposta dai successori) il task resta invariato e il ricalcolo lo segnala.
 - Un task che non ha predecessori (o successori) con la data necessaria mantiene le date inserite a mano.
 
-**Quando si ricalcola.** Al salvataggio di un task con collegamenti o con date modificate, e a cascata sui task che ne dipendono (anche tramite catene di collegamenti), nella stessa operazione. I task «Completato» e «Annullato» non vengono mai spostati (restano comunque un riferimento per gli altri) e un progetto chiuso non viene toccato.
+**Quando si ricalcola.** Al salvataggio di un task con collegamenti, date o ore pianificate modificate, e a cascata sui task che ne dipendono (anche tramite catene di collegamenti), nella stessa operazione. I task «Completato» e «Annullato» non vengono mai spostati (restano comunque un riferimento per gli altri) e un progetto chiuso non viene toccato.
 
 **«Ricalcola date».** Nel pannello dei task della panoramica del progetto il pulsante «Ricalcola date» (visibile se almeno un task ha collegamenti, con il permesso di modifica sui task e il progetto aperto) ricalcola tutto il progetto e mostra quanti task sono stati aggiornati; se due vincoli sono incompatibili elenca i task lasciati invariati.
 
 **Dove si vedono.** Nella riga del task compaiono "Inizia dopo: …" e "Termina prima di: …"; nel dettaglio del task i collegamenti sono elencati sotto «Inizio collegato ai task» e «Fine collegata ai task».
 
-**Esempio.** "Progettazione" scade il 5 marzo e "Cablaggio" il 12 marzo; "Collaudo" ha entrambi come «Inizio collegato ai task»: inizierà il 13 marzo. Se poi sposti la scadenza di "Cablaggio" al 20 marzo, "Collaudo" passa al 21 marzo e, se a sua volta è collegato a un altro task, lo sposta di conseguenza.
+**Esempio.** "Progettazione" scade giovedì 4 marzo e "Cablaggio" giovedì 11 marzo; "Collaudo" (16 ore pianificate, in sede a 8 ore al giorno) ha entrambi come «Inizio collegato ai task»: inizierà venerdì 12 marzo e scadrà lunedì 15 marzo. Se poi sposti la scadenza di "Cablaggio" a giovedì 18 marzo, "Collaudo" passa a venerdì 19 marzo (scadenza lunedì 22) e, se a sua volta è collegato a un altro task, lo sposta di conseguenza.
 
 **Limiti.** Sono ammessi solo task dello stesso progetto, mai il task stesso, e i cicli (A dopo B e B dopo A) sono rifiutati. I collegamenti non cambiano slot né ore consuntivate; la data di inizio/scadenza di un task non sposta automaticamente i suoi slot.
 
@@ -1292,10 +1294,11 @@ Non è uno strumento di sincronizzazione continua: per lo stesso motivo (nuovi r
 
 ### Impostazioni applicazione
 
-La pagina «Amministrazione» › «Impostazioni applicazione» (percorso `/admin/settings`) è visibile a chi ha il permesso di lettura sulla sezione `settings`; per modificare serve anche il permesso di modifica (per impostazione predefinita solo l'amministratore). Contiene le impostazioni degli **allegati** ([Note e documenti allegati](#project-modules-attachments)); si salvano con «Salva».
+La pagina «Amministrazione» › «Impostazioni applicazione» (percorso `/admin/settings`) è visibile a chi ha il permesso di lettura sulla sezione `settings`; per modificare serve anche il permesso di modifica (per impostazione predefinita solo l'amministratore). Contiene le **ore giornaliere dei task** e le impostazioni degli **allegati** ([Note e documenti allegati](#project-modules-attachments)); ogni gruppo si salva con «Salva».
 
 | Impostazione | Significato |
 | --- | --- |
+| «In sede», «Remoto», «Presso il cliente» (gruppo «Ore giornaliere dei task») | Ore di lavoro al giorno per luogo di esecuzione, tra 0,5 e 24 (predefinite 8, 8 e 10). Servono a calcolare la durata in giorni di un task (ore pianificate ÷ ore al giorno) nel ricalcolo delle date dei task collegati ([Collegamenti tra task e ricalcolo delle date](#tasks-hours-links)). Valgono dai ricalcoli successivi: le date già salvate non cambiano da sole. |
 | «Percorsi digitati a mano» | «Mantieni il file nel percorso indicato (viene salvato solo il collegamento)» (predefinita) oppure «Copia il file nella cartella dedicata e aggiorna il percorso». Riguarda solo i percorsi scritti a mano: un file scelto con «Scegli file…» è sempre caricato nella cartella dedicata. |
 | «Cartella dedicata dei file» | Percorso assoluto sul server in cui sono conservati i file. Vuoto = cartella predefinita (`backend/storage/attachments`, oppure quella indicata dalla variabile `ATTACHMENTS_DIR` del server). Viene creata se manca e deve essere scrivibile. Cambiandola, i file già conservati **non vengono spostati**: restano scaricabili dalla posizione originale. |
 | «Cartelle da cui è consentita la copia» | Una cartella assoluta per riga. In modalità copia un percorso digitato viene copiato **solo** se il file (dopo aver risolto eventuali collegamenti simbolici) sta dentro una di queste cartelle. |
@@ -1342,7 +1345,7 @@ Questa tabella elenca tutte le schermate dell'applicazione, il percorso (indiriz
 | Amministrazione | Utenti | `/admin/users` | `users` | Gestione utenti ([Gestione utenti](#roles-permissions-users)) |
 | Amministrazione | Permessi | `/admin/permissions` | `permissions` | Matrice dei permessi ([La matrice dei permessi](#roles-permissions-matrix)) |
 | Amministrazione | Tipi risorsa | `/admin/resource-types` | `resource_types` | Tipi di risorsa ([Tipi risorsa](#roles-permissions-resource-types)) |
-| Amministrazione | Impostazioni applicazione | `/admin/settings` | `settings` | Impostazioni degli allegati ([Impostazioni applicazione](#admin-data-settings)) |
+| Amministrazione | Impostazioni applicazione | `/admin/settings` | `settings` | Ore giornaliere dei task e impostazioni degli allegati ([Impostazioni applicazione](#admin-data-settings)) |
 | Amministrazione | Import/Export | `/admin/data` | `import_export` (esportazione o creazione) | Copia dei dati in JSON ([Import/Export JSON](#admin-data)) |
 
 <a id="screens-index-detail"></a>
