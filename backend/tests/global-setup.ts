@@ -37,6 +37,7 @@ export default async function setup(): Promise<() => Promise<void>> {
     password,
     port,
     persistent: false,
+    initdbFlags: ['--encoding=UTF8'],
     onLog: () => undefined,
     onError: () => undefined,
   });

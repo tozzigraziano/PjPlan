@@ -8,6 +8,7 @@
     "build": "tsc -p tsconfig.json",
     "dev": "tsx watch src/server.ts",
     "dev:stack": "tsx scripts/dev-stack.ts",
+    "dev:migrate-utf8": "tsx scripts/migrate-dev-db-utf8.ts",
     "start": "node dist/server.js",
     "lint": "tsc -p tsconfig.check.json",
     "test": "vitest run",

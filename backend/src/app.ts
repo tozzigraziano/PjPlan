@@ -51,7 +51,8 @@ export function createApp(overrides: Partial<AppDeps> = {}): Express {
   app.disable('x-powered-by');
   // Il dump di POST /import può essere molto più grande del limite di default: il parser dedicato va prima di quello globale
   app.use('/api/v1/import', express.json({ limit: `${deps.env.IMPORT_MAX_BODY_MB}mb` }));
-  app.use(express.json());
+  // 100 KB (default) non basterebbero per i campi Markdown da 100.000 caratteri con testo non ASCII
+  app.use(express.json({ limit: '1mb' }));
   app.use(cookieParser());
   app.use(morgan('combined', { stream: httpLogStream }));
 

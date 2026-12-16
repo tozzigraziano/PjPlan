@@ -53,6 +53,25 @@ function getFreePort(): Promise<number> {
 const DB_USER = 'pjplan_dev';
 const DB_NAME = 'pjplan';
 
+/** I dati creati con una versione precedente possono stare in un database non UTF-8: va segnalato, non si può correggere al volo. */
+async function warnIfNotUtf8(pg: EmbeddedPostgres): Promise<void> {
+  const client = pg.getPgClient('postgres');
+  await client.connect();
+  try {
+    const { rows } = await client.query('SELECT pg_encoding_to_char(encoding) AS encoding FROM pg_database WHERE datname = $1', [DB_NAME]);
+    const encoding = rows[0]?.encoding as string | undefined;
+    if (encoding && encoding !== 'UTF8') {
+      console.warn(
+        `\n[dev-stack] ATTENZIONE: il database di sviluppo usa la codifica ${encoding}: i testi con caratteri fuori da quella codifica ` +
+          '(per esempio «→», «≈», zero-width space) non si salvano (errore 500).\n' +
+          '[dev-stack] Per convertirlo in UTF-8 conservando i dati: ferma lo stack ed esegui «npm run dev:migrate-utf8» (dalla cartella backend).\n',
+      );
+    }
+  } finally {
+    await client.end();
+  }
+}
+
 async function main(): Promise<void> {
   const options = parseArgs(process.argv.slice(2));
   if (options.fresh) rmSync(options.dataDir, { recursive: true, force: true });
@@ -72,6 +91,8 @@ async function main(): Promise<void> {
     password,
     port: dbPort,
     persistent: true,
+    // Su Windows initdb userebbe la codifica del sistema (WIN1252): caratteri comuni nelle email come «→» non si salverebbero
+    initdbFlags: ['--encoding=UTF8'],
     onLog: () => undefined,
     onError: (message) => console.error('[postgres]', message),
   });
@@ -83,6 +104,7 @@ async function main(): Promise<void> {
   } catch {
     // il database esiste già (dati persistenti)
   }
+  await warnIfNotUtf8(pg);
 
   const databaseUrl = `postgresql://${DB_USER}:${password}@127.0.0.1:${dbPort}/${DB_NAME}?schema=public`;
   Object.assign(process.env, {

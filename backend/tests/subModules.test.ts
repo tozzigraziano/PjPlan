@@ -298,6 +298,19 @@ describe('offers', () => {
 });
 
 describe('meetings', () => {
+  it('saves long minutes pasted from an email: non-Windows-1252 characters and bodies above 100 KB', async () => {
+    const { auth, project } = await setup();
+    const email = '**Sintesi**\n\n- Interventi software → da remoto (≈ 1–1,5 h/giorno)\n- 🙂 pausa mensa\n';
+    const created = await request(app).post('/api/v1/meetings').set(auth).send({ project_id: project.id, title: 'Sync CTF', date: '2026-12-09', minutes: email });
+    expect(created.status).toBe(201);
+    expect(created.body.data.minutes).toBe(email);
+
+    const longMinutes = '→'.repeat(100_000);
+    const long = await request(app).post('/api/v1/meetings').set(auth).send({ project_id: project.id, title: 'Lunga', date: '2026-12-09', minutes: longMinutes });
+    expect(long.status).toBe(201);
+    expect(long.body.data.minutes).toHaveLength(100_000);
+  });
+
   it('stores participants, validates them and filters by project and resource', async () => {
     const { auth, project } = await setup();
     const type = await createResourceType('Tecnico2');

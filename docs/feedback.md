@@ -254,3 +254,73 @@
 - Succede: Quando copio dati da applicazioni esterne (come Email, Excel, ...) in un campo markdown il formato non viene mantenuto correttamente e i dati non vengono riconosciuti.
 - Atteso: La funzionalità di incolla dovrebbe riconoscere automaticamente i dati provenienti da applicazioni esterne, mantenendo il formato.
 - Tipo: miglioria — Priorità: media
+
+### 38. Nomi Attività
+- [ ] Completato
+- Dove: /planner
+- Succede: Rimanendo con il mouse sopra un attività viene visualizzato il nome ed il nome del progetto.
+- Atteso: È da visualizzare anche il codice progetto ed il nome del cliente.
+- Tipo: miglioria — Priorità: media
+    
+### 39. Copia di un task
+- [ ] Completato
+- Dove: /tasks/:id
+- Succede: Quando copio un task attualmente viene duplicato nello stesso progetto.
+- Atteso: Mi piacerebbe poter scegliere in quale progetto duplicare il task, invece di duplicarlo automaticamente nello stesso progetto. A mio avviso manterrei il tasto copia attuale, lo metterei in memoria, poi aggiungerei un pulsante incolla di fianco ai pulsanti per creare nuovi task, in modo che lo posso incollare dove desidero.
+- Tipo: miglioria — Priorità: media
+
+### 40. Nomi su elenco progetti cliente
+- [ ] Completato
+- Dove: /clients/:id/projects
+- Succede: L'elenco dei progetti di un cliente mostra codice progetto e nome progetto.
+- Atteso: L'elenco dovrebbe mostrare anche il codice progetto del cliente per renderlo più facilmente identificabile.
+- Tipo: miglioria — Priorità: media
+
+### 41. Tipi di Risorsa
+- [ ] Completato
+- Dove: /resources
+- Succede: Quando aggiungo un tipo di risorsa e poi vado ad aggiungere una nuova risorsa, non posso selezionare il tipo appena creato fino a che non aggiorno i permessi.
+- Atteso: Serve un reminder che indichi di aggiornare i permessi dopo aver aggiunto un nuovo tipo di risorsa.
+- Tipo: miglioria — Priorità: media
+
+### 42. Stato Task in Progetto
+- [ ] Completato
+- Dove: /projects/:id
+- Succede: Dalla pagina di progetto non si ha un effetto visivo immediato dei task in sede, da remoto, presso cliente.
+- Atteso: Dalla pagina di progetto dovrebbe essere immediatamente visibile il luogo di esecuzione già dall'elenco dei task, magari con un icona rappresentativa (queste le icone da utilizzare: in sede 🏢, da remoto 💻, presso cliente 🏭).
+- Tipo: miglioria — Priorità: media
+    
+### 43. Ore pianificate
+- [ ] Completato
+- Dove: /my
+- Succede: Attualmente il sistema permettere di aggiungere attività senza specificare le ore pianificate.
+- Atteso: Il sistema dovrebbe richiedere di specificare le ore pianificate quando si aggiunge una nuova attività.
+- Tipo: miglioria — Priorità: media
+
+### 44. Mie Assegnazioni
+- [ ] Completato
+- Dove: /my
+- Succede: La pagina delle mie assegnazioni visualizza solo le attività con data pianificata successiva alla data odierna.
+- Atteso: Il sistema dovrebbe visualizzare tutte le attività non flaggate come completate.
+- Tipo: miglioria — Priorità: media
+
+### 45. Registra Ore
+- [ ] Completato
+- Dove: /my
+- Succede: Attualmente un utente può registrare le ore anche su un progetto che non è il suo, senza alcuna restrizione nonostante l'impostazione fosse solo per i progetti assegnati.
+- Atteso: Lascerei la possibilità ma con un alert per l'utente ed un avviso per il responsabile del progetto ed utenti amministratori.
+- Tipo: miglioria — Priorità: media
+
+### 46. Chiusura Attività
+- [ ] Completato
+- Dove: /tasks/:id
+- Succede: La risorsa non ha modo di chiudere un'attività.
+- Atteso: Deve essere possibile per la risorsa inviare la richiesta di chiusura dell'attività al responsabile del progetto e agli amministratori.
+- Tipo: miglioria — Priorità: media
+
+### 47. Filtro progetti su pianificazione
+- [ ] Completato
+- Dove: /planning
+- Succede: Attualmente il filtro progetti nasconde anche le attività di altri progetti che sono assegnati alla risorsa rendendo difficile capire dove posso inserire gli slot.
+- Atteso: La pagina di pianificazione dovrebbe visualizzare, magari con una colorazione neutra, anche le attività di altri progetti assegnati alla risorsa, rendendo chiaro dove è possibile inserire gli slot.
+- Tipo: miglioria — Priorità: media
