@@ -18,7 +18,7 @@ const STALE_PATHS = [
   /^\/projects\/\d+\/(revisions|milestones|tasks|folders|copy)(\/|$)/,
   /^\/projects(\/\d+(\/order)?)?$/,
   /^\/folders\/\d+$/,
-  /^\/tasks\/\d+(\/(slots|time-logs|copy|order)(\/\d+)?)?$/,
+  /^\/tasks\/\d+(\/(slots|time-logs|copy|order|move)(\/\d+)?)?$/,
   /^\/templates\/\d+\/apply$/,
   /^\/issues\/\d+\/create-task$/,
   /^\/resources(\/\d+(\/order)?)?$/,

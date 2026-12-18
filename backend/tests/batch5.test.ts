@@ -1,6 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { rollupFolders, subtreeIds, wouldCreateCycle, folderPath, type HoursSum } from '../src/lib/folders';
+import { placeBefore } from '../src/lib/ordering';
 import { deriveProjectStatus, migrateRevisionStatuses } from '../src/services/revisions';
 import { buildApp, createResource, createResourceType, loginAs, prisma, resetDb } from './helpers';
 
@@ -423,5 +424,131 @@ describe('project counts for the tab badges (feedback 28)', () => {
       updates: 0,
     });
     expect((await request(app).get(api('/projects/99999/counts')).set(admin)).status).toBe(404);
+  });
+});
+
+describe('drag-and-drop ordering and assignment (feedback 50)', () => {
+  const task = async (auth: Auth, projectId: number, name: string, body: Record<string, unknown> = {}) => {
+    const res = await request(app).post(api(`/projects/${projectId}/tasks`)).set(auth).send({ name, ...body });
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    return res.body.data as { id: number };
+  };
+  const move = (auth: Auth, id: number, body: Record<string, unknown>) => request(app).put(api(`/tasks/${id}/move`)).set(auth).send(body);
+  /** Nomi dei task di un contenitore nell'ordine mostrato (sort_order, poi id). */
+  const names = async (projectId: number, revisionId: number | null, folderId: number | null) =>
+    (await prisma.task.findMany({ where: { projectId, revisionId, folderId }, orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] })).map((t) => t.name);
+
+  it('places an id before another one, or at the end', () => {
+    expect(placeBefore([1, 2, 3], 3, 1)).toEqual([3, 1, 2]);
+    expect(placeBefore([1, 2, 3], 1, null)).toEqual([2, 3, 1]);
+    expect(placeBefore([1, 2], 9, 2)).toEqual([1, 9, 2]);
+    expect(placeBefore([1, 2, 3], 2, 3)).toEqual([1, 2, 3]);
+    expect(placeBefore([1, 2], 3)).toEqual([1, 2, 3]);
+  });
+
+  it('reorders tasks inside a container and moves them across revisions and folders', async () => {
+    const { auth } = await loginAs(app, 'admin');
+    const { id } = await project(auth);
+    const rev = await revision(auth, id, 'A');
+    const rev2 = await revision(auth, id, 'B');
+    const f = await request(app).post(api(`/projects/${id}/folders`)).set(auth).send({ name: 'F', revision_id: rev.id });
+    const folderId = f.body.data.id as number;
+    const a = await task(auth, id, 'a', { revision_id: rev.id });
+    const b = await task(auth, id, 'b', { revision_id: rev.id });
+    const c = await task(auth, id, 'c', { revision_id: rev.id });
+    expect(await names(id, rev.id, null)).toEqual(['a', 'b', 'c']);
+
+    // riordino: c prima di a; poi a in fondo
+    expect((await move(auth, c.id, { before_task_id: a.id })).status).toBe(200);
+    expect(await names(id, rev.id, null)).toEqual(['c', 'a', 'b']);
+    expect((await move(auth, c.id, { before_task_id: null })).status).toBe(200);
+    expect(await names(id, rev.id, null)).toEqual(['a', 'b', 'c']);
+
+    // in cartella (revisione presa dalla cartella), in testa a una cartella già popolata
+    const inFolder = await task(auth, id, 'x', { folder_id: folderId });
+    const toFolder = await move(auth, a.id, { folder_id: folderId, before_task_id: inFolder.id });
+    expect(toFolder.status, JSON.stringify(toFolder.body)).toBe(200);
+    expect(toFolder.body.data).toMatchObject({ revision_id: rev.id, folder_id: folderId });
+    expect(await names(id, rev.id, folderId)).toEqual(['a', 'x']);
+    expect(await names(id, rev.id, null)).toEqual(['b', 'c']);
+
+    // in un'altra revisione: esce dalla cartella e finisce nella radice della nuova revisione
+    const toRev = await move(auth, a.id, { revision_id: rev2.id });
+    expect(toRev.body.data).toMatchObject({ revision_id: rev2.id, folder_id: null });
+    expect(await names(id, rev2.id, null)).toEqual(['a']);
+    // senza revisione
+    expect((await move(auth, a.id, { revision_id: null })).body.data).toMatchObject({ revision_id: null, folder_id: null });
+  });
+
+  it('rejects invalid destinations and anchors, and never changes hours or slots', async () => {
+    const { auth } = await loginAs(app, 'admin');
+    const { id } = await project(auth);
+    const other = await project(auth);
+    const rev = await revision(auth, id, 'A');
+    const rev2 = await revision(auth, id, 'B');
+    const f = (await request(app).post(api(`/projects/${id}/folders`)).set(auth).send({ name: 'F', revision_id: rev.id })).body.data;
+    const foreign = (await request(app).post(api(`/projects/${other.id}/folders`)).set(auth).send({ name: 'X' })).body.data;
+    const a = await task(auth, id, 'a', { planned_hours: 5 });
+    const b = await task(auth, id, 'b', { revision_id: rev.id });
+
+    expect((await move(auth, a.id, { folder_id: foreign.id })).status).toBe(422);
+    expect((await move(auth, a.id, { revision_id: rev2.id, folder_id: f.id })).status).toBe(422);
+    expect((await move(auth, a.id, { revision_id: 9999 })).status).toBe(422);
+    const badAnchor = await move(auth, a.id, { revision_id: rev.id, before_task_id: a.id });
+    expect(badAnchor.status).toBe(422);
+    expect(badAnchor.body.error.code).toBe('INVALID_TASK_ORDER');
+    expect((await move(auth, a.id, { revision_id: rev2.id, before_task_id: b.id })).status).toBe(422);
+    expect((await move(auth, 99999, {})).status).toBe(404);
+    expect((await move(auth, a.id, { nonsense: 1 })).status).toBe(400);
+    expect((await prisma.task.findUniqueOrThrow({ where: { id: a.id } })).plannedHours).toBe(5);
+  });
+
+  it('refuses moves on closed projects and without update permission', async () => {
+    const { auth } = await loginAs(app, 'admin');
+    const { auth: pmAuth } = await loginAs(app, 'resource');
+    const { id } = await project(auth);
+    const rev = await revision(auth, id, 'A');
+    const a = await task(auth, id, 'a');
+    expect((await move(pmAuth, a.id, { revision_id: rev.id })).status).toBe(403);
+    await request(app).put(api(`/projects/${id}/revisions/${rev.id}`)).set(auth).send({ status: 'closed' });
+    const closed = await move(auth, a.id, { revision_id: rev.id });
+    expect(closed.status).toBe(409);
+    expect(closed.body.error.code).toBe('PROJECT_CLOSED');
+  });
+
+  it('moves folders between parents and revisions at a given position, keeping cycle and depth rules', async () => {
+    const { auth } = await loginAs(app, 'admin');
+    const { id } = await project(auth);
+    const rev = await revision(auth, id, 'A');
+    const rev2 = await revision(auth, id, 'B');
+    const mk = async (name: string, body: Record<string, unknown> = {}) =>
+      (await request(app).post(api(`/projects/${id}/folders`)).set(auth).send({ name, ...body })).body.data as { id: number };
+    const top = await mk('Top', { revision_id: rev.id });
+    const x = await mk('X', { revision_id: rev.id });
+    const y = await mk('Y', { parent_id: top.id });
+    const z = await mk('Z', { parent_id: top.id });
+    const put = (folderId: number, body: Record<string, unknown>) => request(app).put(api(`/folders/${folderId}`)).set(auth).send(body);
+    const order = async (parentId: number | null, revisionId: number | null) =>
+      (await prisma.taskFolder.findMany({ where: { projectId: id, parentId, revisionId }, orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] })).map((f) => f.name);
+
+    // riordino tra fratelli
+    expect((await put(z.id, { before_folder_id: y.id })).status).toBe(200);
+    expect(await order(top.id, rev.id)).toEqual(['Z', 'Y']);
+    // X dentro Top, prima di Y
+    expect((await put(x.id, { parent_id: top.id, before_folder_id: y.id })).status).toBe(200);
+    expect(await order(top.id, rev.id)).toEqual(['Z', 'X', 'Y']);
+    // prima di una cartella che non è sorella
+    const badOrder = await put(x.id, { before_folder_id: top.id });
+    expect(badOrder.status).toBe(422);
+    expect(badOrder.body.error.code).toBe('INVALID_FOLDER_ORDER');
+    // ciclo
+    expect((await put(top.id, { parent_id: y.id })).body.error.code).toBe('FOLDER_CYCLE');
+    // radice di un'altra revisione: porta con sé sotto-cartelle e task
+    const t = await task(auth, id, 't', { folder_id: y.id });
+    expect((await put(top.id, { parent_id: null, revision_id: rev2.id })).status).toBe(200);
+    expect((await prisma.taskFolder.findUniqueOrThrow({ where: { id: y.id } })).revisionId).toBe(rev2.id);
+    expect((await prisma.task.findUniqueOrThrow({ where: { id: t.id } })).revisionId).toBe(rev2.id);
+    // la creazione non accetta before_folder_id
+    expect((await request(app).post(api(`/projects/${id}/folders`)).set(auth).send({ name: 'N', before_folder_id: null })).status).toBe(400);
   });
 });

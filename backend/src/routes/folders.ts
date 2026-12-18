@@ -14,6 +14,7 @@ import {
   findFolder,
   listFoldersWithTotals,
   nextFolderSortOrder,
+  placeFolder,
   resolveFolderParent,
   serializeFolderWithTotals,
 } from '../services/folders';
@@ -26,8 +27,11 @@ const folderFields = {
   parent_id: nullableId,
   revision_id: nullableId,
   sort_order: sortOrderSchema.optional(),
+  // Solo in modifica: posizione tra le cartelle con lo stesso padre (prima di quella; null = in fondo)
+  before_folder_id: nullableId,
 };
-const createFolderSchema = z.strictObject(folderFields);
+const { before_folder_id: _beforeFolderId, ...createFolderFields } = folderFields;
+const createFolderSchema = z.strictObject(createFolderFields);
 const updateFolderSchema = z.strictObject({ ...folderFields, name: nameSchema.optional() });
 
 const projectParamsSchema = z.object({ projectId: paramIdSchema });
@@ -104,6 +108,10 @@ export function createFoldersRouter(deps: AppDeps): Router {
         },
       });
       if (revisionId !== current.revisionId) await cascadeFolderRevision(tx, updated, revisionId);
+      if (body.before_folder_id !== undefined) {
+        const placed = await tx.taskFolder.findUniqueOrThrow({ where: { id } });
+        await placeFolder(tx, placed, body.before_folder_id);
+      }
       return tx.taskFolder.findUniqueOrThrow({ where: { id } });
     });
     sendOk(res, await serializeFolderWithTotals(prisma, folder));

@@ -22,7 +22,7 @@ import {
 import { createAuthMiddleware } from '../middleware/auth';
 import type { Db } from '../services/calendar';
 import { removeStoredFiles, storedPathsOf } from '../services/attachmentStorage';
-import { resolvePlacement, type Placement } from '../services/folders';
+import { assertPlacement, placeTask, resolvePlacement, type Placement } from '../services/folders';
 import { recalculateDates, replaceTaskLinks, taskLinkIds } from '../services/taskLinks';
 import {
   assertProjectOpen,
@@ -76,6 +76,8 @@ const copyTaskSchema = z.strictObject({
   revision_id: nullableId,
   folder_id: nullableId,
 });
+
+const moveTaskSchema = z.strictObject({ revision_id: nullableId, folder_id: nullableId, before_task_id: nullableId });
 
 const listQuerySchema = z.object({
   revision_id: paramIdSchema.optional(),
@@ -346,6 +348,23 @@ export function createTasksRouter(deps: AppDeps): Router {
       return created;
     });
     sendOk(res, await serializeTaskWithAllocation(prisma, copy), 201);
+  });
+
+  // Riordino/spostamento per trascinamento (feedback 50): revisione e cartella di destinazione (se omesse restano quelle
+  // attuali; indicando solo la cartella il task ne prende la revisione, solo la revisione lo porta nella sua radice) e
+  // posizione (before_task_id: prima di quel task del contenitore; null/omesso = in fondo). Rinumera i fratelli.
+  router.put('/:id/move', requirePermission(SECTION.tasks, 'update'), async (req: Request, res: Response) => {
+    const { id } = idParamSchema.parse(req.params);
+    const body = moveTaskSchema.parse(req.body ?? {});
+    const moved = await prisma.$transaction(async (tx) => {
+      await lockTask(tx, id);
+      const current = await findTask(tx, id);
+      assertProjectOpen(current.project);
+      const placement = await resolvePlacement(tx, body, current);
+      await assertPlacement(tx, current.projectId, placement);
+      return placeTask(tx, current, placement, body.before_task_id);
+    });
+    sendOk(res, await serializeTaskWithAllocation(prisma, moved));
   });
 
   router.put('/:id/order', requirePermission(SECTION.tasks, 'update'), async (req: Request, res: Response) => {

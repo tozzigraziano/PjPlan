@@ -34,6 +34,16 @@ For projects with many tasks you can organise them in **hierarchical folders** (
 - **In the task detail** the full path ("Assembly / Group / Carpentry") appears under «Folder» and in the breadcrumb at the top.
 - **Permissions and closed projects.** Folders use the task permissions (read, create, update, delete) and, like tasks, cannot be changed in closed projects. Folders are included in the project copy and in the JSON export/import.
 
+## Reordering and moving tasks and folders {#reorder}
+
+In the project overview you can **reorder tasks and assign them to a revision or a folder** directly from the list, by dragging them. You need the edit permission on tasks and the project must be open; otherwise the list is read-only and the handles do not appear.
+
+- **Dragging a task.** Grab the row (the handle to the left of the name shows it can be dragged) and drop it: on **another task**, to put it **before** (upper half of the row) or **after** (lower half) that task, even in another folder or revision; on **a folder**, to put it at the end of the folder; on the **heading of a revision** (or of «No revision»), to put it at the end of that revision's root. A dashed frame or a coloured line shows where it will end up.
+- **Dragging a folder.** Drop it on another folder to make it **its subfolder** (with all its contents) or on a revision heading to bring it to the root of that revision, with subfolders and tasks. A folder cannot be moved into itself or into one of its subfolders, nor beyond 10 levels: in those cases the drop is not accepted. To change the order of sibling folders use the up/down arrows.
+- **Assignment rules.** Tasks, folders and subfolders always belong to the same revision: bringing a task into a folder gives it the folder's revision, bringing it to another revision takes it out of the folder and puts it in the root of the new revision. Planned hours, slots and time logs never change: only the position moves.
+- **Keyboard (and touch) alternative.** The up/down arrows next to a task change the order among the tasks of the same level; «Move to…» (on the row of a task or a folder) opens a dialog where you pick the destination «Revision» and «Folder» (or «Parent folder»): the item goes to the end of the chosen destination. Browser drag and drop does not work on touch screens: use these buttons there.
+- **Manual order.** The order in which tasks appear (in the list, in folders and in the other views) is the one **set by hand** with arrows and dragging; the application does not reorder tasks by due date on its own.
+- After each move the folder totals and the project hours are updated. If the project has been closed in the meantime «The project is closed: reopen it before making changes.» appears and the list is reloaded.
 ## Copying and pasting a task {#copy-paste}
 
 «Copy task» (on the task row and in the task detail) **puts the task in memory** without duplicating it; the name of the copied task appears next to the creation buttons of the task panel, with an X to clear the memory. The memory lasts as long as the browser tab (it survives a reload and is cleared when the user changes).

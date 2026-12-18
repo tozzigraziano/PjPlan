@@ -34,6 +34,16 @@ Per progetti con molti task puoi organizzarli in **cartelle gerarchiche** (carte
 - **Nel dettaglio del task** il percorso completo ("Assemblaggio / Gruppo / Carpenteria") compare alla voce «Cartella» e nel percorso in alto.
 - **Permessi e progetto chiuso.** Le cartelle usano i permessi dei task (lettura, creazione, modifica, eliminazione) e, come i task, non si modificano nei progetti chiusi. Le cartelle sono incluse nella copia del progetto e nell'export/import JSON.
 
+## Ordinare e spostare task e cartelle {#reorder}
+
+Nella panoramica del progetto puoi **riordinare i task e assegnarli a una revisione o a una cartella** direttamente dall'elenco, trascinandoli. Serve il permesso di modifica sui task e il progetto deve essere aperto; altrimenti l'elenco è in sola lettura e le maniglie non compaiono.
+
+- **Trascinare un task.** Afferra la riga (la maniglia a sinistra del nome indica che è trascinabile) e rilasciala: su **un altro task**, per metterlo **prima** (metà superiore della riga) o **dopo** (metà inferiore) di quel task, anche in un'altra cartella o revisione; su **una cartella**, per metterlo in fondo alla cartella; sull'**intestazione di una revisione** (o di «Senza revisione»), per metterlo in fondo alla radice di quella revisione. Un riquadro tratteggiato o una linea colorata mostrano dove finirà.
+- **Trascinare una cartella.** Rilasciala su un'altra cartella per renderla **sua sottocartella** (con tutto il contenuto) o sull'intestazione di una revisione per portarla nella radice di quella revisione, con sottocartelle e task. Non è possibile spostare una cartella dentro se stessa o in una sua sottocartella né oltre i 10 livelli: in quei casi il rilascio non è accettato. Per cambiare l'ordine di cartelle sorelle usa le frecce su/giù.
+- **Regole di assegnazione.** Task, cartelle e sottocartelle appartengono sempre alla stessa revisione: portando un task in una cartella ne prende la revisione, portandolo in un'altra revisione esce dalla cartella e va nella radice della nuova revisione. Ore pianificate, slot e consuntivi non cambiano mai: si sposta solo la posizione.
+- **Alternativa da tastiera (e da tocco).** Le frecce su/giù accanto al task cambiano l'ordine tra i task dello stesso livello; «Sposta in…» (sulla riga di un task o di una cartella) apre una finestra in cui scegli «Revisione» e «Cartella» (o «Cartella padre») di destinazione: l'elemento va in fondo alla destinazione scelta. Il trascinamento del browser non funziona sugli schermi tattili: lì usa questi pulsanti.
+- **Ordine manuale.** L'ordine in cui i task compaiono (nell'elenco, nelle cartelle e nelle altre viste) è quello **impostato a mano** con frecce e trascinamento; l'applicazione non riordina i task da sola per scadenza.
+- Dopo ogni spostamento i totali delle cartelle e le ore del progetto si aggiornano. Se il progetto nel frattempo si è chiuso compare «Il progetto è chiuso: riaprilo prima di apportare modifiche.» e l'elenco viene ricaricato.
 ## Copiare e incollare un task {#copy-paste}
 
 «Copia task» (nella riga del task e nel dettaglio del task) **mette il task in memoria** senza duplicarlo; il nome del task copiato compare accanto ai pulsanti di creazione del pannello dei task, con una X per svuotare la memoria. La memoria dura quanto la scheda del browser (resta dopo un ricaricamento e si svuota al cambio utente).

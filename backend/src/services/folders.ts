@@ -1,6 +1,7 @@
 // Cartelle dei task (feedback 48): validazioni, totali calcolati e collocazione dei task nelle cartelle.
 import type { Prisma, Task, TaskFolder } from '@prisma/client';
 import { conflict, notFound, unprocessable } from '../lib/errors';
+import { placeBefore } from '../lib/ordering';
 import {
   EMPTY_HOURS_SUM,
   MAX_FOLDER_DEPTH,
@@ -159,4 +160,76 @@ export async function cascadeFolderRevision(
   const ids = [...subtreeIds(all, folder.id)];
   await tx.taskFolder.updateMany({ where: { id: { in: ids } }, data: { revisionId } });
   await tx.task.updateMany({ where: { folderId: { in: ids } }, data: { revisionId } });
+}
+
+/** Verifica che revisione e cartella indicate siano del progetto e coerenti tra loro (cartella e task: stessa revisione). */
+export async function assertPlacement(db: Db, projectId: number, placement: Placement): Promise<void> {
+  if (placement.revisionId !== null) {
+    const revision = await db.projectRevision.findUnique({ where: { id: placement.revisionId }, select: { projectId: true } });
+    if (revision?.projectId !== projectId) {
+      throw unprocessable('revision_id must reference a revision of the same project', 'INVALID_REVISION');
+    }
+  }
+  if (placement.folderId !== null) {
+    const folder = await db.taskFolder.findUnique({ where: { id: placement.folderId }, select: { projectId: true, revisionId: true } });
+    if (folder?.projectId !== projectId || folder.revisionId !== placement.revisionId) {
+      throw unprocessable('folder_id must reference a folder of the same project and revision', 'INVALID_FOLDER');
+    }
+  }
+}
+
+/**
+ * Sposta un task nel contenitore indicato (revisione + cartella) e lo mette prima di `beforeTaskId` (null/undefined = in
+ * fondo); rinumera `sort_order` dei fratelli del contenitore (0..n-1). Le ore e gli slot non cambiano.
+ */
+export async function placeTask(
+  tx: Prisma.TransactionClient,
+  task: Pick<Task, 'id' | 'projectId'>,
+  placement: Placement,
+  beforeTaskId?: number | null,
+): Promise<Task> {
+  const siblings = await tx.task.findMany({
+    where: { projectId: task.projectId, revisionId: placement.revisionId, folderId: placement.folderId, id: { not: task.id } },
+    orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+    select: { id: true, sortOrder: true },
+  });
+  if (beforeTaskId != null && !siblings.some((sibling) => sibling.id === beforeTaskId)) {
+    throw unprocessable('before_task_id must be a task of the destination revision/folder', 'INVALID_TASK_ORDER');
+  }
+  const order = placeBefore(
+    siblings.map((sibling) => sibling.id),
+    task.id,
+    beforeTaskId,
+  );
+  const current = new Map(siblings.map((sibling) => [sibling.id, sibling.sortOrder]));
+  for (const [position, id] of order.entries()) {
+    if (id === task.id || current.get(id) === position) continue;
+    await tx.task.update({ where: { id }, data: { sortOrder: position } });
+  }
+  return tx.task.update({
+    where: { id: task.id },
+    data: { revisionId: placement.revisionId, folderId: placement.folderId, sortOrder: order.indexOf(task.id) },
+  });
+}
+
+/** Mette la cartella prima di `beforeFolderId` (null = in fondo) tra le cartelle con lo stesso padre; rinumera i fratelli. */
+export async function placeFolder(
+  tx: Prisma.TransactionClient,
+  folder: Pick<TaskFolder, 'id' | 'projectId' | 'parentId' | 'revisionId'>,
+  beforeFolderId: number | null,
+): Promise<void> {
+  const siblings = await tx.taskFolder.findMany({
+    where: { projectId: folder.projectId, parentId: folder.parentId, revisionId: folder.revisionId, id: { not: folder.id } },
+    orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+    select: { id: true },
+  });
+  if (beforeFolderId !== null && !siblings.some((sibling) => sibling.id === beforeFolderId)) {
+    throw unprocessable('before_folder_id must be a folder with the same parent', 'INVALID_FOLDER_ORDER');
+  }
+  const order = placeBefore(
+    siblings.map((sibling) => sibling.id),
+    folder.id,
+    beforeFolderId,
+  );
+  for (const [position, id] of order.entries()) await tx.taskFolder.update({ where: { id }, data: { sortOrder: position } });
 }

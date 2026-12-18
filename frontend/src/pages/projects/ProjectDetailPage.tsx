@@ -1,6 +1,6 @@
-import { Fragment, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { Fragment, useEffect, useMemo, useState, type DragEvent, type FormEvent, type HTMLAttributes } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { foldersApi, projectsApi, tasksApi, templatesApi, utilsApi } from '../../api/endpoints';
+import { foldersApi, projectsApi, tasksApi, templatesApi, utilsApi, type TaskMoveBody } from '../../api/endpoints';
 import { onApiMutation } from '../../api/http';
 import type { Milestone, Project, ProjectStatus, Revision, Task, TaskFolder, TemplateMilestone, TemplateTask } from '../../api/types';
 import { confirmDialog, promptDialog } from '../../lib/confirm';
@@ -30,6 +30,7 @@ import { resolveProjectTab, tabCount, visibleProjectTabs, type TabWithCount } fr
 import { deadlineStatus } from '../../lib/progress';
 import { pasteRequest } from '../../lib/taskClipboard';
 import { buildRevisionTree, type FolderNode } from '../../lib/taskFolders';
+import { arrowAnchor, dropPosition, planFolderDrop, planTaskDrop, type DragItem, type DropTarget } from '../../lib/treeDnd';
 import { conflictNames, hasLinks, linkSummary, recalcOutcome, type LinkSummary } from '../../lib/taskLinks';
 import { mapLimit, useAsync } from '../../lib/useAsync';
 import { useAuthStore, useCan } from '../../stores/auth';
@@ -38,6 +39,7 @@ import { useTaskClipboard } from '../../stores/taskClipboard';
 import { toast } from '../../stores/toast';
 import { CopyProjectDialog } from './CopyProjectDialog';
 import { FolderDialog } from './FolderDialog';
+import { MoveDialog } from './MoveDialog';
 import { ProjectDialog } from './ProjectDialog';
 import { ProjectResourcesPanel } from './ProjectResourcesPanel';
 import { AttachmentsPanel } from './tabs/AttachmentsTab';
@@ -50,6 +52,12 @@ import { UpdatesTab } from './tabs/UpdatesTab';
 import { TaskDialog } from './TaskDialog';
 
 const byOrder = (a: Task, b: Task) => a.sort_order - b.sort_order || a.id - b.id;
+
+/** Bersaglio evidenziato durante un trascinamento. */
+interface DropHint {
+  target: DropTarget;
+}
+const sameHint = (a: DropHint | null, b: DropHint) => a !== null && JSON.stringify(a.target) === JSON.stringify(b.target);
 
 function RevisionDialog({ projectId, revision, onClose, onSaved }: { projectId: number; revision: Revision | null; onClose: () => void; onSaved: (r: Revision) => void }) {
   const { t } = useI18n();
@@ -175,6 +183,13 @@ function templateFromProject(project: Project, tasks: Task[], milestones: Milest
   return { tasks: templateTasks, milestones: templateMilestones };
 }
 
+/** Trascinamento di una riga (feedback 50): proprietà HTML5 del `li`, classe di stato e pulsante «Sposta in…». */
+interface RowDnd {
+  liProps: HTMLAttributes<HTMLLIElement>;
+  stateClass: string;
+  onMoveTo: () => void;
+}
+
 interface TaskRowProps {
   task: Task;
   projectId: number;
@@ -185,13 +200,14 @@ interface TaskRowProps {
   last: boolean;
   /** Livello di annidamento nelle cartelle (0 = radice della revisione). */
   depth?: number;
+  dnd?: RowDnd;
   onMove: (direction: -1 | 1) => void;
   onEdit: () => void;
   onCopy: () => void;
   onDelete: () => void;
 }
 
-function TaskRow({ task, projectId, editable, owner, links, first, last, depth = 0, onMove, onEdit, onCopy, onDelete }: TaskRowProps) {
+function TaskRow({ task, projectId, editable, owner, links, first, last, depth = 0, dnd, onMove, onEdit, onCopy, onDelete }: TaskRowProps) {
   const { t, lang } = useI18n();
   const canUpdate = useCan(SECTION.tasks, 'update') && editable;
   const canCreate = useCan(SECTION.tasks, 'create') && editable;
@@ -199,12 +215,14 @@ function TaskRow({ task, projectId, editable, owner, links, first, last, depth =
   const names = (tasks: Task[]) => tasks.map((item) => item.name).join(', ');
   return (
     <li
-      className={depth > 0 ? 'task-row in-folder' : 'task-row'}
+      {...dnd?.liProps}
+      className={['task-row', depth > 0 ? 'in-folder' : '', dnd?.stateClass ?? ''].filter(Boolean).join(' ')}
       data-testid={`task-row-${task.id}`}
       style={depth > 0 ? { marginLeft: `${depth * 1.25}rem` } : undefined}
     >
       <div className="task-row-main">
-        <Link to={`/projects/${projectId}/tasks/${task.id}`} className="strong-link task-name">
+        {dnd && <Icon name="grip" size={14} className="drag-grip" />}
+        <Link to={`/projects/${projectId}/tasks/${task.id}`} className="strong-link task-name" draggable={false}>
           {task.name}
         </Link>
         <div className="task-meta">
@@ -246,6 +264,11 @@ function TaskRow({ task, projectId, editable, owner, links, first, last, depth =
             <button type="button" className="btn btn-sm" onClick={onEdit} aria-label={`${t('common.edit')} ${task.name}`}>
               <Icon name="edit" />
             </button>
+            {dnd && (
+              <button type="button" className="btn btn-sm" onClick={dnd.onMoveTo} aria-label={`${t('tree.move')} ${task.name}`} title={t('tree.move')} data-testid={`task-move-${task.id}`}>
+                <Icon name="arrow-right" />
+              </button>
+            )}
           </>
         )}
         {canCreate && (
@@ -270,6 +293,7 @@ interface FolderRowProps {
   first: boolean;
   last: boolean;
   pasteLabel: string | null;
+  dnd?: RowDnd;
   onToggle: () => void;
   onMove: (direction: -1 | 1) => void;
   onAddTask: () => void;
@@ -280,15 +304,21 @@ interface FolderRowProps {
 }
 
 /** Riga di una cartella: nome, conteggio task e barre con il monte ore totale dei task contenuti (anche sottocartelle). */
-function FolderRow({ node, editable, collapsed, first, last, pasteLabel, onToggle, onMove, onAddTask, onAddFolder, onPaste, onEdit, onDelete }: FolderRowProps) {
+function FolderRow({ node, editable, collapsed, first, last, pasteLabel, dnd, onToggle, onMove, onAddTask, onAddFolder, onPaste, onEdit, onDelete }: FolderRowProps) {
   const { t } = useI18n();
   const canUpdate = useCan(SECTION.tasks, 'update') && editable;
   const canCreate = useCan(SECTION.tasks, 'create') && editable;
   const canDelete = useCan(SECTION.tasks, 'delete') && editable;
   const { folder } = node;
   return (
-    <li className="folder-row" data-testid={`folder-row-${folder.id}`} style={node.depth > 0 ? { marginLeft: `${node.depth * 1.25}rem` } : undefined}>
+    <li
+      {...dnd?.liProps}
+      className={['folder-row', dnd?.stateClass ?? ''].filter(Boolean).join(' ')}
+      data-testid={`folder-row-${folder.id}`}
+      style={node.depth > 0 ? { marginLeft: `${node.depth * 1.25}rem` } : undefined}
+    >
       <div className="folder-row-main">
+        {dnd && <Icon name="grip" size={14} className="drag-grip" />}
         <button
           type="button"
           className="folder-toggle"
@@ -334,9 +364,16 @@ function FolderRow({ node, editable, collapsed, first, last, pasteLabel, onToggl
           </>
         )}
         {canUpdate && (
-          <button type="button" className="btn btn-sm" onClick={onEdit} aria-label={`${t('common.edit')} ${folder.name}`}>
-            <Icon name="edit" />
-          </button>
+          <>
+            <button type="button" className="btn btn-sm" onClick={onEdit} aria-label={`${t('common.edit')} ${folder.name}`}>
+              <Icon name="edit" />
+            </button>
+            {dnd && (
+              <button type="button" className="btn btn-sm" onClick={dnd.onMoveTo} aria-label={`${t('tree.move')} ${folder.name}`} title={t('tree.move')} data-testid={`folder-move-${folder.id}`}>
+                <Icon name="arrow-right" />
+              </button>
+            )}
+          </>
         )}
         {canDelete && (
           <button type="button" className="btn btn-sm btn-danger-ghost" onClick={onDelete} aria-label={`${t('common.delete')} ${folder.name}`}>
@@ -424,7 +461,9 @@ export function ProjectDetailPage() {
   const [collapsed, setCollapsed] = useState<ReadonlySet<number>>(new Set());
   const clip = useTaskClipboard((s) => s.clip);
   const clearClipboard = useTaskClipboard((s) => s.clear);
-
+  const [drag, setDrag] = useState<DragItem | null>(null);
+  const [hint, setHint] = useState<DropHint | null>(null);
+  const [moveDialog, setMoveDialog] = useState<{ kind: 'task'; task: Task } | { kind: 'folder'; folder: TaskFolder } | null>(null);
   const data = state.data;
   const client = data?.project.client_id ? clients.find((c) => c.id === data.project.client_id) : undefined;
   useBreadcrumbs(
@@ -510,24 +549,111 @@ export function ProjectDetailPage() {
     }
   };
 
-  const moveTask = async (group: Task[], task: Task, direction: -1 | 1) => {
-    const index = group.findIndex((item) => item.id === task.id);
-    const neighbour = group[index + direction];
-    if (!neighbour) return;
-    const ordered = [...data.tasks];
-    const a = ordered.findIndex((item) => item.id === task.id);
-    const b = ordered.findIndex((item) => item.id === neighbour.id);
-    [ordered[a], ordered[b]] = [ordered[b], ordered[a]];
+  const moveTask = async (siblings: Task[], task: Task, direction: -1 | 1) => {
+    const anchor = arrowAnchor(siblings.map((item) => item.id), siblings.findIndex((item) => item.id === task.id), direction);
+    if (anchor === undefined) return;
+    await runTaskMove(task.id, { before_task_id: anchor });
+  };
+
+  // Riordino/spostamento di un task (frecce, trascinamento, «Sposta in…»): il backend rinumera i fratelli
+  const runTaskMove = async (taskId: number, body: TaskMoveBody) => {
     try {
-      const changed = ordered.map((item, position) => ({ item, position })).filter(({ item, position }) => item.sort_order !== position);
-      const updated = await mapLimit(changed, 4, ({ item, position }) => tasksApi.order(item.id, position));
-      const byId = new Map(updated.map((item) => [item.id, item]));
-      patch({ tasks: ordered.map((item) => byId.get(item.id) ?? item).sort(byOrder) });
+      await tasksApi.move(taskId, body);
+      await Promise.all([refreshTasks(), refreshProject()]);
     } catch (error) {
       fail(error);
       void state.reload();
     }
   };
+
+  const runFolderMove = async (folderId: number, body: Record<string, unknown>) => {
+    try {
+      await foldersApi.update(folderId, body);
+      await state.reload();
+    } catch (error) {
+      fail(error);
+      void state.reload();
+    }
+  };
+
+  const canReorder = open && canUpdateTask;
+
+  // Trascinamento HTML5 nativo (feedback 50): righe di task e cartelle; si rilascia su un task (prima/dopo), su una
+  // cartella (dentro) o sull'intestazione di una revisione (radice). Le regole le calcola lib/treeDnd.ts
+  const planDrop = (item: DragItem, target: DropTarget) =>
+    item.kind === 'task' ? planTaskDrop(item.id, target, data.tasks, data.folders) : planFolderDrop(item.id, target, data.folders);
+
+  const hintOf = (target: DropTarget): DropHint => ({ target });
+
+  const dropHandlers = (target: (event: DragEvent<HTMLElement>) => DropTarget) => ({
+    onDragOver: (event: DragEvent<HTMLElement>) => {
+      if (!drag) return;
+      const resolved = target(event);
+      if (!planDrop(drag, resolved)) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = 'move';
+      if (!sameHint(hint, hintOf(resolved))) setHint(hintOf(resolved));
+    },
+    onDrop: (event: DragEvent<HTMLElement>) => {
+      if (!drag) return;
+      const resolved = target(event);
+      const plan = planDrop(drag, resolved);
+      if (!plan) return;
+      event.preventDefault();
+      const item = drag;
+      setDrag(null);
+      setHint(null);
+      if (item.kind === 'task') void runTaskMove(item.id, plan as TaskMoveBody);
+      else void runFolderMove(item.id, plan as unknown as Record<string, unknown>);
+    },
+  });
+
+  const rowPosition = (event: DragEvent<HTMLElement>) => dropPosition(event.clientY, event.currentTarget.getBoundingClientRect());
+
+  const dragHandlers = (item: DragItem) => ({
+    draggable: true,
+    onDragStart: (event: DragEvent<HTMLElement>) => {
+      event.dataTransfer.effectAllowed = 'move';
+      event.dataTransfer.setData('text/plain', `${item.kind}:${item.id}`);
+      setDrag(item);
+    },
+    onDragEnd: () => {
+      setDrag(null);
+      setHint(null);
+    },
+  });
+
+  const taskDnd = (task: Task): RowDnd | undefined =>
+    canReorder
+      ? {
+          liProps: {
+            ...dragHandlers({ kind: 'task', id: task.id }),
+            ...dropHandlers((event) => ({ kind: 'task', id: task.id, position: rowPosition(event) })),
+          },
+          stateClass: [drag?.kind === 'task' && drag.id === task.id ? 'dragging' : '', hint?.target.kind === 'task' && hint.target.id === task.id ? `drop-${hint.target.position}` : ''].filter(Boolean).join(' '),
+          onMoveTo: () => setMoveDialog({ kind: 'task', task }),
+        }
+      : undefined;
+
+  const folderDnd = (folder: TaskFolder): RowDnd | undefined =>
+    canReorder
+      ? {
+          liProps: {
+            ...dragHandlers({ kind: 'folder', id: folder.id }),
+            ...dropHandlers(() => ({ kind: 'folder', id: folder.id })),
+          },
+          stateClass: [drag?.kind === 'folder' && drag.id === folder.id ? 'dragging' : '', hint?.target.kind === 'folder' && hint.target.id === folder.id ? 'drop-into' : ''].filter(Boolean).join(' '),
+          onMoveTo: () => setMoveDialog({ kind: 'folder', folder }),
+        }
+      : undefined;
+
+  const revisionDropProps = (revisionId: number | null) =>
+    canReorder
+      ? {
+          ...dropHandlers(() => ({ kind: 'revision', id: revisionId })),
+          className: hint?.target.kind === 'revision' && hint.target.id === revisionId ? 'task-group-title drop-into' : 'task-group-title',
+        }
+      : { className: 'task-group-title' };
 
   // «Copia task» mette il task in memoria: «Incolla task» lo duplica dove ci si trova (anche in un altro progetto)
   const copyTask = (task: Task) => {
@@ -678,6 +804,7 @@ export function ProjectDetailPage() {
         first={index === 0}
         last={index === tasks.length - 1}
         depth={depth}
+        dnd={taskDnd(task)}
         onMove={(direction) => void moveTask(tasks, task, direction)}
         onEdit={() => setTaskDialog({ task, revisionId: task.revision_id, folderId: task.folder_id })}
         onCopy={() => copyTask(task)}
@@ -698,6 +825,7 @@ export function ProjectDetailPage() {
             first={index === 0}
             last={index === nodes.length - 1}
             pasteLabel={pasteLabel}
+            dnd={folderDnd(node.folder)}
             onToggle={() => toggleFolder(node.folder.id)}
             onMove={(direction) => void moveFolder(nodes, node, direction)}
             onAddTask={() => setTaskDialog({ task: null, revisionId, folderId: node.folder.id })}
@@ -895,12 +1023,17 @@ export function ProjectDetailPage() {
               )}
             </div>
           </div>
+          {canReorder && (data.tasks.length > 0 || data.folders.length > 0) && (
+            <p className="text-muted text-small" data-testid="tree-drag-hint">
+              {t('tree.dragHint')}
+            </p>
+          )}
           {data.tasks.length === 0 && data.folders.length === 0 && <EmptyState>{t('tasks.empty')}</EmptyState>}
           {groups
             .filter((group) => group.tasks.length > 0 || group.tree.folders.length > 0 || group.revision !== null)
             .map((group) => (
               <div className="task-group" key={group.revision?.id ?? 'none'}>
-                <h3 className="task-group-title">
+                <h3 {...revisionDropProps(group.revision?.id ?? null)} data-testid={`revision-drop-${group.revision?.id ?? 'none'}`}>
                   {group.revision ? (
                     <>
                       <span className="badge badge-neutral">{group.revision.code}</span> {group.revision.title}
@@ -1092,6 +1225,18 @@ export function ProjectDetailPage() {
           onClose={() => setFolderDialog(null)}
           onSaved={() => {
             setFolderDialog(null);
+            void state.reload();
+          }}
+        />
+      )}
+      {moveDialog && (
+        <MoveDialog
+          item={moveDialog}
+          folders={data.folders}
+          revisions={data.revisions}
+          onClose={() => setMoveDialog(null)}
+          onMoved={() => {
+            setMoveDialog(null);
             void state.reload();
           }}
         />

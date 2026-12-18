@@ -29,6 +29,7 @@ describe('boardEffect', () => {
       ['delete', '/projects/5/milestones/3'],
       ['put', '/tasks/7'],
       ['post', '/tasks/7/copy'],
+      ['put', '/tasks/7/move'],
       ['post', '/tasks/7/slots'],
       ['delete', '/tasks/7/slots/2'],
       ['post', '/tasks/7/time-logs'],

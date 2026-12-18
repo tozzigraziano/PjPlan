@@ -978,3 +978,30 @@
     grid-row: 2;
   }
 }
+
+/* Trascinamento di task e cartelle (feedback 50) */
+.task-row[draggable='true'],
+.folder-row[draggable='true'] {
+  cursor: grab;
+}
+.drag-grip {
+  color: var(--color-muted);
+  flex: none;
+  margin-right: 0.25rem;
+}
+.task-row.dragging,
+.folder-row.dragging {
+  opacity: 0.45;
+}
+.task-row.drop-before {
+  box-shadow: inset 0 3px 0 var(--color-primary);
+}
+.task-row.drop-after {
+  box-shadow: inset 0 -3px 0 var(--color-primary);
+}
+.folder-row.drop-into,
+.task-group-title.drop-into {
+  outline: 2px dashed var(--color-primary);
+  outline-offset: -2px;
+  background: var(--color-primary-soft);
+}

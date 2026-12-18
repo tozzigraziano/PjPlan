@@ -132,7 +132,7 @@
 - Tipo: miglioria — Priorità: media
 
 ### 20. Codice Progetto Cliente
-- [ ] Completato
+- [x] Completato
 - Dove: /clients
 - Succede: Nella pagina clienti dove vedo l'elenco dei progetti non viene visualizzato il codice cliente.
 - Atteso: Il sistema dovrebbe visualizzare il codice cliente accanto a ciascun progetto nell'elenco dei progetti della pagina clienti.
@@ -207,14 +207,14 @@
 - Tipo: miglioria — Priorità: alta
 
 ### 31. Ricerca Task in Pianificazione
-- [ ] Completato
+- [x] Completato
 - Dove: /planning
 - Succede: Quando cerco un task nella pianificazione, non sempre riesco a trovarlo facilmente.
-- Atteso: è da potenziare la funzionalità di ricerca dei task nella pianificazione, in modo da renderla più efficace e veloce, magari a parole chiave e cercando non solo i dati dei task ma anche nel nome progetto e nome cliente al quale il task è associato.
+- Atteso: è da potenziare la funzionalità di ricerca dei task nella pianificazione, in modo da renderla più efficace e veloce, magari a parole chiave e cercando non solo i dati dei task ma anche nel nome progetto e nome cliente al quale il task è associato, nonché nei codici progetto interno e del cliente.
 - Tipo: miglioria — Priorità: media
 
 ### 32. Filtri Avanzati Pianificazione
-- [ ] Completato
+- [x] Completato
 - Dove: /planning
 - Succede: Quando visualizzo la pianificazione, il filtro progetti visualizza solo il nome del progetto, senza informazioni aggiuntive come il cliente associato.
 - Atteso: Il filtro progetti dovrebbe mostrare anche informazioni aggiuntive come il cliente associato, il codice progetto interno e quello del cliente, in modo da facilitare la selezione del progetto corretto. È inoltre da visualizzare anche il numero di task non ancora assegnati per quel progetto.
@@ -340,8 +340,15 @@
 - Tipo: miglioria — Priorità: media
 
 ### 50. Ordinamento task ed assegnazione a revisione o cartella
-- [ ] Completato
+- [x] Completato
 - Dove: /tasks/:id
 - Succede: Attualmente i task possono essere spostati di revisione e di cartella solamente manualmente, senza possibilità di ordinamento o assegnazione diretta tramite interfaccia.
 - Atteso: Dovrebbe essere possibile trascinare i task per ordinarli e assegnarli direttamente a una revisione o a una cartella tramite interfaccia, migliorando l'organizzazione e la gestione dei task.
+- Tipo: miglioria — Priorità: media
+
+### 51. Filtri Su Cambio Pagina
+- [ ] Completato
+- Dove: /planning
+- Succede: Attualmente, quando cambio pagina nella pianificazione, i filtri impostati vengono resettati.
+- Atteso: I filtri dovrebbero rimanere attivi anche quando si cambia pagina, in modo da non doverli reimpostare continuamente.
 - Tipo: miglioria — Priorità: media

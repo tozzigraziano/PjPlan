@@ -27,9 +27,10 @@ import {
   timelineRange,
   type PlannerView,
 } from '../../lib/planner';
+import { clientNameOf, projectOptionLabel, taskSearchText, unassignedCounts } from '../../lib/planningFilters';
 import { announceSlotResult, slotIdsFromWarnings } from '../../lib/slots';
 import { useCan } from '../../stores/auth';
-import { resourceName } from '../../stores/lookups';
+import { resourceName, useLookup } from '../../stores/lookups';
 import { toast } from '../../stores/toast';
 import { PlannerGrid, type DragPayload, type Lane } from './PlannerGrid';
 import { SlotExportMenu } from './SlotExportMenu';
@@ -96,6 +97,19 @@ export function PlanningPage() {
   );
   const holidaySet = useMemo(() => new Set(calendarData.holidays.keys()), [calendarData.holidays]);
 
+  // Clienti e utenti (se leggibili) arricchiscono filtro progetti e ricerca task (feedback 31 e 32)
+  const clients = useLookup('clients');
+  const users = useLookup('users');
+  const clientNames = useMemo(() => {
+    const names = new Map<number, string>();
+    for (const project of data?.projects ?? []) {
+      const name = clientNameOf(project, clients ?? []);
+      if (name) names.set(project.id, name);
+    }
+    return names;
+  }, [data?.projects, clients]);
+  const unassignedByProject = useMemo(() => unassignedCounts(data?.tasks ?? [], data?.projects ?? []), [data?.tasks, data?.projects]);
+
   const lanes = useMemo<Lane[]>(() => {
     if (!data) return [];
     return visibleResources
@@ -131,6 +145,23 @@ export function PlanningPage() {
         .sort((a, b) => (a.due_date ?? '9999').localeCompare(b.due_date ?? '9999') || a.id - b.id),
     [data?.tasks, projectsById, projectFilter],
   );
+
+  // Testo di ricerca dei task da assegnare: dati del task + progetto (nome, codice, codice cliente) + cliente
+  const searchIndex = useMemo(() => {
+    const ownerOf = (id: number | null) => (id === null ? null : (users?.find((user) => user.id === id)?.email ?? null));
+    return new Map(
+      unallocated.map((task) => [
+        task.id,
+        taskSearchText(task, {
+          project: projectsById.get(task.project_id),
+          clientName: clientNames.get(task.project_id),
+          ownerLabel: ownerOf(task.task_owner_id),
+          statusLabel: t(`taskStatus.${task.status}`),
+          locationLabel: t(`location.${task.location_type}`),
+        }),
+      ]),
+    );
+  }, [unallocated, projectsById, clientNames, users, t]);
 
   const canEditSlot = (slot: Slot) => {
     const task = tasksById.get(slot.task_id);
@@ -281,8 +312,11 @@ export function PlanningPage() {
             <option value="">{t('common.all')}</option>
             {(data?.projects ?? []).map((project) => (
               <option key={project.id} value={project.id}>
-                {project.name}
-                {project.status === 'closed' ? ` (${t('projectStatus.closed')})` : ''}
+                {projectOptionLabel(project, clientNames.get(project.id) ?? null, unassignedByProject.get(project.id) ?? 0, {
+                  clientCode: t('planner.projectClientCode'),
+                  closed: t('projectStatus.closed'),
+                  unassigned: (count) => t('planner.unassignedCount', { count }),
+                })}
               </option>
             ))}
           </select>
@@ -342,7 +376,7 @@ export function PlanningPage() {
       ) : (
         <div className={canCreateSlot ? 'planning-layout' : 'planning-layout no-panel'} aria-busy={busy || board.loading}>
           {canCreateSlot && (
-            <TaskPanel tasks={unallocated} projectsById={projectsById} canAssign={canCreateSlot} dragRef={dragRef} onAssign={(task) => openNewSlot(task, null, null)} />
+            <TaskPanel tasks={unallocated} projectsById={projectsById} searchIndex={searchIndex} clientNames={clientNames} canAssign={canCreateSlot} dragRef={dragRef} onAssign={(task) => openNewSlot(task, null, null)} />
           )}
           <div className="planner-scroll">
             {lanes.length === 0 ? (

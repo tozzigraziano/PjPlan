@@ -479,7 +479,7 @@ On the tab bar there are **badges with a counter**, to see at a glance what the 
 
 In the «Overview»:
 
-- **Tasks:** listed by revision (and «No revision») with owner, due date, completion, remaining hours and the three bars. From here you can create («New task»), edit, copy and delete a task and change its order with the up/down arrows. «Copy task» puts the task in memory and «Paste task» duplicates it where you are ([Copying and pasting a task](#tasks-hours-copy-paste)). Tasks can sit inside **folders** («New folder»), which show the total hours of the tasks they contain ([Task folders](#tasks-hours-folders)).
+- **Tasks:** listed by revision (and «No revision») with owner, due date, completion, remaining hours and the three bars. From here you can create («New task»), edit, copy and delete a task and change its order with the up/down arrows or by **dragging it** onto another task, a folder or a revision ([Reordering and moving tasks and folders](#tasks-hours-reorder)). «Copy task» puts the task in memory and «Paste task» duplicates it where you are ([Copying and pasting a task](#tasks-hours-copy-paste)). Tasks can sit inside **folders** («New folder»), which show the total hours of the tasks they contain ([Task folders](#tasks-hours-folders)).
 - **Contributing resources:** the list of the resources that contributed to the project, i.e. with logged hours or with slots on its tasks. For each resource you see name, type and «Role», the «Logged hours» (sum of the time logs on the project's tasks), the «Allocated hours» (sum of the slots) and the tasks on which it has time logs or assignments, with a link to the task. A resource with only slots and no hours worked appears with 0 h logged. You need read permission on resources and on time logs or slots: without one of the two the related hours show "—"; with the «Own only» scope you only see your own resource.
 - **Revisions:** «New revision» (code, title, notes and «Status»). Each revision is «Open» or «Closed» and is closed or reopened with its button ([Open and closed revisions](#projects-revisions)). When you delete a revision its tasks remain in the project as «No revision».
 - **Milestones:** «New milestone» with name, date, notes and the «Completed» tick. A task can be linked to a milestone.
@@ -556,6 +556,18 @@ For projects with many tasks you can organise them in **hierarchical folders** (
 - **In the task detail** the full path ("Assembly / Group / Carpentry") appears under «Folder» and in the breadcrumb at the top.
 - **Permissions and closed projects.** Folders use the task permissions (read, create, update, delete) and, like tasks, cannot be changed in closed projects. Folders are included in the project copy and in the JSON export/import.
 
+<a id="tasks-hours-reorder"></a>
+
+### Reordering and moving tasks and folders
+
+In the project overview you can **reorder tasks and assign them to a revision or a folder** directly from the list, by dragging them. You need the edit permission on tasks and the project must be open; otherwise the list is read-only and the handles do not appear.
+
+- **Dragging a task.** Grab the row (the handle to the left of the name shows it can be dragged) and drop it: on **another task**, to put it **before** (upper half of the row) or **after** (lower half) that task, even in another folder or revision; on **a folder**, to put it at the end of the folder; on the **heading of a revision** (or of «No revision»), to put it at the end of that revision's root. A dashed frame or a coloured line shows where it will end up.
+- **Dragging a folder.** Drop it on another folder to make it **its subfolder** (with all its contents) or on a revision heading to bring it to the root of that revision, with subfolders and tasks. A folder cannot be moved into itself or into one of its subfolders, nor beyond 10 levels: in those cases the drop is not accepted. To change the order of sibling folders use the up/down arrows.
+- **Assignment rules.** Tasks, folders and subfolders always belong to the same revision: bringing a task into a folder gives it the folder's revision, bringing it to another revision takes it out of the folder and puts it in the root of the new revision. Planned hours, slots and time logs never change: only the position moves.
+- **Keyboard (and touch) alternative.** The up/down arrows next to a task change the order among the tasks of the same level; «Move to…» (on the row of a task or a folder) opens a dialog where you pick the destination «Revision» and «Folder» (or «Parent folder»): the item goes to the end of the chosen destination. Browser drag and drop does not work on touch screens: use these buttons there.
+- **Manual order.** The order in which tasks appear (in the list, in folders and in the other views) is the one **set by hand** with arrows and dragging; the application does not reorder tasks by due date on its own.
+- After each move the folder totals and the project hours are updated. If the project has been closed in the meantime «The project is closed: reopen it before making changes.» appears and the list is reloaded.
 <a id="tasks-hours-copy-paste"></a>
 
 ### Copying and pasting a task
@@ -695,12 +707,14 @@ If meeting the schedule requires working **beyond the resource's normal capacity
 
 Open «Work» › «Planning» (shortcut <kbd>g</kbd> <kbd>l</kbd>). The page has:
 
-- **Toolbar:** «Day» view (14 days from the current week), «Week» (12 weeks) or «Month» (6 months); arrows to move the window (by 1 week, 4 weeks or 3 months), «Today», «Go to date»; the «Projects» filter; the «Resources» list to choose which to show; «Conflicts only»; «Hidden resources»; «Export slots» ([Slot export](#reports-exports-slots)).
-- **«Tasks to allocate» panel:** the tasks of open projects that still have unallocated hours (excluding completed and cancelled), with search field, bars and deadline. You need the create permission on slots to see it.
+- **Toolbar:** «Day» view (14 days from the current week), «Week» (12 weeks) or «Month» (6 months); arrows to move the window (by 1 week, 4 weeks or 3 months), «Today», «Go to date»; the «Projects» filter (see below); the «Resources» list to choose which to show; «Conflicts only»; «Hidden resources»; «Export slots» ([Slot export](#reports-exports-slots)).
+- **«Tasks to allocate» panel:** the tasks of open projects that still have unallocated hours (excluding completed and cancelled), with search field, bars and deadline. You need the create permission on slots to see it. The **search** accepts **several keywords**: a task appears only if it contains all of them, in any order and even as part of a word, ignoring case and accents ("citta" finds "Città"). It searches the task data (name, description, annotation, notes, status, place of execution and, if you can read users, the owner), the project **name**, **code** and «Client code», and the **client name** (if you can read clients). Hovering the field shows a reminder; each card shows the project code and name and the client.
 - **Resource lanes:** one per resource, with a column per day. On the left the summary "allocated hours / available hours" of the visible period. The days of «Holiday», «Non-working», «Absence», hourly permit and «Travel block» are coloured; days with load above availability are highlighted as «Overload».
 - **Legend** of the colours above the grid.
 
 Slots are bars coloured by project, with the task name and hours. Filters and time window are stored in the page address. Without edit permissions the page is read-only.
+
+**The «Projects» filter helps you pick the right project.** Each entry shows the project **internal code** and name, the **client** (if you can read clients), the «Client code» (if any) and the **number of tasks not yet assigned**, for example "P-2027-01 · Linea 3 — Rossi · Client code: CLI-9 · 3 to assign". "Not assigned" follows the same rule as the «Tasks to allocate» panel: a task that is not completed or cancelled, in an open project, with planned hours not yet covered by slots (even if only partly assigned); closed projects show «Closed» instead of the count. The count uses the data already loaded by the page and updates as slots are created or deleted.
 
 **The «Projects» filter does not hide the other projects.** When you choose a project, the **assignments of the same resources on tasks of other projects stay visible** with a **neutral** colouring (grey, dashed border) and a dedicated legend entry, so you can see where the resources are already busy and where to place the new slots. Slots of other projects are **view-only** under this filter: they cannot be dragged, resized or selected for deletion, and a click opens the task they belong to. The panel of tasks to allocate and the overload warnings keep considering all the slots of the resource. Choosing «All» brings back the normal colours.
 

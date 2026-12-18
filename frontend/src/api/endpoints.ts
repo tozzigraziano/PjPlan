@@ -184,6 +184,12 @@ export const foldersApi = {
   remove: (id: number) => api.del<Deleted>(`/folders/${id}`),
 };
 
+export interface TaskMoveBody {
+  revision_id?: number | null;
+  folder_id?: number | null;
+  before_task_id?: number | null;
+}
+
 export interface TaskCopyTarget {
   name?: string;
   project_id?: number;
@@ -199,6 +205,8 @@ export const tasksApi = {
   copy: (id: number, target: TaskCopyTarget | string = {}) =>
     api.post<Task>(`/tasks/${id}/copy`, typeof target === 'string' ? { name: target } : target),
   order: (id: number, sort_order: number) => api.put<Task>(`/tasks/${id}/order`, { sort_order }),
+  /** Riordina/sposta per trascinamento: revisione e cartella di destinazione (omesse = restano) e posizione. */
+  move: (id: number, body: TaskMoveBody) => api.put<Task>(`/tasks/${id}/move`, body),
 };
 
 export const slotsApi = {
