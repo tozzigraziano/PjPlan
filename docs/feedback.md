@@ -352,3 +352,10 @@
 - Succede: Attualmente, quando cambio pagina nella pianificazione, i filtri impostati vengono resettati.
 - Atteso: I filtri dovrebbero rimanere attivi anche quando si cambia pagina, in modo da non doverli reimpostare continuamente.
 - Tipo: miglioria — Priorità: media
+
+### 52. Segnalazione Bug
+- [ ] Completato
+- Dove: /planning
+- Succede: Attualmente non esiste un modo semplice per segnalare bug direttamente dall'interfaccia.
+- Atteso: Dovrebbe essere possibile segnalare bug direttamente dalla pagina di pianificazione, magari con un pulsante dedicato che apra un modulo di segnalazione.
+- Tipo: miglioria — Priorità: media
