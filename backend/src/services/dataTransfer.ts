@@ -31,6 +31,7 @@ import {
 import { templateMilestoneSchema, templateTaskSchema } from '../routes/templates';
 import { workingDaysSchema, type Db } from './calendar';
 import { lockProjectCodes, normalizeProjectCode, projectCodeKey } from './projects';
+import { syncProjectStatus } from './revisions';
 import { recalcTaskProgress } from './tasks';
 
 export const EXPORT_FORMAT = 'pjplan-export';
@@ -72,6 +73,7 @@ export async function buildExport(db: Db) {
       db.project.findMany({
         include: {
           revisions: byId,
+          folders: byId,
           milestones: byId,
           tasks: {
             include: {
@@ -180,7 +182,14 @@ export async function buildExport(db: Db) {
       notes: p.notes,
       general_info: p.generalInfo,
       sort_order: p.sortOrder,
-      revisions: p.revisions.map((r) => ({ id: r.id, code: r.code, title: r.title, notes: r.notes })),
+      revisions: p.revisions.map((r) => ({ id: r.id, code: r.code, title: r.title, notes: r.notes, status: r.status })),
+      folders: p.folders.map((f) => ({
+        id: f.id,
+        revision_id: f.revisionId,
+        parent_id: f.parentId,
+        name: f.name,
+        sort_order: f.sortOrder,
+      })),
       milestones: p.milestones.map((m) => ({
         id: m.id,
         name: m.name,
@@ -191,6 +200,7 @@ export async function buildExport(db: Db) {
       tasks: p.tasks.map((t) => ({
         id: t.id,
         revision_id: t.revisionId,
+        folder_id: t.folderId,
         task_owner_email: email(t.taskOwnerId),
         name: t.name,
         description: t.description,
@@ -416,6 +426,7 @@ const commentSchema = z.object({
 const taskSchema = z.object({
   id: fileId,
   revision_id: fileId.nullable().optional(),
+  folder_id: fileId.nullable().optional(),
   task_owner_email: emailRef,
   name: label,
   description: longText,
@@ -472,7 +483,27 @@ const projectSchema = z.object({
   general_info: longText,
   sort_order: sortOrderSchema.optional(),
   revisions: z
-    .array(z.object({ id: fileId, code: z.string().trim().min(1).max(50), title: text(200), notes: text() }))
+    .array(
+      z.object({
+        id: fileId,
+        code: z.string().trim().min(1).max(50),
+        title: text(200),
+        notes: text(),
+        // I file precedenti non avevano lo stato delle revisioni: ereditano quello del progetto
+        status: z.enum(['open', 'closed']).optional(),
+      }),
+    )
+    .default([]),
+  folders: z
+    .array(
+      z.object({
+        id: fileId,
+        revision_id: fileId.nullable().optional(),
+        parent_id: fileId.nullable().optional(),
+        name: label,
+        sort_order: sortOrderSchema.optional(),
+      }),
+    )
     .default([]),
   milestones: z
     .array(z.object({ id: fileId, name: label, date: dateSchema, notes: text(), completed: z.boolean().optional() }))
@@ -823,10 +854,41 @@ export async function importData(tx: Prisma.TransactionClient, data: ImportData,
     const revisionIds: IdMap = new Map();
     for (const revision of project.revisions) {
       const row = await tx.projectRevision.create({
-        data: { projectId: created.id, code: revision.code, title: nullIfEmpty(revision.title), notes: nullIfEmpty(revision.notes) },
+        data: {
+          projectId: created.id,
+          code: revision.code,
+          title: nullIfEmpty(revision.title),
+          notes: nullIfEmpty(revision.notes),
+          status: revision.status ?? project.status ?? 'open',
+        },
       });
       register(revisionIds, revision.id, row.id, 'revision');
       count('revisions');
+    }
+    // Con revisioni lo stato del progetto deriva da esse (anche per i file senza stato delle revisioni)
+    if (project.revisions.length > 0) await syncProjectStatus(tx, created.id);
+
+    const folderIds: IdMap = new Map();
+    const folderRevision = new Map<number, number | null>();
+    for (const folder of project.folders) {
+      const revisionId = lookupOptional(revisionIds, folder.revision_id, 'revision');
+      const row = await tx.taskFolder.create({
+        data: { projectId: created.id, revisionId, name: folder.name, sortOrder: folder.sort_order ?? 0 },
+      });
+      register(folderIds, folder.id, row.id, 'folder');
+      folderRevision.set(folder.id, revisionId);
+      count('folders');
+    }
+    for (const folder of project.folders) {
+      if (folder.parent_id == null) continue;
+      const parentRevision = folderRevision.get(folder.parent_id);
+      if (parentRevision !== folderRevision.get(folder.id)) {
+        throw unprocessable('A subfolder in the import file belongs to a different revision than its parent', 'INVALID_IMPORT_REFERENCE');
+      }
+      await tx.taskFolder.update({
+        where: { id: lookup(folderIds, folder.id, 'folder') },
+        data: { parentId: lookup(folderIds, folder.parent_id, 'folder') },
+      });
     }
     const milestoneIds: IdMap = new Map();
     for (const milestone of project.milestones) {
@@ -848,10 +910,16 @@ export async function importData(tx: Prisma.TransactionClient, data: ImportData,
       const plannedHours = task.planned_hours ?? 0;
       const status = task.status ?? 'open';
       const progress = computeProgress(plannedHours, 0, status);
+      const revisionId = lookupOptional(revisionIds, task.revision_id, 'revision');
+      const folderId = lookupOptional(folderIds, task.folder_id, 'folder');
+      if (task.folder_id != null && folderRevision.get(task.folder_id) !== revisionId) {
+        throw unprocessable('A task in the import file belongs to a different revision than its folder', 'INVALID_IMPORT_REFERENCE');
+      }
       const row = await tx.task.create({
         data: {
           projectId: created.id,
-          revisionId: lookupOptional(revisionIds, task.revision_id, 'revision'),
+          revisionId,
+          folderId,
           taskOwnerId: userId(task.task_owner_email),
           name: task.name,
           description: nullIfEmpty(task.description),

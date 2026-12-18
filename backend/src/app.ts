@@ -13,6 +13,7 @@ import { createCommentsRouter, createTaskCommentsRouter } from './routes/comment
 import { createClientsRouter } from './routes/clients';
 import { createExportsRouter, createSlotsExportRouter } from './routes/exports';
 import { healthRouter } from './routes/health';
+import { createFoldersRouter, createProjectFoldersRouter } from './routes/folders';
 import { createHolidaysRouter } from './routes/holidays';
 import { createImportExportRouter } from './routes/importExport';
 import { createInterventionsRouter } from './routes/interventions';
@@ -73,6 +74,7 @@ export function createApp(overrides: Partial<AppDeps> = {}): Express {
   api.use('/holidays', createHolidaysRouter(deps));
   api.use('/templates', createTemplatesRouter(deps));
   api.use('/projects/:projectId/tasks', createProjectTasksRouter(deps));
+  api.use('/projects/:projectId/folders', createProjectFoldersRouter(deps));
   api.use('/projects/:projectId/interventions', createInterventionsRouter(deps));
   api.use('/projects/:projectId/issues', createProjectIssuesRouter(deps));
   api.use('/attachments', createAttachmentsConfigRouter(deps));
@@ -87,6 +89,7 @@ export function createApp(overrides: Partial<AppDeps> = {}): Express {
   api.use('/tasks/:taskId/time-logs', createTimeLogsRouter(deps));
   api.use('/tasks/:taskId/comments', createTaskCommentsRouter(deps));
   api.use('/tasks', createTasksRouter(deps));
+  api.use('/folders', createFoldersRouter(deps));
   api.use('/comments', createCommentsRouter(deps));
   api.use('/notifications', createNotificationsRouter(deps));
   api.use('/settings', createSettingsRouter(deps));

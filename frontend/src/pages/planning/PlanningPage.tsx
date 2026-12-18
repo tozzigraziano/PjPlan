@@ -105,11 +105,9 @@ export function PlanningPage() {
         const all = data.slots.filter((slot) => slot.resource_id === resource.id);
         const analysis = analyzeResourceLoad(all, calendar);
         const inWindow = all.filter((slot) => rangesOverlap(slot.start_date, slot.end_date, range.start, range.end));
-        const filtered = inWindow.filter((slot) => {
-          if (projectFilter && String(tasksById.get(slot.task_id)?.project_id) !== projectFilter) return false;
-          if (conflictsOnly && !analysis.conflictingSlots.has(slot.id) && !flagged.has(slot.id)) return false;
-          return true;
-        });
+        // Il filtro progetto non nasconde gli slot degli altri progetti della risorsa: restano visibili (in grigio, sola
+        // consultazione) per capire dove inserire nuovi slot
+        const filtered = inWindow.filter((slot) => !conflictsOnly || analysis.conflictingSlots.has(slot.id) || flagged.has(slot.id));
         const rows = packRows(filtered);
         const rowCount = Math.max(1, ...[...rows.values()].map((row) => row + 1));
         return { resource, slots: filtered, rows, rowCount, calendar, analysis, summary: summarizeResource(analysis.load, calendar, range, analysis.overtime), availability };
@@ -120,7 +118,10 @@ export function PlanningPage() {
           lane.slots.length > 0 ||
           [...lane.analysis.overloadedDays].some((date) => date >= range.start && date <= range.end),
       );
-  }, [data, visibleResources, calendarData, holidaySet, range, projectFilter, conflictsOnly, flagged, tasksById]);
+  }, [data, visibleResources, calendarData, holidaySet, range, conflictsOnly, flagged]);
+
+  // Con il filtro progetto attivo, gli slot di task di altri progetti sono "neutri": visibili ma non modificabili da qui
+  const isOtherProject = (slot: Slot) => projectFilter !== '' && String(tasksById.get(slot.task_id)?.project_id) !== projectFilter;
 
   const unallocated = useMemo(
     () =>
@@ -134,7 +135,7 @@ export function PlanningPage() {
   const canEditSlot = (slot: Slot) => {
     const task = tasksById.get(slot.task_id);
     const project = task ? projectsById.get(task.project_id) : undefined;
-    return canUpdateSlot && project?.status === 'open' && !!task && !CLOSED_TASK.includes(task.status);
+    return canUpdateSlot && !isOtherProject(slot) && project?.status === 'open' && !!task && !CLOSED_TASK.includes(task.status);
   };
 
   const applySlotResult = (result: SlotWriteResult, messageKey: string) => {
@@ -210,13 +211,16 @@ export function PlanningPage() {
     else navigate(`/projects/${task.project_id}/tasks/${task.id}`);
   };
 
-  const toggleSelect = (slotId: number) =>
+  const toggleSelect = (slotId: number) => {
+    const slot = data?.slots.find((item) => item.id === slotId);
+    if (slot && isOtherProject(slot)) return;
     setSelected((current) => {
       const next = new Set(current);
       if (next.has(slotId)) next.delete(slotId);
       else next.add(slotId);
       return next;
     });
+  };
 
   const deleteSelected = async () => {
     const slots = (data?.slots ?? []).filter((slot) => selected.has(slot.id));
@@ -327,6 +331,7 @@ export function PlanningPage() {
         <li><span className="swatch swatch-travel" /> {t('planner.travelBlock')}</li>
         <li><span className="swatch swatch-overload" /> {t('planner.overloadLegend')}</li>
         <li><span className="swatch swatch-conflict" /> {t('planner.conflict')}</li>
+        {projectFilter && <li data-testid="legend-other-projects"><span className="swatch swatch-other-project" /> {t('planner.otherProjectLegend')}</li>}
         <li className="text-muted">{t('planner.keyboardHint')}</li>
       </ul>
 
@@ -354,6 +359,7 @@ export function PlanningPage() {
                 selected={selected}
                 flagged={flagged}
                 canEdit={canEditSlot}
+                isNeutral={isOtherProject}
                 canDrop={canCreateSlot || canUpdateSlot}
                 dragRef={dragRef}
                 onDropTask={onDropTask}

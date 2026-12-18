@@ -186,7 +186,7 @@
 - Tipo: miglioria — Priorità: media
 
 ### 28. Badge Progetto
-- [ ] Completato
+- [x] Completato
 - Dove: /projects
 - Succede: Aprendo un progetto non ho visibilità immediata sul numero di attività aperte, interventi, segnalazioni attive, allegati, offerte, ...
 - Atteso: Sarebbe utile avere dei badge o indicatori visivi che mostrino immediatamente il numero di attività aperte, interventi, segnalazioni attive, allegati, offerte, ... all'interno di un progetto direttamente sulla barra dei titoli.
@@ -221,7 +221,7 @@
 - Tipo: miglioria — Priorità: media
 
 ### 33. Stato Progetto
-- [ ] Completato
+- [x] Completato
 - Dove: /projects/:id
 - Succede: L'impostazione dello stato progetto aperto/chiuso è poco utile se devo modificarla nei dati del progetto.
 - Atteso: La soluzione migliore è permettere di impostare aperto/chiuso direttamente nelle revisioni del progetto, lo stato del progetto deve essere aggiornato di conseguenza (aperto quando almeno una revisione è ancora aperta, chiuso quando tutte le revisioni sono chiuse).
@@ -263,14 +263,14 @@
 - Tipo: miglioria — Priorità: media
     
 ### 39. Copia di un task
-- [ ] Completato
+- [x] Completato
 - Dove: /tasks/:id
 - Succede: Quando copio un task attualmente viene duplicato nello stesso progetto.
 - Atteso: Mi piacerebbe poter scegliere in quale progetto duplicare il task, invece di duplicarlo automaticamente nello stesso progetto. A mio avviso manterrei il tasto copia attuale, lo metterei in memoria, poi aggiungerei un pulsante incolla di fianco ai pulsanti per creare nuovi task, in modo che lo posso incollare dove desidero.
 - Tipo: miglioria — Priorità: media
 
 ### 40. Nomi su elenco progetti cliente
-- [ ] Completato
+- [x] Completato
 - Dove: /clients/:id/projects
 - Succede: L'elenco dei progetti di un cliente mostra codice progetto e nome progetto.
 - Atteso: L'elenco dovrebbe mostrare anche il codice progetto del cliente per renderlo più facilmente identificabile.
@@ -319,14 +319,14 @@
 - Tipo: miglioria — Priorità: media
 
 ### 47. Filtro progetti su pianificazione
-- [ ] Completato
+- [x] Completato
 - Dove: /planning
 - Succede: Attualmente il filtro progetti nasconde anche le attività di altri progetti che sono assegnati alla risorsa rendendo difficile capire dove posso inserire gli slot.
 - Atteso: La pagina di pianificazione dovrebbe visualizzare, magari con una colorazione neutra, anche le attività di altri progetti assegnati alla risorsa, rendendo chiaro dove è possibile inserire gli slot.
 - Tipo: miglioria — Priorità: media
 
 ### 48. Task Parent Folders
-- [ ] Completato
+- [x] Completato
 - Dove: /tasks/:id
 - Succede: Attualmente i task sono direttamente sotto la root della revisione del progetto.
 - Atteso: Dovrebbe essere possibile organizzare i task in strutture gerarchiche, con cartelle padre e sotto-task. Ad esempio un task di assemblaggio meccanico potrebbe essere sotto le cartelle padre "Assemblaggio/Nome Gruppo/Carpenteria"... Nella riga delle cartelle deve essere visibile il monte ore totale dei sotto-task con ore allocate e consuntivate.
@@ -337,4 +337,11 @@
 - Dove: /tasks/:id
 - Succede: Attualmente la risorsa vede solo i task assegnati ma per assegnarli devo creare almeno uno slot per quella risorsa.
 - Atteso: Può essere utile permettere l'assegnazione di un task a una risorsa anche senza creare uno slot, in modo che la risorsa possa vedere e lavorare sul task senza dover necessariamente avere uno slot pianificato (ad esempio quando ha del tempo libero non ancora pianificato).
+- Tipo: miglioria — Priorità: media
+
+### 50. Ordinamento task ed assegnazione a revisione o cartella
+- [ ] Completato
+- Dove: /tasks/:id
+- Succede: Attualmente i task possono essere spostati di revisione e di cartella solamente manualmente, senza possibilità di ordinamento o assegnazione diretta tramite interfaccia.
+- Atteso: Dovrebbe essere possibile trascinare i task per ordinarli e assegnarli direttamente a una revisione o a una cartella tramite interfaccia, migliorando l'organizzazione e la gestione dei task.
 - Tipo: miglioria — Priorità: media

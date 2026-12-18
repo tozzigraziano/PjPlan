@@ -28,6 +28,7 @@ import type {
   Permit,
   Plant,
   Project,
+  ProjectCounts,
   ProjectResource,
   ProjectUpdate,
   Resource,
@@ -38,6 +39,7 @@ import type {
   SlotWriteResult,
   Task,
   TaskComment,
+  TaskFolder,
   Template,
   TimeLog,
   TimeLogWriteResult,
@@ -172,13 +174,30 @@ export const projectsApi = {
   removeMilestone: (id: number, childId: number) => api.del<Deleted>(`/projects/${id}/milestones/${childId}`),
   tasks: (id: number) => api.get<Task[]>(`/projects/${id}/tasks`),
   createTask: (id: number, body: Body) => api.post<Task>(`/projects/${id}/tasks`, body),
+  folders: (id: number) => api.get<TaskFolder[]>(`/projects/${id}/folders`),
+  createFolder: (id: number, body: Body) => api.post<TaskFolder>(`/projects/${id}/folders`, body),
+  counts: (id: number) => api.get<ProjectCounts>(`/projects/${id}/counts`),
 };
+
+export const foldersApi = {
+  update: (id: number, body: Body) => api.put<TaskFolder>(`/folders/${id}`, body),
+  remove: (id: number) => api.del<Deleted>(`/folders/${id}`),
+};
+
+export interface TaskCopyTarget {
+  name?: string;
+  project_id?: number;
+  revision_id?: number | null;
+  folder_id?: number | null;
+}
 
 export const tasksApi = {
   get: (id: number) => api.get<Task>(`/tasks/${id}`),
   update: (id: number, body: Body) => api.put<Task>(`/tasks/${id}`, body),
   remove: (id: number) => api.del<Deleted>(`/tasks/${id}`),
-  copy: (id: number, name?: string) => api.post<Task>(`/tasks/${id}/copy`, name ? { name } : {}),
+  /** Duplica il task; con project_id/revision_id/folder_id lo incolla in un'altra destinazione. */
+  copy: (id: number, target: TaskCopyTarget | string = {}) =>
+    api.post<Task>(`/tasks/${id}/copy`, typeof target === 'string' ? { name: target } : target),
   order: (id: number, sort_order: number) => api.put<Task>(`/tasks/${id}/order`, { sort_order }),
 };
 

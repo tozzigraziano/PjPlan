@@ -6,13 +6,13 @@ Ogni task nasce con un monte ore pianificato («Ore pianificate») e accumula le
 
 **Non creare copie o task figli solo per spezzettare il lavoro.** Per distribuire il lavoro nel tempo si usano gli *slot di assegnazione* ([Pianificazione a slot](#slot-planning)); per gestire un'interruzione si accorciano o si spostano gli slot ([Interruzioni](#interruptions)).
 
-Il pulsante «Copia task» esiste per un altro scopo: crea un nuovo task **indipendente** con gli stessi dati di definizione (nome con suffisso "copia", descrizione, ore pianificate, date, luogo, eccezioni, note), aperto, con zero ore consuntivate e senza slot né commenti. Usalo per lavori simili, non per dividere un task.
+Il pulsante «Copia task» **non duplica subito**: mette il task **in memoria**. Poi, nella panoramica di un progetto, «Incolla task» (accanto ai pulsanti di creazione dei task) crea la copia dove ti trovi, anche in un **altro progetto** ([Copiare e incollare un task](#tasks-hours-copy-paste)). La copia è un nuovo task **indipendente** con gli stessi dati di definizione (nome, descrizione, ore pianificate, date, luogo, eccezioni, note), aperto, con zero ore consuntivate e senza slot né commenti. Usalo per lavori simili, non per dividere un task.
 
 ## I campi del task {#fields}
 
 Il modulo del task («Nuovo task» o «Modifica task») raccoglie:
 
-- **Nome** (obbligatorio), «Revisione», «Stato» e «Responsabile task» (chi supervisiona avanzamento e modifiche; è destinatario di alcune notifiche).
+- **Nome** (obbligatorio), «Revisione», «Cartella» (compare se il progetto ha cartelle; elenca quelle della revisione scelta), «Stato» e «Responsabile task» (chi supervisiona avanzamento e modifiche; è destinatario di alcune notifiche).
 - **«Ore pianificate»**: il monte ore (anche frazioni di ora, a passi di 0,25).
 - **Date facoltative:** «Data inizio» e «Scadenza». Un task può non avere né l'una né l'altra, per una pianificazione flessibile.
 - **«Fascia oraria»:** inizio e fine della fascia giornaliera prevista (informativa, per pianificazioni di dettaglio).
@@ -21,6 +21,29 @@ Il modulo del task («Nuovo task» o «Modifica task») raccoglie:
 - **«Milestone collegata»:** collegamento registrato per riferimento, non influisce sulle date.
 - **«Inizio collegato ai task»** e **«Fine collegata ai task»:** puoi scegliere **più di un task** in ciascun elenco (casella per ogni task, con ricerca per nome; i task scelti compaiono come etichette sopra l'elenco). Sono ammessi solo i task dello stesso progetto, diversi dal task stesso e senza cicli (A dopo B e B dopo A). Vedi [Collegamenti tra task e ricalcolo delle date](#tasks-hours-links).
 - **«Annotazione»:** una nota breve in testo semplice, raccolta nella vista «Annotazioni» ([Annotazioni](#advanced-views-annotations)). Descrizione e note supportano il Markdown.
+
+## Cartelle dei task {#folders}
+
+Per progetti con molti task puoi organizzarli in **cartelle gerarchiche** (cartelle padre e sottocartelle), ad esempio "Assemblaggio" › "Gruppo" › "Carpenteria" con i task di lavoro in fondo. Le cartelle sono **raggruppamenti organizzativi**, non task: non hanno ore proprie e non servono a spezzare il lavoro, quindi le formule del modello orario non cambiano.
+
+- **Dove stanno.** Le cartelle appartengono a una revisione (o a «Senza revisione») e compaiono nell'elenco dei task della panoramica del progetto, prima dei task della radice. La freccia a sinistra del nome le comprime o le espande.
+- **Creare.** «Nuova cartella» (in cima ai task, oppure accanto al titolo di una revisione) crea una cartella nella radice; «Sottocartella» sulla riga di una cartella ne crea una dentro di essa; il pulsante «Task» sulla riga della cartella crea un task già collocato lì. Nel modulo del task il campo «Cartella» permette di spostarlo (elenca le cartelle della revisione scelta; cambiando revisione il task torna nella radice della nuova revisione).
+- **Modificare.** «Modifica cartella» cambia nome, «Revisione» e «Cartella padre» (la radice della revisione si chiama «— Radice della revisione —»); le frecce su/giù riordinano le cartelle sorelle. Una sottocartella segue sempre la revisione del padre; cambiando la revisione di una cartella si spostano anche sottocartelle e task contenuti. Una cartella non si può spostare dentro se stessa né dentro una sua sottocartella e i livelli sono al massimo 10.
+- **Eliminare.** «Elimina cartella» **non elimina i task**: sottocartelle e task contenuti salgono al livello del padre.
+- **Il monte ore della cartella.** La riga di una cartella mostra il numero di task e le tre barre con il **totale dei task contenuti, sottocartelle comprese**: ore pianificate, assegnate (somma degli slot) e consuntivate, con l'eventuale eccedenza evidenziata. È una somma calcolata: ogni task sta in una sola cartella, quindi le ore non sono mai contate due volte e le «Ore pianificate» del progetto restano la somma dei task.
+- **Nel dettaglio del task** il percorso completo ("Assemblaggio / Gruppo / Carpenteria") compare alla voce «Cartella» e nel percorso in alto.
+- **Permessi e progetto chiuso.** Le cartelle usano i permessi dei task (lettura, creazione, modifica, eliminazione) e, come i task, non si modificano nei progetti chiusi. Le cartelle sono incluse nella copia del progetto e nell'export/import JSON.
+
+## Copiare e incollare un task {#copy-paste}
+
+«Copia task» (nella riga del task e nel dettaglio del task) **mette il task in memoria** senza duplicarlo; il nome del task copiato compare accanto ai pulsanti di creazione del pannello dei task, con una X per svuotare la memoria. La memoria dura quanto la scheda del browser (resta dopo un ricaricamento e si svuota al cambio utente).
+
+**«Incolla task»** compare, finché c'è un task in memoria, accanto a «Nuovo task», sulla riga di ogni revisione e su quella di ogni cartella: la copia viene creata **in quel punto** (revisione e cartella in cui ti trovi), anche in un **progetto diverso** da quello di origine. Nello stesso progetto il nome riceve il suffisso "(copia)"; in un altro progetto il nome resta invariato.
+
+- La copia è un task nuovo e indipendente: stato «Aperto», **ore consuntivate a zero**, nessuno slot, commento o allegato; mantiene ore pianificate, date, fascia oraria, luogo, responsabile ed eccezioni.
+- **Nello stesso progetto** restano anche la milestone, l'indirizzo e i collegamenti tra task (come prima). **In un altro progetto** milestone e collegamenti non si portano (appartengono al progetto di origine); indirizzo e sede del cliente restano solo se il cliente dei due progetti è lo stesso, mentre le sedi aziendali restano sempre.
+- Il progetto di destinazione deve essere **aperto** (altrimenti: «Il progetto è chiuso: riaprilo prima di apportare modifiche.») e serve il permesso di creazione sui task; si può invece copiare **da** un progetto chiuso.
+- Se il task copiato nel frattempo è stato eliminato compare «Il task copiato non esiste più: copia di nuovo il task.» e la memoria viene svuotata.
 
 ## Collegamenti tra task e ricalcolo delle date {#links}
 

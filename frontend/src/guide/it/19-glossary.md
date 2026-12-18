@@ -27,7 +27,8 @@
 - **Progetto chiuso**: progetto in sola lettura.
 - **Project manager**: ruolo che gestisce progetti, task e slot; è anche il responsabile di un progetto.
 - **Responsabile del task**: utente che supervisiona avanzamento e modifiche di un task e riceve alcune notifiche.
-- **Revisione**: raggruppamento dei task di un progetto.
+- **Revisione**: raggruppamento dei task di un progetto, aperto o chiuso; lo stato del progetto deriva dalle revisioni.
+- **Cartella**: raggruppamento gerarchico dei task dentro una revisione; non ha ore proprie, mostra il totale dei task contenuti.
 - **Risorsa**: persona (o mezzo) a cui si assegna il lavoro; diversa dall'utente, a cui può essere collegata.
 - **Sede**: luogo di lavoro (aziendale o di un cliente), usato per le festività locali e nella mappa; non si sceglie nel modulo del task.
 - **Sovraccarico**: giorno in cui la somma delle ore assegnate supera la capacità della risorsa (straordinario dichiarato incluso); la semplice sovrapposizione di slot non lo è.

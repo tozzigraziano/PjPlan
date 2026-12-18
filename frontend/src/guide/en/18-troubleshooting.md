@@ -36,7 +36,7 @@
 
 ## Projects and archives {#projects}
 
-**I cannot edit a project.** If the banner «Closed project: contents are read-only.» appears, reopen it with «Reopen project».
+**I cannot edit a project.** If the banner «Closed project: contents are read-only.» appears, reopen it with «Reopen project». If the project has revisions the button is not there: the status comes from the revisions and it is enough to reopen one with «Reopen revision» ([Open and closed revisions](#projects-revisions)).
 
 **An attachment does not open.** If it is a «File kept on the server» use «Download»; if «The stored file is no longer available on the server.» appears, the file was removed from the server (or the attachment comes from a JSON import, which does not include files): upload it again with «Choose file…». If instead it is a plain link and the value is not an http(s) URL, it is shown as text (for example a network path) and has to be opened outside the application.
 

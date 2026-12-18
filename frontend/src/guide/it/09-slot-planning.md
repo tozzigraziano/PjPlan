@@ -32,6 +32,8 @@ Apri «Lavoro» › «Pianificazione» (scorciatoia <kbd>g</kbd> <kbd>l</kbd>). 
 
 Gli slot sono barre colorate per progetto, con il nome del task e le ore. Filtri e finestra temporale sono memorizzati nell'indirizzo della pagina. Senza i permessi di modifica la pagina è in sola lettura.
 
+**Il filtro «Progetti» non nasconde gli altri progetti.** Scegliendo un progetto, le **assegnazioni delle stesse risorse su task di altri progetti restano visibili** con una colorazione **neutra** (grigio, bordo tratteggiato) e una voce dedicata nella legenda, così vedi dove le risorse sono già occupate e dove inserire i nuovi slot. Gli slot di altri progetti sono **solo di consultazione** da questo filtro: non si trascinano, non si ridimensionano, non si selezionano per l'eliminazione e un clic apre il task a cui appartengono. Il pannello dei task da assegnare e gli avvisi di sovraccarico continuano a considerare tutti gli slot della risorsa. Scegliendo «Tutti» tornano i colori normali.
+
 ## Assegnare con il drag-and-drop {#drag-drop}
 
 1. Apri la Pianificazione e scegli la vista (per assegnare a giorni precisi usa «Giorno»; per periodi lunghi «Settimana» o «Mese»).

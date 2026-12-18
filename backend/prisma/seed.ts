@@ -11,6 +11,7 @@ import 'dotenv/config';
 import { PrismaClient, UserRole } from '@prisma/client';
 import { z } from 'zod';
 import { hashPassword, passwordSchema } from '../src/lib/password';
+import { migrateRevisionStatuses } from '../src/services/revisions';
 import { migrateLegacyTaskLinks } from '../src/services/taskLinks';
 import { emailSchema } from '../src/lib/validate';
 
@@ -151,6 +152,7 @@ export interface SeedResult {
   adminCreated: boolean;
   permissionsCreated: number;
   taskLinksMigrated: number;
+  revisionsClosed: number;
 }
 
 export async function seedAdmin(prisma: PrismaClient, options: SeedOptions): Promise<boolean> {
@@ -189,7 +191,9 @@ export async function seedDatabase(prisma: PrismaClient, options: SeedOptions): 
   const permissionsCreated = await seedPermissions(prisma);
   // Collegamenti task legacy (colonne singole) → task_links: idempotente, ripetibile a ogni avvio
   const taskLinksMigrated = await migrateLegacyTaskLinks(prisma);
-  return { adminCreated, permissionsCreated, taskLinksMigrated };
+  // Stato delle revisioni (feedback 33): i progetti chiusi con revisioni aperte vengono allineati; idempotente
+  const revisionsClosed = await migrateRevisionStatuses(prisma);
+  return { adminCreated, permissionsCreated, taskLinksMigrated, revisionsClosed };
 }
 
 

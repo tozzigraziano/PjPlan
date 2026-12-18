@@ -284,6 +284,7 @@ export function serializeRevision(revision: ProjectRevision) {
     code: revision.code,
     title: revision.title,
     notes: revision.notes,
+    status: revision.status,
     created_at: revision.createdAt,
     updated_at: revision.updatedAt,
   };
@@ -315,6 +316,7 @@ export function serializeTask(
     id: task.id,
     project_id: task.projectId,
     revision_id: task.revisionId,
+    folder_id: task.folderId,
     task_owner_id: task.taskOwnerId,
     name: task.name,
     description: task.description,

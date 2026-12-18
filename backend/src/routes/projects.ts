@@ -3,7 +3,7 @@ import { ProjectStatus } from '@prisma/client';
 import { z } from 'zod';
 import type { AppDeps } from '../deps';
 import { toDbDate } from '../lib/dates';
-import { conflict, forbidden, notFound } from '../lib/errors';
+import { conflict, forbidden, notFound, unprocessable } from '../lib/errors';
 import { OWN_SCOPE, SECTION } from '../lib/permissions';
 import { sendOk } from '../lib/response';
 import { serializeMilestone, serializeProject, serializeRevision } from '../lib/serializers';
@@ -30,7 +30,9 @@ import {
 } from '../services/projects';
 import { removeStoredFiles, storedPathsOf } from '../services/attachmentStorage';
 import { projectResources } from '../services/projectResources';
-import { findOpenProject, findProject, projectHours, projectHoursByProject } from '../services/tasks';
+import { projectCounts } from '../services/projectCounts';
+import { syncProjectStatus } from '../services/revisions';
+import { assertProjectOpen, findOpenProject, findProject, projectHours, projectHoursByProject } from '../services/tasks';
 
 const listQuerySchema = z.object({
   client_id: paramIdSchema.optional(),
@@ -43,6 +45,7 @@ const revisionFields = {
   code: z.string().trim().min(1).max(50),
   title: textSchema(200).optional(),
   notes: textSchema(10_000).optional(),
+  status: z.enum(ProjectStatus).optional(),
 };
 const createRevisionSchema = z.strictObject(revisionFields);
 const updateRevisionSchema = z.strictObject({ ...revisionFields, code: revisionFields.code.optional() });
@@ -131,6 +134,13 @@ export function createProjectsRouter(deps: AppDeps): Router {
     const body = updateProjectSchema.parse(req.body);
     await prisma.$transaction(async (tx) => {
       const current = await findProject(tx, id);
+      // Con revisioni lo stato del progetto deriva da esse (feedback 33): si cambia aprendo/chiudendo le revisioni
+      if (body.status !== undefined && body.status !== current.status && (await tx.projectRevision.count({ where: { projectId: id } })) > 0) {
+        throw unprocessable(
+          'The project status follows its revisions: open or close the revisions instead',
+          'STATUS_FROM_REVISIONS',
+        );
+      }
       if (current.status === 'closed' && body.status !== 'open') {
         throw conflict('The project is closed: reopen it (status "open") before making changes', 'PROJECT_CLOSED');
       }
@@ -198,6 +208,47 @@ export function createProjectsRouter(deps: AppDeps): Router {
     sendOk(res, { deleted: true });
   });
 
+  // Contatori per i badge delle tab (feedback 28): ognuno è null senza il permesso di lettura della sezione
+  router.get('/:id/counts', requirePermission(SECTION.projects, 'read'), async (req: Request, res: Response) => {
+    const { id } = idParamSchema.parse(req.params);
+    await findProject(prisma, id);
+    const user = req.user!;
+    const rows = await prisma.rolePermission.findMany({
+      where: {
+        role: user.role,
+        canRead: true,
+        resourceKey: {
+          in: [
+            SECTION.tasks,
+            SECTION.interventions,
+            SECTION.issues,
+            SECTION.attachments,
+            SECTION.meetings,
+            SECTION.offers,
+            SECTION.projectUpdates,
+            SECTION.taskComments,
+          ],
+        },
+      },
+    });
+    const granted = new Map(rows.map((row) => [row.resourceKey, row]));
+    const has = (key: string) => granted.has(key);
+    const meetings = granted.get(SECTION.meetings);
+    sendOk(
+      res,
+      await projectCounts(prisma, id, {
+        tasks: has(SECTION.tasks),
+        interventions: has(SECTION.interventions),
+        issues: has(SECTION.issues),
+        attachments: has(SECTION.attachments),
+        meetings: meetings ? (meetings.dataScope === OWN_SCOPE ? { resourceId: user.resourceId ?? -1 } : {}) : false,
+        offers: has(SECTION.offers),
+        updates: has(SECTION.projectUpdates),
+        comments: has(SECTION.taskComments),
+      }),
+    );
+  });
+
   // Risorse che hanno contribuito al progetto (consuntivo e assegnazioni per risorsa e task): sola lettura.
   // Servono i permessi di lettura su progetti e risorse; ore consuntivate/assegnate solo con la lettura di
   // time_logs/allocation_slots (altrimenti null). Con data_scope "own" in una delle sezioni: solo la risorsa dell'utente.
@@ -256,13 +307,22 @@ export function createProjectsRouter(deps: AppDeps): Router {
     const body = createRevisionSchema.parse(req.body);
     const revision = await prisma.$transaction(async (tx) => {
       await findOpenProject(tx, id);
-      return tx.projectRevision.create({
-        data: { projectId: id, code: body.code, title: body.title ?? null, notes: body.notes ?? null },
+      const created = await tx.projectRevision.create({
+        data: {
+          projectId: id,
+          code: body.code,
+          title: body.title ?? null,
+          notes: body.notes ?? null,
+          status: body.status ?? 'open',
+        },
       });
+      await syncProjectStatus(tx, id);
+      return created;
     });
     sendOk(res, serializeRevision(revision), 201);
   });
 
+  // Un progetto chiuso (tutte le revisioni chiuse) si riapre solo riaprendo una revisione (status: "open")
   router.put(
     '/:id/revisions/:childId',
     requirePermission(SECTION.revisions, 'update'),
@@ -270,12 +330,14 @@ export function createProjectsRouter(deps: AppDeps): Router {
       const { id, childId } = childParamsSchema.parse(req.params);
       const body = updateRevisionSchema.parse(req.body);
       const revision = await prisma.$transaction(async (tx) => {
-        await findOpenProject(tx, id);
+        const project = await findProject(tx, id);
+        if (body.status !== 'open') assertProjectOpen(project);
         const { count } = await tx.projectRevision.updateMany({
           where: { id: childId, projectId: id },
-          data: { code: body.code, title: body.title, notes: body.notes },
+          data: { code: body.code, title: body.title, notes: body.notes, status: body.status },
         });
         if (count === 0) throw notFound('Revision not found');
+        await syncProjectStatus(tx, id);
         return tx.projectRevision.findUniqueOrThrow({ where: { id: childId } });
       });
       sendOk(res, serializeRevision(revision));
@@ -292,6 +354,7 @@ export function createProjectsRouter(deps: AppDeps): Router {
         await findOpenProject(tx, id);
         const { count } = await tx.projectRevision.deleteMany({ where: { id: childId, projectId: id } });
         if (count === 0) throw notFound('Revision not found');
+        await syncProjectStatus(tx, id);
       });
       sendOk(res, { deleted: true });
     },

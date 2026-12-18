@@ -36,7 +36,7 @@
 
 ## Progetti e archivi {#projects}
 
-**Non posso modificare un progetto.** Se compare il banner «Progetto chiuso: i contenuti sono in sola lettura.» riaprilo con «Riapri progetto».
+**Non posso modificare un progetto.** Se compare il banner «Progetto chiuso: i contenuti sono in sola lettura.» riaprilo con «Riapri progetto». Se il progetto ha revisioni, il pulsante non c'è: lo stato deriva dalle revisioni e basta riaprirne una con «Riapri revisione» ([Revisioni aperte e chiuse](#projects-revisions)).
 
 **Un allegato non si apre.** Se è un «File conservato sul server» usa «Scarica»; se compare «Il file conservato non è più disponibile sul server.» il file è stato rimosso dal server (o l'allegato arriva da un import JSON, che non include i file): caricalo di nuovo con «Scegli file…». Se invece è un semplice collegamento e il valore non è un URL http(s), viene mostrato come testo (ad esempio un percorso di rete) e va aperto fuori dall'applicazione.
 

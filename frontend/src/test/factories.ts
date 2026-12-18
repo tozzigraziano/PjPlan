@@ -4,6 +4,7 @@ export const task = (overrides: Partial<Task> = {}): Task => ({
   id: 1,
   project_id: 1,
   revision_id: null,
+  folder_id: null,
   task_owner_id: null,
   name: 'Task',
   description: null,

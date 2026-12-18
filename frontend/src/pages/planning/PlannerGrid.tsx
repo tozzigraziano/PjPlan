@@ -35,6 +35,8 @@ interface PlannerGridProps {
   selected: Set<number>;
   flagged: Set<number>;
   canEdit: (slot: Slot) => boolean;
+  /** Slot di altri progetti rispetto al filtro attivo: colore neutro, sola consultazione. */
+  isNeutral?: (slot: Slot) => boolean;
   canDrop: boolean;
   dragRef: MutableRefObject<DragPayload | null>;
   onDropTask: (resource: Resource, date: ISODate, taskId: number) => void;
@@ -239,6 +241,7 @@ export function PlannerGrid(props: PlannerGridProps) {
                 const task = tasksById.get(slot.task_id);
                 const project = task ? projectsById.get(task.project_id) : undefined;
                 const editable = canEdit(slot);
+                const neutral = props.isNeutral?.(slot) ?? false;
                 const conflict = analysis.conflictingSlots.has(slot.id) || flagged.has(slot.id);
                 const label =
                   t('planner.slotLabel', {
@@ -248,9 +251,12 @@ export function PlannerGrid(props: PlannerGridProps) {
                     end: formatDate(slot.end_date, lang),
                     hours: formatHours(slot.allocated_hours, lang),
                     load: slot.load_pct,
-                  }) + (slot.overtime_hours_per_day > 0 ? ` – ${t('planner.slotOvertime', { hours: formatHours(slot.overtime_hours_per_day, lang) })}` : '');
+                  }) +
+                  (slot.overtime_hours_per_day > 0 ? ` – ${t('planner.slotOvertime', { hours: formatHours(slot.overtime_hours_per_day, lang) })}` : '') +
+                  (neutral ? ` – ${t('planner.otherProjectTask')}` : '');
                 const cls = [
                   'slot',
+                  neutral ? 'neutral' : '',
                   conflict ? 'conflict' : '',
                   selected.has(slot.id) ? 'selected' : '',
                   flagged.has(slot.id) ? 'flagged' : '',
@@ -262,12 +268,13 @@ export function PlannerGrid(props: PlannerGridProps) {
                   <div
                     key={slot.id}
                     className={cls}
-                    style={{ gridColumn: `${placement.column} / span ${placement.span}`, gridRow: (lane.rows.get(slot.id) ?? 0) + 1, '--slot-color': colorFor(task?.project_id ?? 0) } as CSSProperties}
+                    style={{ gridColumn: `${placement.column} / span ${placement.span}`, gridRow: (lane.rows.get(slot.id) ?? 0) + 1, '--slot-color': neutral ? 'var(--color-muted)' : colorFor(task?.project_id ?? 0) } as CSSProperties}
                     draggable={editable}
                     onDragStart={editable ? (event) => startSlotDrag(event, slot) : undefined}
                     onDragEnd={() => (dragRef.current = null)}
                     data-testid={`slot-${slot.id}`}
                     data-slot-id={slot.id}
+                    data-neutral={neutral ? 'true' : undefined}
                     title={label + (conflict ? ` – ${t('planner.conflict')}` : '')}
                   >
                     {editable && !placement.clippedStart && (

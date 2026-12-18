@@ -408,8 +408,8 @@ Il lavoro è organizzato su quattro livelli:
 
 - **Cliente**: il soggetto per cui si lavora ([Clienti](#registries-clients)).
 - **Progetto**: un incarico, con responsabile, date e archivi propri.
-- **Revisione**: un raggruppamento dei task all'interno del progetto (ad esempio "Rev. A", "Rev. B"). È facoltativa.
-- **Task**: l'unità di lavoro con il suo monte ore ([Task e modello orario](#tasks-hours)).
+- **Revisione**: un raggruppamento dei task all'interno del progetto (ad esempio "Rev. A", "Rev. B"). È facoltativa e può essere aperta o chiusa ([Revisioni aperte e chiuse](#projects-revisions)).
+- **Task**: l'unità di lavoro con il suo monte ore ([Task e modello orario](#tasks-hours)). Dentro una revisione i task si possono organizzare in **cartelle** annidate ([Cartelle dei task](#tasks-hours-folders)).
 
 Si naviga dall'elenco «Progetti» (a sinistra il navigatore dei clienti, un filtro per stato e il campo di ricerca) o dalla scheda del cliente; il percorso in alto permette di risalire di livello. Per impostazione predefinita l'elenco mostra i progetti «Aperto»; il filtro stato permette di vedere anche i «Chiuso» o «Tutti».
 
@@ -419,7 +419,7 @@ Si naviga dall'elenco «Progetti» (a sinistra il navigatore dei clienti, un fil
 
 1. In «Progetti» premi «Nuovo progetto» (oppure dalla scheda di un cliente).
 2. In «Parti da» scegli «Progetto vuoto» oppure un template ([Template](#projects-templates)).
-3. Compila nome, «Codice» (il **nostro** codice progetto, univoco), «Codice cliente» (l'eventuale codice identificativo assegnato dal cliente, facoltativo), «Cliente» (facoltativo), «Responsabile» (il project manager che supervisiona il progetto), descrizione, «Informazioni generali» (supporta Markdown) e note. Nella modifica compare anche lo stato.
+3. Compila nome, «Codice» (il **nostro** codice progetto, univoco), «Codice cliente» (l'eventuale codice identificativo assegnato dal cliente, facoltativo), «Cliente» (facoltativo), «Responsabile» (il project manager che supervisiona il progetto), descrizione, «Informazioni generali» (supporta Markdown) e note. Nella modifica compare anche lo stato (in sola lettura se il progetto ha revisioni: [Revisioni aperte e chiuse](#projects-revisions)).
 4. Premi «Crea».
 
 Le «Ore pianificate» del progetto non si inseriscono: sono sempre la **somma delle ore pianificate dei suoi task**. Neanche le date di inizio e fine si inseriscono: vedi [Date del progetto](#projects-dates).
@@ -430,7 +430,7 @@ Le «Ore pianificate» del progetto non si inseriscono: sono sempre la **somma d
 
 Il «Codice» identifica il progetto nella tua organizzazione e **non può essere usato da due progetti**: il confronto ignora maiuscole/minuscole e gli spazi ai bordi ("abc-1" e " ABC-1 " sono lo stesso codice). Se provi a salvare un codice già in uso il campo mostra «Questo codice è già usato da un altro progetto: scegline uno diverso.» e il progetto non viene salvato. Il controllo vale anche per la creazione da template, per la copia di un progetto e per l'import. Un codice vuoto è ammesso e può ripetersi.
 
-Il «Codice cliente» è un campo libero a parte: non è soggetto al controllo e può ripetersi. Compare nell'elenco e nella scheda del progetto, nei report (PDF, email, Markdown) e nella ricerca dell'elenco progetti.
+Il «Codice cliente» è un campo libero a parte: non è soggetto al controllo e può ripetersi. Compare nell'elenco e nella scheda del progetto, nell'elenco dei progetti della scheda del cliente (accanto al nome del progetto), nei report (PDF, email, Markdown) e nella ricerca dell'elenco progetti.
 
 Se nei dati esistevano già progetti con lo stesso codice (inseriti prima di questo controllo), nell'elenco compare accanto al nome l'etichetta «Codice duplicato»: modifica il codice di uno dei due. Finché non cambi il codice puoi comunque modificare gli altri dati del progetto.
 
@@ -451,7 +451,7 @@ Per creare rapidamente un progetto "gemello" usa «Copia progetto» (dalla sched
 3. Spunta «Copia anche le assegnazioni (slot)» solo se vuoi portare con te anche gli slot (risorsa, date, ore e straordinario); di default è disattivato. La spunta compare solo con il permesso di creare slot.
 4. Premi «Crea copia»: si apre il nuovo progetto, **aperto**.
 
-Cosa viene copiato: cliente, responsabile, descrizione, informazioni generali e note; le revisioni; le milestone (stesse date e stato); i task con ore pianificate, descrizione, note, date, fascia oraria, luogo, responsabile, impostazioni e **collegamenti tra task** (rimappati sui task copiati). I task ripartono dallo stato «Aperto» con **ore consuntivate a zero**. **Non** vengono copiati consuntivi, commenti, allegati, interventi, segnalazioni, offerte, riunioni e aggiornamenti. L'operazione è tutto-o-niente.
+Cosa viene copiato: cliente, responsabile, descrizione, informazioni generali e note; le revisioni (che nella copia ripartono **aperte**) e le cartelle dei task; le milestone (stesse date e stato); i task con ore pianificate, descrizione, note, date, fascia oraria, luogo, responsabile, impostazioni, posizione nelle cartelle e **collegamenti tra task** (rimappati sui task copiati). I task ripartono dallo stato «Aperto» con **ore consuntivate a zero**. **Non** vengono copiati consuntivi, commenti, allegati, interventi, segnalazioni, offerte, riunioni e aggiornamenti. L'operazione è tutto-o-niente.
 
 <a id="projects-sorting"></a>
 
@@ -475,24 +475,40 @@ I template permettono di riusare una struttura di lavoro.
 
 La scheda del progetto mostra in alto cliente, responsabile, «Ore pianificate», «Ore consuntivate», «Ore residue» e «Periodo» (calcolato: [Date del progetto](#projects-dates)); se è presente, accanto al nome compare il «Codice cliente». Sotto, le schede (tab) variano in base ai tuoi permessi: «Panoramica», «Interventi», «Segnalazioni cliente», «Allegati», «Minute riunioni», «Offerte», «Aggiornamenti», «Commenti» e «Report» ([Archivi e sotto-moduli del progetto](#project-modules)).
 
+Sulla barra delle schede compaiono dei **badge con un contatore**, per vedere a colpo d'occhio cosa contiene il progetto senza aprire ogni scheda: sulla «Panoramica» le **attività aperte** (non completate né annullate), su «Interventi», «Allegati», «Minute riunioni», «Offerte», «Aggiornamenti» e «Commenti» il numero di elementi, su «Segnalazioni cliente» solo le segnalazioni **attive** (non chiuse). Un contatore a zero è mostrato in grigio; passando il mouse sul badge se ne legge il significato. I badge si aggiornano dopo ogni modifica e compaiono solo per le sezioni di cui hai il permesso di lettura (con l'ambito «Solo propri» le riunioni contate sono quelle a cui partecipa la tua risorsa); il «Report» non ha contatore.
+
 Nella «Panoramica»:
 
-- **Task:** elencati per revisione (e «Senza revisione») con responsabile, scadenza, completamento, ore residue e le tre barre. Da qui puoi creare («Nuovo task»), modificare, copiare ed eliminare un task e cambiarne l'ordine con le frecce su/giù.
+- **Task:** elencati per revisione (e «Senza revisione») con responsabile, scadenza, completamento, ore residue e le tre barre. Da qui puoi creare («Nuovo task»), modificare, copiare ed eliminare un task e cambiarne l'ordine con le frecce su/giù. «Copia task» mette il task in memoria e «Incolla task» lo duplica dove ti trovi ([Copiare e incollare un task](#tasks-hours-copy-paste)). I task possono stare dentro **cartelle** («Nuova cartella»), che mostrano il monte ore totale dei task contenuti ([Cartelle dei task](#tasks-hours-folders)).
 - **Risorse coinvolte:** l'elenco delle risorse che hanno contribuito al progetto, cioè con ore consuntivate o con slot sui suoi task. Per ogni risorsa vedi nome, tipo e «Ruolo», le «Ore consuntivate» (somma dei consuntivi sui task del progetto), le «Ore assegnate» (somma degli slot) e i task su cui ha consuntivo o assegnazioni, con il collegamento al task. Una risorsa con soli slot e nessuna ora lavorata compare con 0 h consuntivate. Serve il permesso di lettura delle risorse e di consuntivi o slot: senza uno dei due le relative ore sono "—"; con l'ambito «Solo propri» vedi solo la tua risorsa.
-- **Revisioni:** «Nuova revisione» (codice, titolo, note). Eliminando una revisione i suoi task restano nel progetto «Senza revisione».
+- **Revisioni:** «Nuova revisione» (codice, titolo, note e «Stato»). Ogni revisione è «Aperta» o «Chiusa» e si chiude o si riapre dal suo pulsante ([Revisioni aperte e chiuse](#projects-revisions)). Eliminando una revisione i suoi task restano nel progetto «Senza revisione».
 - **Milestone:** «Nuova milestone» con nome, data, note e la spunta «Completata». Un task può essere collegato a una milestone.
 - «Informazioni generali» è un testo Markdown libero, utile per riferimenti e note di contesto.
+
+<a id="projects-revisions"></a>
+
+### Revisioni aperte e chiuse
+
+Lo stato del progetto (aperto/chiuso) si imposta **sulle revisioni**, non nei dati del progetto:
+
+- Ogni revisione ha uno «Stato»: «Aperta» (predefinita) o «Chiusa». Lo cambi dal modulo della revisione oppure dai pulsanti «Chiudi revisione» e «Riapri revisione» nell'elenco «Revisioni» della panoramica.
+- **Il progetto è aperto finché almeno una revisione è aperta** e diventa **chiuso quando tutte le revisioni sono chiuse**. Chiudendo l'ultima revisione aperta la conferma ti avvisa che il progetto diventerà di sola lettura.
+- Un progetto chiuso dalle revisioni si riapre riaprendo **una** revisione (il pulsante «Riapri revisione» resta disponibile anche a progetto chiuso); il banner del progetto chiuso lo ricorda. Per un progetto chiuso non si possono aggiungere nuove revisioni né modificarle in altro modo.
+- Se il progetto ha revisioni, «Chiudi progetto» non compare e il campo «Stato» nella modifica del progetto è in sola lettura; un tentativo di forzarlo è rifiutato con il messaggio «Lo stato del progetto segue le sue revisioni: aprile o chiudile al posto del progetto.».
+- Un progetto **senza revisioni** continua a usare «Chiudi progetto» e «Riapri progetto» ([Chiudere e riaprire un progetto](#projects-closing)).
+- Una revisione chiusa non blocca da sola i suoi task: la sola lettura scatta quando il progetto (cioè tutte le revisioni) è chiuso.
+- Nei dati esistenti prima di questa funzione, un progetto chiuso con revisioni aveva le revisioni ancora senza stato: all'avvio vengono chiuse tutte, così il progetto resta chiuso.
 
 <a id="projects-closing"></a>
 
 ### Chiudere e riaprire un progetto
 
-Quando il lavoro è finito (o va congelato) premi «Chiudi progetto» e conferma.
+Quando il lavoro è finito (o va congelato) premi «Chiudi progetto» e conferma. Questo pulsante c'è solo per i progetti **senza revisioni**: se il progetto ha revisioni lo stato deriva da esse ([Revisioni aperte e chiuse](#projects-revisions)).
 
 - Il progetto diventa di **sola lettura**: compare il banner «Progetto chiuso: i contenuti sono in sola lettura.», i pulsanti di modifica scompaiono e ogni tentativo di scrittura viene rifiutato con il messaggio «Il progetto è chiuso: riaprilo prima di apportare modifiche.».
 - I suoi task non compaiono più tra i «Task da assegnare» e i suoi slot non si possono modificare nella pianificazione.
 - Restano consultabili la scheda, i report e gli export.
-- Per modificarlo di nuovo usa «Riapri progetto».
+- Per modificarlo di nuovo usa «Riapri progetto» (se ha revisioni: «Riapri revisione» su una di esse).
 
 L'eliminazione di un progetto (con conferma) rimuove anche revisioni, task, slot e consuntivi: è definitiva.
 
@@ -508,7 +524,7 @@ Ogni task nasce con un monte ore pianificato («Ore pianificate») e accumula le
 
 **Non creare copie o task figli solo per spezzettare il lavoro.** Per distribuire il lavoro nel tempo si usano gli *slot di assegnazione* ([Pianificazione a slot](#slot-planning)); per gestire un'interruzione si accorciano o si spostano gli slot ([Interruzioni](#interruptions)).
 
-Il pulsante «Copia task» esiste per un altro scopo: crea un nuovo task **indipendente** con gli stessi dati di definizione (nome con suffisso "copia", descrizione, ore pianificate, date, luogo, eccezioni, note), aperto, con zero ore consuntivate e senza slot né commenti. Usalo per lavori simili, non per dividere un task.
+Il pulsante «Copia task» **non duplica subito**: mette il task **in memoria**. Poi, nella panoramica di un progetto, «Incolla task» (accanto ai pulsanti di creazione dei task) crea la copia dove ti trovi, anche in un **altro progetto** ([Copiare e incollare un task](#tasks-hours-copy-paste)). La copia è un nuovo task **indipendente** con gli stessi dati di definizione (nome, descrizione, ore pianificate, date, luogo, eccezioni, note), aperto, con zero ore consuntivate e senza slot né commenti. Usalo per lavori simili, non per dividere un task.
 
 <a id="tasks-hours-fields"></a>
 
@@ -516,7 +532,7 @@ Il pulsante «Copia task» esiste per un altro scopo: crea un nuovo task **indip
 
 Il modulo del task («Nuovo task» o «Modifica task») raccoglie:
 
-- **Nome** (obbligatorio), «Revisione», «Stato» e «Responsabile task» (chi supervisiona avanzamento e modifiche; è destinatario di alcune notifiche).
+- **Nome** (obbligatorio), «Revisione», «Cartella» (compare se il progetto ha cartelle; elenca quelle della revisione scelta), «Stato» e «Responsabile task» (chi supervisiona avanzamento e modifiche; è destinatario di alcune notifiche).
 - **«Ore pianificate»**: il monte ore (anche frazioni di ora, a passi di 0,25).
 - **Date facoltative:** «Data inizio» e «Scadenza». Un task può non avere né l'una né l'altra, per una pianificazione flessibile.
 - **«Fascia oraria»:** inizio e fine della fascia giornaliera prevista (informativa, per pianificazioni di dettaglio).
@@ -525,6 +541,33 @@ Il modulo del task («Nuovo task» o «Modifica task») raccoglie:
 - **«Milestone collegata»:** collegamento registrato per riferimento, non influisce sulle date.
 - **«Inizio collegato ai task»** e **«Fine collegata ai task»:** puoi scegliere **più di un task** in ciascun elenco (casella per ogni task, con ricerca per nome; i task scelti compaiono come etichette sopra l'elenco). Sono ammessi solo i task dello stesso progetto, diversi dal task stesso e senza cicli (A dopo B e B dopo A). Vedi [Collegamenti tra task e ricalcolo delle date](#tasks-hours-links).
 - **«Annotazione»:** una nota breve in testo semplice, raccolta nella vista «Annotazioni» ([Annotazioni](#advanced-views-annotations)). Descrizione e note supportano il Markdown.
+
+<a id="tasks-hours-folders"></a>
+
+### Cartelle dei task
+
+Per progetti con molti task puoi organizzarli in **cartelle gerarchiche** (cartelle padre e sottocartelle), ad esempio "Assemblaggio" › "Gruppo" › "Carpenteria" con i task di lavoro in fondo. Le cartelle sono **raggruppamenti organizzativi**, non task: non hanno ore proprie e non servono a spezzare il lavoro, quindi le formule del modello orario non cambiano.
+
+- **Dove stanno.** Le cartelle appartengono a una revisione (o a «Senza revisione») e compaiono nell'elenco dei task della panoramica del progetto, prima dei task della radice. La freccia a sinistra del nome le comprime o le espande.
+- **Creare.** «Nuova cartella» (in cima ai task, oppure accanto al titolo di una revisione) crea una cartella nella radice; «Sottocartella» sulla riga di una cartella ne crea una dentro di essa; il pulsante «Task» sulla riga della cartella crea un task già collocato lì. Nel modulo del task il campo «Cartella» permette di spostarlo (elenca le cartelle della revisione scelta; cambiando revisione il task torna nella radice della nuova revisione).
+- **Modificare.** «Modifica cartella» cambia nome, «Revisione» e «Cartella padre» (la radice della revisione si chiama «— Radice della revisione —»); le frecce su/giù riordinano le cartelle sorelle. Una sottocartella segue sempre la revisione del padre; cambiando la revisione di una cartella si spostano anche sottocartelle e task contenuti. Una cartella non si può spostare dentro se stessa né dentro una sua sottocartella e i livelli sono al massimo 10.
+- **Eliminare.** «Elimina cartella» **non elimina i task**: sottocartelle e task contenuti salgono al livello del padre.
+- **Il monte ore della cartella.** La riga di una cartella mostra il numero di task e le tre barre con il **totale dei task contenuti, sottocartelle comprese**: ore pianificate, assegnate (somma degli slot) e consuntivate, con l'eventuale eccedenza evidenziata. È una somma calcolata: ogni task sta in una sola cartella, quindi le ore non sono mai contate due volte e le «Ore pianificate» del progetto restano la somma dei task.
+- **Nel dettaglio del task** il percorso completo ("Assemblaggio / Gruppo / Carpenteria") compare alla voce «Cartella» e nel percorso in alto.
+- **Permessi e progetto chiuso.** Le cartelle usano i permessi dei task (lettura, creazione, modifica, eliminazione) e, come i task, non si modificano nei progetti chiusi. Le cartelle sono incluse nella copia del progetto e nell'export/import JSON.
+
+<a id="tasks-hours-copy-paste"></a>
+
+### Copiare e incollare un task
+
+«Copia task» (nella riga del task e nel dettaglio del task) **mette il task in memoria** senza duplicarlo; il nome del task copiato compare accanto ai pulsanti di creazione del pannello dei task, con una X per svuotare la memoria. La memoria dura quanto la scheda del browser (resta dopo un ricaricamento e si svuota al cambio utente).
+
+**«Incolla task»** compare, finché c'è un task in memoria, accanto a «Nuovo task», sulla riga di ogni revisione e su quella di ogni cartella: la copia viene creata **in quel punto** (revisione e cartella in cui ti trovi), anche in un **progetto diverso** da quello di origine. Nello stesso progetto il nome riceve il suffisso "(copia)"; in un altro progetto il nome resta invariato.
+
+- La copia è un task nuovo e indipendente: stato «Aperto», **ore consuntivate a zero**, nessuno slot, commento o allegato; mantiene ore pianificate, date, fascia oraria, luogo, responsabile ed eccezioni.
+- **Nello stesso progetto** restano anche la milestone, l'indirizzo e i collegamenti tra task (come prima). **In un altro progetto** milestone e collegamenti non si portano (appartengono al progetto di origine); indirizzo e sede del cliente restano solo se il cliente dei due progetti è lo stesso, mentre le sedi aziendali restano sempre.
+- Il progetto di destinazione deve essere **aperto** (altrimenti: «Il progetto è chiuso: riaprilo prima di apportare modifiche.») e serve il permesso di creazione sui task; si può invece copiare **da** un progetto chiuso.
+- Se il task copiato nel frattempo è stato eliminato compare «Il task copiato non esiste più: copia di nuovo il task.» e la memoria viene svuotata.
 
 <a id="tasks-hours-links"></a>
 
@@ -658,6 +701,8 @@ Apri «Lavoro» › «Pianificazione» (scorciatoia <kbd>g</kbd> <kbd>l</kbd>). 
 - **Legenda** dei colori sopra la griglia.
 
 Gli slot sono barre colorate per progetto, con il nome del task e le ore. Filtri e finestra temporale sono memorizzati nell'indirizzo della pagina. Senza i permessi di modifica la pagina è in sola lettura.
+
+**Il filtro «Progetti» non nasconde gli altri progetti.** Scegliendo un progetto, le **assegnazioni delle stesse risorse su task di altri progetti restano visibili** con una colorazione **neutra** (grigio, bordo tratteggiato) e una voce dedicata nella legenda, così vedi dove le risorse sono già occupate e dove inserire i nuovi slot. Gli slot di altri progetti sono **solo di consultazione** da questo filtro: non si trascinano, non si ridimensionano, non si selezionano per l'eliminazione e un clic apre il task a cui appartengono. Il pannello dei task da assegnare e gli avvisi di sovraccarico continuano a considerare tutti gli slot della risorsa. Scegliendo «Tutti» tornano i colori normali.
 
 <a id="slot-planning-drag-drop"></a>
 
@@ -1266,7 +1311,7 @@ La pagina «Amministrazione» › «Import/Export» (percorso `/admin/data`) per
 ### Esportare
 
 1. Premi «Esporta JSON».
-2. Viene scaricato un file con progetti, revisioni, milestone, task, slot, consuntivi, commenti, archivi di progetto (interventi, segnalazioni, allegati, offerte e righe, aggiornamenti, riunioni), risorse con assenze, permessi e blocchi trasferte, tipi risorsa, clienti con indirizzi, sedi, festività locali, template e impostazioni.
+2. Viene scaricato un file con progetti, revisioni (con il loro stato), cartelle dei task, milestone, task, slot, consuntivi, commenti, archivi di progetto (interventi, segnalazioni, allegati, offerte e righe, aggiornamenti, riunioni), risorse con assenze, permessi e blocchi trasferte, tipi risorsa, clienti con indirizzi, sedi, festività locali, template e impostazioni.
 3. **Non sono inclusi** utenti, hash delle password, token né segreti. I riferimenti a utenti (project manager, responsabile del task, autori) viaggiano come indirizzi email.
 
 Il file ha un formato versionato (`pjplan-export`, versione 1).
@@ -1428,7 +1473,7 @@ Un indirizzo inesistente mostra «Pagina non trovata».
 
 ### Progetti e archivi
 
-**Non posso modificare un progetto.** Se compare il banner «Progetto chiuso: i contenuti sono in sola lettura.» riaprilo con «Riapri progetto».
+**Non posso modificare un progetto.** Se compare il banner «Progetto chiuso: i contenuti sono in sola lettura.» riaprilo con «Riapri progetto». Se il progetto ha revisioni, il pulsante non c'è: lo stato deriva dalle revisioni e basta riaprirne una con «Riapri revisione» ([Revisioni aperte e chiuse](#projects-revisions)).
 
 **Un allegato non si apre.** Se è un «File conservato sul server» usa «Scarica»; se compare «Il file conservato non è più disponibile sul server.» il file è stato rimosso dal server (o l'allegato arriva da un import JSON, che non include i file): caricalo di nuovo con «Scegli file…». Se invece è un semplice collegamento e il valore non è un URL http(s), viene mostrato come testo (ad esempio un percorso di rete) e va aperto fuori dall'applicazione.
 
@@ -1507,7 +1552,8 @@ Un indirizzo inesistente mostra «Pagina non trovata».
 - **Progetto chiuso**: progetto in sola lettura.
 - **Project manager**: ruolo che gestisce progetti, task e slot; è anche il responsabile di un progetto.
 - **Responsabile del task**: utente che supervisiona avanzamento e modifiche di un task e riceve alcune notifiche.
-- **Revisione**: raggruppamento dei task di un progetto.
+- **Revisione**: raggruppamento dei task di un progetto, aperto o chiuso; lo stato del progetto deriva dalle revisioni.
+- **Cartella**: raggruppamento gerarchico dei task dentro una revisione; non ha ore proprie, mostra il totale dei task contenuti.
 - **Risorsa**: persona (o mezzo) a cui si assegna il lavoro; diversa dall'utente, a cui può essere collegata.
 - **Sede**: luogo di lavoro (aziendale o di un cliente), usato per le festività locali e nella mappa; non si sceglie nel modulo del task.
 - **Sovraccarico**: giorno in cui la somma delle ore assegnate supera la capacità della risorsa (straordinario dichiarato incluso); la semplice sovrapposizione di slot non lo è.

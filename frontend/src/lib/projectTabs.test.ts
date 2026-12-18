@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { PermissionRow } from '../api/types';
+import type { PermissionRow, ProjectCounts } from '../api/types';
 import { filterMenu, MENU, toPermissionMap } from './permissions';
-import { resolveProjectTab, visibleProjectTabs } from './projectTabs';
+import { resolveProjectTab, tabCount, visibleProjectTabs } from './projectTabs';
 
 const row = (key: string, flags: Partial<Record<'read' | 'create' | 'export', boolean>>): PermissionRow => ({
   role: 'project_manager',
@@ -34,6 +34,30 @@ describe('project tabs', () => {
     expect(resolveProjectTab('offers', map)).toBe('overview');
     expect(resolveProjectTab('nonsense', map)).toBe('overview');
     expect(resolveProjectTab(undefined, map)).toBe('overview');
+  });
+
+  it('maps the counters to the tab badges, hiding unreadable or missing ones', () => {
+    const counts: ProjectCounts = {
+      open_tasks: 4,
+      tasks: 9,
+      interventions: 0,
+      active_issues: 2,
+      attachments: 7,
+      meetings: null,
+      offers: 1,
+      updates: 3,
+      comments: 5,
+    };
+    expect(tabCount('overview', counts)).toBe(4);
+    expect(tabCount('interventions', counts)).toBe(0);
+    expect(tabCount('issues', counts)).toBe(2);
+    expect(tabCount('attachments', counts)).toBe(7);
+    expect(tabCount('meetings', counts)).toBeNull();
+    expect(tabCount('offers', counts)).toBe(1);
+    expect(tabCount('updates', counts)).toBe(3);
+    expect(tabCount('comments', counts)).toBe(5);
+    expect(tabCount('report', counts)).toBeNull();
+    expect(tabCount('overview', undefined)).toBeNull();
   });
 });
 

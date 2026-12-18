@@ -8,6 +8,7 @@ import {
   type Project,
   type Revision,
   type Task,
+  type TaskFolder,
   type TaskStatus,
 } from '../../api/types';
 import { MarkdownTextarea } from '../../components/MarkdownTextarea';
@@ -18,6 +19,7 @@ import { useI18n } from '../../i18n';
 import { notifyError } from '../../lib/errors';
 import { formatAddress } from '../../lib/format';
 import { SECTION } from '../../lib/permissions';
+import { folderOptions } from '../../lib/taskFolders';
 import { linkCandidates } from '../../lib/taskLinks';
 import { useAsync } from '../../lib/useAsync';
 import { useCan } from '../../stores/auth';
@@ -28,9 +30,11 @@ interface TaskDialogProps {
   project: Project;
   task: Task | null;
   revisions: Revision[];
+  folders?: TaskFolder[];
   milestones: Milestone[];
   tasks: Task[];
   defaultRevisionId?: number | null;
+  defaultFolderId?: number | null;
   onClose: () => void;
   onSaved: (task: Task) => void;
 }
@@ -38,13 +42,15 @@ interface TaskDialogProps {
 const toNumber = (value: string) => (value ? Number(value) : null);
 
 /** Form completo del task (specifica, sezioni 6 e 7): date facoltative, fascia oraria, luogo, owner, stato, ore, eccezioni, collegamenti. */
-export function TaskDialog({ project, task, revisions, milestones, tasks, defaultRevisionId = null, onClose, onSaved }: TaskDialogProps) {
+export function TaskDialog({ project, task, revisions, folders = [], milestones, tasks, defaultRevisionId = null, defaultFolderId = null, onClose, onSaved }: TaskDialogProps) {
   const { t } = useI18n();
   const canReadClients = useCan(SECTION.clients);
+  const defaultFolder = defaultFolderId === null ? undefined : folders.find((folder) => folder.id === defaultFolderId);
   const [form, setForm] = useState({
     name: task?.name ?? '',
     description: task?.description ?? '',
-    revision_id: task ? task.revision_id : defaultRevisionId,
+    revision_id: task ? task.revision_id : (defaultFolder ? defaultFolder.revision_id : defaultRevisionId),
+    folder_id: task ? task.folder_id : (defaultFolder?.id ?? null),
     task_owner_id: task?.task_owner_id ?? null,
     status: (task?.status ?? 'open') as TaskStatus,
     planned_hours: task ? String(task.planned_hours) : '',
@@ -87,6 +93,7 @@ export function TaskDialog({ project, task, revisions, milestones, tasks, defaul
       name: form.name,
       description: form.description || null,
       revision_id: form.revision_id,
+      folder_id: form.folder_id,
       task_owner_id: form.task_owner_id,
       status: form.status,
       planned_hours: form.planned_hours ? Number(form.planned_hours) : 0,
@@ -128,7 +135,14 @@ export function TaskDialog({ project, task, revisions, milestones, tasks, defaul
           <input value={form.name} onChange={(e) => set('name', e.target.value)} required maxLength={200} name="task-name" />
         </Field>
         <Field label={t('tasks.revision')}>
-          <select value={form.revision_id ?? ''} onChange={(e) => set('revision_id', toNumber(e.target.value))}>
+          <select
+            value={form.revision_id ?? ''}
+            onChange={(e) => {
+              const next = toNumber(e.target.value);
+              // La cartella deve essere della stessa revisione: cambiandola il task torna nella radice
+              setForm((current) => ({ ...current, revision_id: next, folder_id: folders.find((folder) => folder.id === current.folder_id)?.revision_id === next ? current.folder_id : null }));
+            }}
+          >
             <option value="">{t('tasks.noRevision')}</option>
             {revisions.map((revision) => (
               <option key={revision.id} value={revision.id}>
@@ -138,6 +152,18 @@ export function TaskDialog({ project, task, revisions, milestones, tasks, defaul
             ))}
           </select>
         </Field>
+        {folders.length > 0 && (
+          <Field label={t('tasks.folder')} hint={t('tasks.folderHint')}>
+            <select value={form.folder_id ?? ''} onChange={(e) => set('folder_id', toNumber(e.target.value))} name="task-folder">
+              <option value="">{t('tasks.noFolder')}</option>
+              {folderOptions(folders, form.revision_id).map((option) => (
+                <option key={option.id} value={option.id}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
         <Field label={t('common.status')}>
           <select value={form.status} onChange={(e) => set('status', e.target.value as TaskStatus)}>
             {TASK_STATUSES.map((status) => (

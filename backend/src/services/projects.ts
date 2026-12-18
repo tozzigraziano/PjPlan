@@ -99,7 +99,7 @@ export async function createProjectRecord(tx: Prisma.TransactionClient, body: Cr
 }
 
 /**
- * Copia di un progetto in un nuovo progetto aperto: revisioni, milestone e task (ore consuntivate azzerate, stato
+ * Copia di un progetto in un nuovo progetto aperto: revisioni (riaperte), cartelle, milestone e task (ore consuntivate azzerate, stato
  * "open", nessun consuntivo/commento/allegato), collegamenti tra task rimappati e, a richiesta, gli slot di assegnazione.
  * Il codice non viene copiato: va indicato nel body (e deve essere univoco).
  */
@@ -149,6 +149,24 @@ export async function copyProject(
     milestoneIds.set(milestone.id, created.id);
   }
 
+  const folderIds = new Map<number, number>();
+  const sourceFolders = await tx.taskFolder.findMany({ where: { projectId: sourceId }, ...byId });
+  for (const folder of sourceFolders) {
+    const created = await tx.taskFolder.create({
+      data: {
+        projectId: project.id,
+        revisionId: folder.revisionId === null ? null : (revisionIds.get(folder.revisionId) ?? null),
+        name: folder.name,
+        sortOrder: folder.sortOrder,
+      },
+    });
+    folderIds.set(folder.id, created.id);
+  }
+  for (const folder of sourceFolders) {
+    if (folder.parentId === null) continue;
+    await tx.taskFolder.update({ where: { id: folderIds.get(folder.id)! }, data: { parentId: folderIds.get(folder.parentId) ?? null } });
+  }
+
   const taskIds = new Map<number, number>();
   const sourceTasks = await tx.task.findMany({ where: { projectId: sourceId }, orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] });
   for (const task of sourceTasks) {
@@ -157,6 +175,7 @@ export async function copyProject(
       data: {
         projectId: project.id,
         revisionId: task.revisionId === null ? null : (revisionIds.get(task.revisionId) ?? null),
+        folderId: task.folderId === null ? null : (folderIds.get(task.folderId) ?? null),
         taskOwnerId: task.taskOwnerId,
         name: task.name,
         description: task.description,

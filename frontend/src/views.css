@@ -916,3 +916,65 @@
 .radio-row input {
   margin: 0;
 }
+
+/* Cartelle dei task, badge delle tab del progetto, task di altri progetti nel planner (feedback batch 5) */
+.slot.neutral {
+  background: color-mix(in srgb, var(--color-muted) 12%, var(--color-surface));
+  border-style: dashed;
+  opacity: 0.8;
+}
+.swatch-other-project {
+  background: color-mix(in srgb, var(--color-muted) 12%, var(--color-surface));
+  border: 1px dashed var(--color-muted);
+}
+.tab-count.is-zero {
+  background: var(--color-surface-2);
+  color: var(--color-muted);
+}
+.tab-count.tab-count-neutral {
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+.folder-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(220px, 1fr) auto;
+  gap: 0.6rem 1rem;
+  align-items: center;
+  padding: 0.55rem 0;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface-2);
+}
+.folder-row-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 0.5rem;
+}
+.folder-toggle {
+  background: none;
+  border: 0;
+  padding: 0.15rem;
+  cursor: pointer;
+  color: var(--color-muted);
+  display: inline-flex;
+}
+.folder-name {
+  font-weight: 650;
+}
+.task-row.in-folder {
+  border-left: 2px solid var(--color-border);
+}
+.task-clipboard-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+@media (max-width: 1100px) {
+  .folder-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .folder-row .task-row-bars {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}

@@ -22,6 +22,7 @@ import {
 import { createAuthMiddleware } from '../middleware/auth';
 import type { Db } from '../services/calendar';
 import { removeStoredFiles, storedPathsOf } from '../services/attachmentStorage';
+import { resolvePlacement, type Placement } from '../services/folders';
 import { recalculateDates, replaceTaskLinks, taskLinkIds } from '../services/taskLinks';
 import {
   assertProjectOpen,
@@ -40,6 +41,7 @@ const nullableId = idSchema.nullable().optional();
 // logged_hours, remaining_hours e completion_pct non sono scrivibili: derivano dai time_logs
 const taskFields = {
   revision_id: nullableId,
+  folder_id: nullableId,
   task_owner_id: nullableId,
   name: nameSchema,
   description: markdownSchema.optional(),
@@ -67,7 +69,13 @@ const createTaskSchema = z.strictObject(taskFields);
 const updateTaskSchema = z.strictObject({ ...taskFields, name: nameSchema.optional() });
 type TaskBody = z.infer<typeof updateTaskSchema>;
 
-const copyTaskSchema = z.strictObject({ name: nameSchema.optional() });
+const copyTaskSchema = z.strictObject({
+  name: nameSchema.optional(),
+  // Destinazione della copia (Incolla, feedback 39): senza indicazioni il task è duplicato nel suo progetto/cartella
+  project_id: idSchema.optional(),
+  revision_id: nullableId,
+  folder_id: nullableId,
+});
 
 const listQuerySchema = z.object({
   revision_id: paramIdSchema.optional(),
@@ -95,9 +103,10 @@ async function applyLinks(tx: Prisma.TransactionClient, env: AppDeps['env'], tas
 }
 
 /** Stato risultante dei riferimenti del task (valori del body sovrapposti a quelli attuali). */
-function mergeRefs(body: TaskBody, current?: Task): TaskRefs {
+function mergeRefs(body: TaskBody, current: Task | undefined, placement: Placement): TaskRefs {
   return {
-    revisionId: merge(body.revision_id, same, current?.revisionId ?? null),
+    revisionId: placement.revisionId,
+    folderId: placement.folderId,
     taskOwnerId: merge(body.task_owner_id, same, current?.taskOwnerId ?? null),
     startDate: merge(body.start_date, toDbDate, current?.startDate ?? null),
     dueDate: merge(body.due_date, toDbDate, current?.dueDate ?? null),
@@ -116,11 +125,12 @@ export async function nextTaskSortOrder(db: Db, projectId: number): Promise<numb
 }
 
 /** Tutti i campi del task (tranne id/timestamp) come input di creazione: usato per la copia. */
-function copyData(task: Task, name: string, sortOrder: number): Prisma.TaskUncheckedCreateInput {
+function copyData(task: Task, name: string, sortOrder: number, target: CopyTarget): Prisma.TaskUncheckedCreateInput {
   const progress = computeProgress(task.plannedHours, 0, 'open');
   return {
-    projectId: task.projectId,
-    revisionId: task.revisionId,
+    projectId: target.projectId,
+    revisionId: target.revisionId,
+    folderId: target.folderId,
     taskOwnerId: task.taskOwnerId,
     name,
     description: task.description,
@@ -134,16 +144,45 @@ function copyData(task: Task, name: string, sortOrder: number): Prisma.TaskUnche
     completionPct: progress.completion_pct,
     status: 'open',
     locationType: task.locationType,
-    addressId: task.addressId,
-    plantId: task.plantId,
+    addressId: target.addressId,
+    plantId: target.plantId,
     flexibleDate: task.flexibleDate,
     saturdayWork: task.saturdayWork,
     sundayWork: task.sundayWork,
     holidayWork: task.holidayWork,
     annotation: task.annotation,
     notes: task.notes,
-    linkedMilestoneId: task.linkedMilestoneId,
+    linkedMilestoneId: target.linkedMilestoneId,
     sortOrder,
+  };
+}
+
+interface CopyTarget {
+  projectId: number;
+  revisionId: number | null;
+  folderId: number | null;
+  addressId: number | null;
+  plantId: number | null;
+  linkedMilestoneId: number | null;
+}
+
+/**
+ * Riferimenti del task copiato in un altro progetto: milestone e collegamenti sono del progetto di origine (azzerati);
+ * indirizzo e sede del cliente restano solo se il cliente del progetto di destinazione è lo stesso; le sedi aziendali
+ * non dipendono dal cliente.
+ */
+async function foreignProjectRefs(
+  tx: Prisma.TransactionClient,
+  task: Task,
+  sourceClientId: number | null,
+  targetClientId: number | null,
+): Promise<Pick<CopyTarget, 'addressId' | 'plantId' | 'linkedMilestoneId'>> {
+  const sameClient = sourceClientId !== null && sourceClientId === targetClientId;
+  const plant = task.plantId === null ? null : await tx.plant.findUnique({ where: { id: task.plantId }, select: { type: true } });
+  return {
+    addressId: sameClient ? task.addressId : null,
+    plantId: sameClient || plant?.type === 'sede_aziendale' ? task.plantId : null,
+    linkedMilestoneId: null,
   };
 }
 
@@ -171,7 +210,7 @@ export function createProjectTasksRouter(deps: AppDeps): Router {
     const body = createTaskSchema.parse(req.body);
     const task = await prisma.$transaction(async (tx) => {
       const project = await findOpenProject(tx, projectId);
-      const refs = mergeRefs(body);
+      const refs = mergeRefs(body, undefined, await resolvePlacement(tx, body));
       await validateTaskRefs(tx, project, refs);
       const plannedHours = body.planned_hours ?? 0;
       const status = body.status ?? 'open';
@@ -226,7 +265,7 @@ export function createTasksRouter(deps: AppDeps): Router {
       await lockTask(tx, id);
       const current = await findTask(tx, id);
       assertProjectOpen(current.project);
-      const refs = mergeRefs(body, current);
+      const refs = mergeRefs(body, current, await resolvePlacement(tx, body, current));
       await validateTaskRefs(tx, current.project, refs);
       const plannedHours = body.planned_hours ?? current.plannedHours;
       const status = body.status ?? current.status;
@@ -271,17 +310,39 @@ export function createTasksRouter(deps: AppDeps): Router {
     sendOk(res, { deleted: true });
   });
 
-  // Duplicazione esplicita di un task (stessi dati, nessuno slot né ore consuntivate): non serve a spezzare il lavoro
+  // Duplicazione esplicita di un task (stessi dati, nessuno slot né ore consuntivate): non serve a spezzare il lavoro.
+  // Con project_id/revision_id/folder_id la copia va in un'altra destinazione (anche un altro progetto aperto): i
+  // collegamenti tra task e la milestone restano solo nello stesso progetto, l'indirizzo cliente solo con lo stesso cliente.
   router.post('/:id/copy', requirePermission(SECTION.tasks, 'create'), async (req: Request, res: Response) => {
     const { id } = idParamSchema.parse(req.params);
     const body = copyTaskSchema.parse(req.body ?? {});
     const copy = await prisma.$transaction(async (tx) => {
       const source = await findTask(tx, id);
-      assertProjectOpen(source.project);
-      const sortOrder = await nextTaskSortOrder(tx, source.projectId);
-      const created = await tx.task.create({ data: copyData(source, body.name ?? source.name, sortOrder) });
-      const links = await taskLinkIds(tx, source.id);
-      await replaceTaskLinks(tx, created, links);
+      const target = await findOpenProject(tx, body.project_id ?? source.projectId);
+      const sameProject = target.id === source.projectId;
+      const placement = await resolvePlacement(tx, body, sameProject ? source : undefined);
+      const refs = sameProject
+        ? { addressId: source.addressId, plantId: source.plantId, linkedMilestoneId: source.linkedMilestoneId }
+        : await foreignProjectRefs(tx, source, source.project.clientId, target.clientId);
+      const data = copyData(source, body.name ?? source.name, await nextTaskSortOrder(tx, target.id), {
+        projectId: target.id,
+        ...placement,
+        ...refs,
+      });
+      await validateTaskRefs(tx, target, {
+        ...placement,
+        taskOwnerId: source.taskOwnerId,
+        startDate: source.startDate,
+        dueDate: source.dueDate,
+        timeSlotStart: source.timeSlotStart,
+        timeSlotEnd: source.timeSlotEnd,
+        locationType: source.locationType,
+        addressId: refs.addressId,
+        plantId: refs.plantId,
+        linkedMilestoneId: refs.linkedMilestoneId,
+      });
+      const created = await tx.task.create({ data });
+      if (sameProject) await replaceTaskLinks(tx, created, await taskLinkIds(tx, source.id));
       return created;
     });
     sendOk(res, await serializeTaskWithAllocation(prisma, copy), 201);

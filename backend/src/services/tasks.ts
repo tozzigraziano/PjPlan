@@ -134,6 +134,7 @@ export async function projectHours(db: Db, projectId: number): Promise<ProjectHo
 
 export interface TaskRefs {
   revisionId: number | null;
+  folderId?: number | null;
   taskOwnerId: number | null;
   startDate: Date | null;
   dueDate: Date | null;
@@ -169,6 +170,18 @@ export async function validateTaskRefs(
     const revision = await db.projectRevision.findUnique({ where: { id: refs.revisionId }, select: { projectId: true } });
     if (revision?.projectId !== project.id) {
       throw unprocessable('revision_id must reference a revision of the same project', 'INVALID_REVISION');
+    }
+  }
+  if (refs.folderId != null) {
+    const folder = await db.taskFolder.findUnique({
+      where: { id: refs.folderId },
+      select: { projectId: true, revisionId: true },
+    });
+    if (folder?.projectId !== project.id) {
+      throw unprocessable('folder_id must reference a folder of the same project', 'INVALID_FOLDER');
+    }
+    if (folder.revisionId !== refs.revisionId) {
+      throw unprocessable('The folder belongs to a different revision than the task', 'INVALID_FOLDER');
     }
   }
   if (refs.taskOwnerId !== null) {

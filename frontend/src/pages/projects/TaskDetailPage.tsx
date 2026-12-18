@@ -18,9 +18,11 @@ import { SECTION } from '../../lib/permissions';
 import { deadlineStatus, taskWindow } from '../../lib/progress';
 import { announceSlotResult } from '../../lib/slots';
 import { linkSummary } from '../../lib/taskLinks';
+import { folderPathNames } from '../../lib/taskFolders';
 import { useAsync } from '../../lib/useAsync';
 import { useAuthStore, useCan } from '../../stores/auth';
 import { resourceName, useLookup } from '../../stores/lookups';
+import { useTaskClipboard } from '../../stores/taskClipboard';
 import { toast } from '../../stores/toast';
 import { TimeLogForm } from '../../components/TimeLogForm';
 import { AttachmentsPanel } from './tabs/AttachmentsTab';
@@ -66,14 +68,15 @@ export function TaskDetailPage() {
   const me = useAuthStore((s) => s.user);
 
   const state = useAsync(async () => {
-    const [task, project, revisions, milestones, tasks] = await Promise.all([
+    const [task, project, revisions, folders, milestones, tasks] = await Promise.all([
       tasksApi.get(taskId),
       projectsApi.get(projectId),
       projectsApi.revisions(projectId).catch(() => []),
+      projectsApi.folders(projectId).catch(() => []),
       projectsApi.milestones(projectId).catch(() => []),
       projectsApi.tasks(projectId),
     ]);
-    return { task, project, revisions, milestones, tasks };
+    return { task, project, revisions, folders, milestones, tasks };
   }, [projectId, taskId]);
   const slots = useAsync(() => (canReadSlots ? slotsApi.list(taskId) : Promise.resolve([])), [taskId, canReadSlots]);
   const logs = useAsync(() => (canReadLogs ? timeLogsApi.list(taskId) : Promise.resolve([])), [taskId, canReadLogs]);
@@ -93,6 +96,9 @@ export function TaskDetailPage() {
     ...(client ? [{ label: t('nav.clients'), to: '/clients' }, { label: client.name, to: `/clients/${client.id}` }] : [{ label: t('nav.projects'), to: '/projects' }]),
     { label: data?.project.name ?? '…', to: `/projects/${projectId}` },
     ...(data?.task.revision_id ? [{ label: data.revisions.find((r) => r.id === data.task.revision_id)?.code ?? '…', to: `/projects/${projectId}` }] : []),
+    ...(data?.task.folder_id !== null && data?.task.folder_id !== undefined
+      ? folderPathNames(data.folders, data.task.folder_id).map((label) => ({ label, to: `/projects/${projectId}` }))
+      : []),
     { label: data?.task.name ?? '…' },
   ]);
 
@@ -119,14 +125,10 @@ export function TaskDetailPage() {
     }
   };
 
-  const copyTask = async () => {
-    try {
-      const copy = await tasksApi.copy(task.id, `${task.name} (${t('tasks.copySuffix')})`);
-      toast.success(t('tasks.copied'));
-      navigate(`/projects/${projectId}/tasks/${copy.id}`);
-    } catch (error) {
-      fail(error);
-    }
+  // «Copia» mette il task in memoria: «Incolla task» (elenco task del progetto) lo duplica dove si desidera
+  const copyTask = () => {
+    useTaskClipboard.getState().copy(task, project.name);
+    toast.success(t('tasks.copiedToClipboard', { name: task.name }));
   };
 
   const deleteSlot = async (slot: Slot) => {
@@ -178,7 +180,7 @@ export function TaskDetailPage() {
                 </button>
               )}
               {canCreateTask && (
-                <button type="button" className="btn" onClick={() => void copyTask()}>
+                <button type="button" className="btn" onClick={copyTask} data-testid="task-copy">
                   <Icon name="copy" /> {t('tasks.copy')}
                 </button>
               )}
@@ -250,6 +252,12 @@ export function TaskDetailPage() {
             <dd>{userLabel(task.task_owner_id, users, me)}</dd>
             <dt>{t('tasks.revision')}</dt>
             <dd>{data.revisions.find((r) => r.id === task.revision_id)?.code ?? t('tasks.noRevision')}</dd>
+            {task.folder_id !== null && (
+              <>
+                <dt>{t('tasks.folder')}</dt>
+                <dd data-testid="task-folder-path">{folderPathNames(data.folders, task.folder_id).join(' / ') || '—'}</dd>
+              </>
+            )}
             <dt>{t('common.startDate')}</dt>
             <dd>{formatDate(task.start_date, lang)}</dd>
             <dt>{t('tasks.dueDate')}</dt>
@@ -427,6 +435,7 @@ export function TaskDetailPage() {
           project={project}
           task={task}
           revisions={data.revisions}
+          folders={data.folders}
           milestones={data.milestones}
           tasks={data.tasks}
           onClose={() => setEditing(false)}

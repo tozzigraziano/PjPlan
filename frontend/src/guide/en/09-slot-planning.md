@@ -32,6 +32,8 @@ Open «Work» › «Planning» (shortcut <kbd>g</kbd> <kbd>l</kbd>). The page ha
 
 Slots are bars coloured by project, with the task name and hours. Filters and time window are stored in the page address. Without edit permissions the page is read-only.
 
+**The «Projects» filter does not hide the other projects.** When you choose a project, the **assignments of the same resources on tasks of other projects stay visible** with a **neutral** colouring (grey, dashed border) and a dedicated legend entry, so you can see where the resources are already busy and where to place the new slots. Slots of other projects are **view-only** under this filter: they cannot be dragged, resized or selected for deletion, and a click opens the task they belong to. The panel of tasks to allocate and the overload warnings keep considering all the slots of the resource. Choosing «All» brings back the normal colours.
+
 ## Assigning with drag-and-drop {#drag-drop}
 
 1. Open Planning and choose the view (to assign to precise days use «Day»; for long periods «Week» or «Month»).

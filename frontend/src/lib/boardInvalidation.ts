@@ -15,8 +15,9 @@ const NONE: BoardEffect = { kind: 'none' };
 
 /** Percorsi (relativi a /api/v1) le cui scritture cambiano i dati della cache. */
 const STALE_PATHS = [
-  /^\/projects\/\d+\/(revisions|milestones|tasks|copy)(\/|$)/,
+  /^\/projects\/\d+\/(revisions|milestones|tasks|folders|copy)(\/|$)/,
   /^\/projects(\/\d+(\/order)?)?$/,
+  /^\/folders\/\d+$/,
   /^\/tasks\/\d+(\/(slots|time-logs|copy|order)(\/\d+)?)?$/,
   /^\/templates\/\d+\/apply$/,
   /^\/issues\/\d+\/create-task$/,

@@ -1,8 +1,11 @@
 import { SECTION, hasPermission, type PermissionMap, type Requirement } from './permissions';
+import type { ProjectCounts } from '../api/types';
 import type { MessageKey } from '../i18n';
 
 export const PROJECT_TABS = ['overview', 'interventions', 'issues', 'attachments', 'meetings', 'offers', 'updates', 'comments', 'report'] as const;
 export type ProjectTab = (typeof PROJECT_TABS)[number];
+/** Tab con un badge contatore (feedback 28): tutte tranne il report. */
+export type TabWithCount = Exclude<ProjectTab, 'report'>;
 
 interface TabDefinition {
   id: ProjectTab;
@@ -32,4 +35,32 @@ export function visibleProjectTabs(permissions: PermissionMap): TabDefinition[] 
 /** Tab selezionato dall'URL: se sconosciuto o non consentito si ricade sulla panoramica. */
 export function resolveProjectTab(param: string | undefined, permissions: PermissionMap): ProjectTab {
   return visibleProjectTabs(permissions).find((tab) => tab.id === param)?.id ?? 'overview';
+}
+
+/**
+ * Contatore mostrato come badge sulla tab (feedback 28): panoramica = attività aperte, segnalazioni = solo quelle
+ * attive (non chiuse). null = nessun badge (tab senza contatore o sezione non leggibile).
+ */
+export function tabCount(tab: ProjectTab, counts: ProjectCounts | undefined): number | null {
+  if (!counts) return null;
+  switch (tab) {
+    case 'overview':
+      return counts.open_tasks;
+    case 'interventions':
+      return counts.interventions;
+    case 'issues':
+      return counts.active_issues;
+    case 'attachments':
+      return counts.attachments;
+    case 'meetings':
+      return counts.meetings;
+    case 'offers':
+      return counts.offers;
+    case 'updates':
+      return counts.updates;
+    case 'comments':
+      return counts.comments;
+    default:
+      return null;
+  }
 }

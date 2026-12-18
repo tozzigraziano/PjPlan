@@ -446,6 +446,7 @@ model Project {
   revisions     ProjectRevision[]
   milestones    Milestone[]
   tasks         Task[]
+  folders       TaskFolder[]
   interventions ProjectIntervention[]
   issues        ClientIssue[]
   attachments   Attachment[]
@@ -461,20 +462,48 @@ model Project {
 }
 
 model ProjectRevision {
-  id        Int      @id @default(autoincrement())
-  projectId Int      @map("project_id")
+  id        Int           @id @default(autoincrement())
+  projectId Int           @map("project_id")
   code      String
   title     String?
   notes     String?
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  /// Aperta/chiusa: lo stato del progetto ne deriva (aperto se almeno una revisione è aperta) quando ha revisioni
+  status    ProjectStatus @default(open)
+  createdAt DateTime      @default(now()) @map("created_at")
+  updatedAt DateTime      @updatedAt @map("updated_at")
 
   project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  tasks   Task[]
+  folders TaskFolder[]
+
+  @@index([projectId])
+  @@map("project_revisions")
+}
+
+/// Cartella organizzativa dei task (gerarchia padre/figlio dentro una revisione): non ha ore proprie, i totali
+/// (pianificate, assegnate, consuntivate) sono calcolati sui task discendenti e non entrano nelle somme del progetto.
+model TaskFolder {
+  id         Int      @id @default(autoincrement())
+  projectId  Int      @map("project_id")
+  revisionId Int?     @map("revision_id")
+  parentId   Int?     @map("parent_id")
+  name       String
+  sortOrder  Int      @default(0) @map("sort_order")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  project  Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  revision ProjectRevision? @relation(fields: [revisionId], references: [id], onDelete: SetNull)
+  parent   TaskFolder?      @relation("TaskFolderTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children TaskFolder[]     @relation("TaskFolderTree")
 
   tasks Task[]
 
   @@index([projectId])
-  @@map("project_revisions")
+  @@index([revisionId])
+  @@index([parentId])
+  @@map("task_folders")
 }
 
 model Milestone {
@@ -500,6 +529,7 @@ model Task {
   id                Int          @id @default(autoincrement())
   projectId         Int          @map("project_id")
   revisionId        Int?         @map("revision_id")
+  folderId          Int?         @map("folder_id")
   taskOwnerId       Int?         @map("task_owner_id")
   name              String
   description       String?
@@ -532,6 +562,7 @@ model Task {
 
   project              Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
   revision             ProjectRevision? @relation(fields: [revisionId], references: [id], onDelete: SetNull)
+  folder               TaskFolder?      @relation(fields: [folderId], references: [id], onDelete: SetNull)
   taskOwner            User?            @relation(fields: [taskOwnerId], references: [id], onDelete: SetNull)
   address              ClientAddress?   @relation(fields: [addressId], references: [id], onDelete: SetNull)
   plant                Plant?           @relation(fields: [plantId], references: [id], onDelete: SetNull)
@@ -551,6 +582,7 @@ model Task {
 
   @@index([projectId])
   @@index([revisionId])
+  @@index([folderId])
   @@index([taskOwnerId])
   @@index([addressId])
   @@index([plantId])

@@ -152,12 +152,12 @@ export function ColorDot({ color, label }: { color: string | null | undefined; l
 }
 
 /** Banner per progetti chiusi: i contenuti sono in sola lettura. */
-export function ClosedBanner({ action }: { action?: ReactNode }) {
+export function ClosedBanner({ action, message }: { action?: ReactNode; message?: string }) {
   const { t } = useI18n();
   return (
     <div className="banner banner-closed" role="status">
       <Icon name="lock" />
-      <span>{t('project.closedBanner')}</span>
+      <span>{message ?? t('project.closedBanner')}</span>
       {action}
     </div>
   );

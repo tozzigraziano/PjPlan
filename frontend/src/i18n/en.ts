@@ -3,6 +3,7 @@ import { guideEn } from './guide.en';
 import { batch2En } from './batch2.en';
 import { batch3En } from './batch3.en';
 import { batch4En } from './batch4.en';
+import { batch5En } from './batch5.en';
 import { viewsEn } from './views.en';
 
 // Dizionario inglese: deve contenere tutte le chiavi del dizionario italiano (verificato dal compilatore).
@@ -827,5 +828,6 @@ export const en: Record<keyof typeof it, string> = {
   ...batch2En,
   ...batch3En,
   ...batch4En,
+  ...batch5En,
   ...guideEn,
 };

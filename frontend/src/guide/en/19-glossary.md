@@ -27,7 +27,8 @@
 - **Closed project**: read-only project.
 - **Project manager**: role that manages projects, tasks and slots; also the manager of a project.
 - **Task owner**: user who supervises a task's progress and changes and receives some notifications.
-- **Revision**: grouping of a project's tasks.
+- **Revision**: grouping of a project's tasks, open or closed; the project status derives from the revisions.
+- **Folder**: hierarchical grouping of tasks inside a revision; it has no hours of its own and shows the total of the tasks it contains.
 - **Resource**: person (or equipment) to whom work is assigned; different from the user, to whom it can be linked.
 - **Site**: work location (company or client), used for local holidays and on the map; it is not chosen in the task form.
 - **Overload**: day on which the sum of the allocated hours exceeds the resource's capacity (declared overtime included); a mere overlap of slots is not one.

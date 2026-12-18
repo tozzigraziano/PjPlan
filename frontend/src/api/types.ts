@@ -255,6 +255,43 @@ export interface Revision {
   code: string;
   title: string | null;
   notes: string | null;
+  /** Il progetto è aperto se almeno una revisione è aperta, chiuso se tutte sono chiuse. */
+  status: ProjectStatus;
+}
+
+/** Totali di una cartella: somma dei task discendenti (nessuna ora propria). */
+export interface FolderTotals {
+  planned_hours: number;
+  allocated_hours: number;
+  unallocated_hours: number;
+  logged_hours: number;
+  remaining_hours: number;
+  completion_pct: number;
+  over_planned: boolean;
+  excess_hours: number;
+  task_count: number;
+}
+
+export interface TaskFolder extends FolderTotals {
+  id: number;
+  project_id: number;
+  revision_id: number | null;
+  parent_id: number | null;
+  name: string;
+  sort_order: number;
+}
+
+/** Contatori delle tab del progetto (GET /projects/:id/counts): null senza permesso di lettura della sezione. */
+export interface ProjectCounts {
+  open_tasks: number | null;
+  tasks: number | null;
+  interventions: number | null;
+  active_issues: number | null;
+  attachments: number | null;
+  meetings: number | null;
+  offers: number | null;
+  updates: number | null;
+  comments: number | null;
 }
 
 export interface Milestone {
@@ -276,6 +313,7 @@ export interface Task {
   id: number;
   project_id: number;
   revision_id: number | null;
+  folder_id: number | null;
   task_owner_id: number | null;
   name: string;
   description: string | null;

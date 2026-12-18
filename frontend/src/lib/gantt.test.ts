@@ -66,9 +66,9 @@ describe('ganttRange and positions', () => {
 
 describe('buildGanttRows', () => {
   const revisions: Revision[] = [
-    { id: 2, project_id: 1, code: 'B', title: null, notes: null },
-    { id: 1, project_id: 1, code: 'A', title: null, notes: null },
-    { id: 3, project_id: 1, code: 'C', title: null, notes: null },
+    { id: 2, project_id: 1, code: 'B', title: null, notes: null, status: 'open' },
+    { id: 1, project_id: 1, code: 'A', title: null, notes: null, status: 'open' },
+    { id: 3, project_id: 1, code: 'C', title: null, notes: null, status: 'open' },
   ];
   const tasks = [
     task({ id: 10, revision_id: 2, start_date: '2027-03-01', due_date: '2027-03-05', sort_order: 1 }),

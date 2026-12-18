@@ -1,7 +1,8 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { Fragment, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { projectsApi, tasksApi, templatesApi, utilsApi } from '../../api/endpoints';
-import type { Milestone, Project, Revision, Task, TemplateMilestone, TemplateTask } from '../../api/types';
+import { foldersApi, projectsApi, tasksApi, templatesApi, utilsApi } from '../../api/endpoints';
+import { onApiMutation } from '../../api/http';
+import type { Milestone, Project, ProjectStatus, Revision, Task, TaskFolder, TemplateMilestone, TemplateTask } from '../../api/types';
 import { confirmDialog, promptDialog } from '../../lib/confirm';
 import { Icon } from '../../components/Icon';
 import { Markdown } from '../../components/Markdown';
@@ -25,14 +26,18 @@ import { diffDays, formatDate, formatHours, todayISO } from '../../lib/dates';
 import { isApiError, notifyError } from '../../lib/errors';
 import { userLabel } from '../../lib/format';
 import { SECTION } from '../../lib/permissions';
-import { resolveProjectTab, visibleProjectTabs } from '../../lib/projectTabs';
+import { resolveProjectTab, tabCount, visibleProjectTabs, type TabWithCount } from '../../lib/projectTabs';
 import { deadlineStatus } from '../../lib/progress';
+import { pasteRequest } from '../../lib/taskClipboard';
+import { buildRevisionTree, type FolderNode } from '../../lib/taskFolders';
 import { conflictNames, hasLinks, linkSummary, recalcOutcome, type LinkSummary } from '../../lib/taskLinks';
 import { mapLimit, useAsync } from '../../lib/useAsync';
 import { useAuthStore, useCan } from '../../stores/auth';
 import { useLookup } from '../../stores/lookups';
+import { useTaskClipboard } from '../../stores/taskClipboard';
 import { toast } from '../../stores/toast';
 import { CopyProjectDialog } from './CopyProjectDialog';
+import { FolderDialog } from './FolderDialog';
 import { ProjectDialog } from './ProjectDialog';
 import { ProjectResourcesPanel } from './ProjectResourcesPanel';
 import { AttachmentsPanel } from './tabs/AttachmentsTab';
@@ -51,12 +56,13 @@ function RevisionDialog({ projectId, revision, onClose, onSaved }: { projectId: 
   const [code, setCode] = useState(revision?.code ?? '');
   const [title, setTitle] = useState(revision?.title ?? '');
   const [notes, setNotes] = useState(revision?.notes ?? '');
+  const [status, setStatus] = useState<ProjectStatus>(revision?.status ?? 'open');
   const [busy, setBusy] = useState(false);
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setBusy(true);
     try {
-      const body = { code, title: title.trim() || null, notes: notes.trim() || null };
+      const body = { code, title: title.trim() || null, notes: notes.trim() || null, status };
       const saved = revision ? await projectsApi.updateRevision(projectId, revision.id, body) : await projectsApi.createRevision(projectId, body);
       toast.success(t('common.saved'));
       onSaved(saved);
@@ -77,6 +83,12 @@ function RevisionDialog({ projectId, revision, onClose, onSaved }: { projectId: 
         </Field>
         <Field label={t('common.notes')}>
           <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} />
+        </Field>
+        <Field label={t('revisions.status')} hint={t('revisions.statusHint')}>
+          <select value={status} onChange={(e) => setStatus(e.target.value as ProjectStatus)} name="revision-status">
+            <option value="open">{t('revisionStatus.open')}</option>
+            <option value="closed">{t('revisionStatus.closed')}</option>
+          </select>
         </Field>
         <div className="form-actions">
           <button type="button" className="btn" onClick={onClose} disabled={busy}>
@@ -171,20 +183,26 @@ interface TaskRowProps {
   links: LinkSummary;
   first: boolean;
   last: boolean;
+  /** Livello di annidamento nelle cartelle (0 = radice della revisione). */
+  depth?: number;
   onMove: (direction: -1 | 1) => void;
   onEdit: () => void;
   onCopy: () => void;
   onDelete: () => void;
 }
 
-function TaskRow({ task, projectId, editable, owner, links, first, last, onMove, onEdit, onCopy, onDelete }: TaskRowProps) {
+function TaskRow({ task, projectId, editable, owner, links, first, last, depth = 0, onMove, onEdit, onCopy, onDelete }: TaskRowProps) {
   const { t, lang } = useI18n();
   const canUpdate = useCan(SECTION.tasks, 'update') && editable;
   const canCreate = useCan(SECTION.tasks, 'create') && editable;
   const canDelete = useCan(SECTION.tasks, 'delete') && editable;
   const names = (tasks: Task[]) => tasks.map((item) => item.name).join(', ');
   return (
-    <li className="task-row" data-testid={`task-row-${task.id}`}>
+    <li
+      className={depth > 0 ? 'task-row in-folder' : 'task-row'}
+      data-testid={`task-row-${task.id}`}
+      style={depth > 0 ? { marginLeft: `${depth * 1.25}rem` } : undefined}
+    >
       <div className="task-row-main">
         <Link to={`/projects/${projectId}/tasks/${task.id}`} className="strong-link task-name">
           {task.name}
@@ -245,9 +263,95 @@ function TaskRow({ task, projectId, editable, owner, links, first, last, onMove,
   );
 }
 
+interface FolderRowProps {
+  node: FolderNode;
+  editable: boolean;
+  collapsed: boolean;
+  first: boolean;
+  last: boolean;
+  pasteLabel: string | null;
+  onToggle: () => void;
+  onMove: (direction: -1 | 1) => void;
+  onAddTask: () => void;
+  onAddFolder: () => void;
+  onPaste: () => void;
+  onEdit: () => void;
+  onDelete: () => void;
+}
+
+/** Riga di una cartella: nome, conteggio task e barre con il monte ore totale dei task contenuti (anche sottocartelle). */
+function FolderRow({ node, editable, collapsed, first, last, pasteLabel, onToggle, onMove, onAddTask, onAddFolder, onPaste, onEdit, onDelete }: FolderRowProps) {
+  const { t } = useI18n();
+  const canUpdate = useCan(SECTION.tasks, 'update') && editable;
+  const canCreate = useCan(SECTION.tasks, 'create') && editable;
+  const canDelete = useCan(SECTION.tasks, 'delete') && editable;
+  const { folder } = node;
+  return (
+    <li className="folder-row" data-testid={`folder-row-${folder.id}`} style={node.depth > 0 ? { marginLeft: `${node.depth * 1.25}rem` } : undefined}>
+      <div className="folder-row-main">
+        <button
+          type="button"
+          className="folder-toggle"
+          aria-expanded={!collapsed}
+          aria-label={t(collapsed ? 'folders.expand' : 'folders.collapse', { name: folder.name })}
+          onClick={onToggle}
+        >
+          <Icon name={collapsed ? 'chevron-right' : 'chevron-down'} />
+        </button>
+        <Icon name="folder" size={16} />
+        <span className="folder-name">{folder.name}</span>
+        <span className="text-muted text-small" title={t('folders.totalsHint')}>
+          {t('folders.tasksCount', { count: folder.task_count })}
+        </span>
+      </div>
+      <div className="task-row-bars" data-testid={`folder-totals-${folder.id}`} title={t('folders.totalsHint')}>
+        <TaskBars task={folder} compact />
+      </div>
+      <div className="row-actions">
+        {canUpdate && (
+          <>
+            <button type="button" className="btn btn-sm" disabled={first} onClick={() => onMove(-1)} aria-label={t('common.moveUp', { name: folder.name })}>
+              <Icon name="chevron-up" />
+            </button>
+            <button type="button" className="btn btn-sm" disabled={last} onClick={() => onMove(1)} aria-label={t('common.moveDown', { name: folder.name })}>
+              <Icon name="chevron-down" />
+            </button>
+          </>
+        )}
+        {canCreate && (
+          <>
+            <button type="button" className="btn btn-sm btn-ghost" onClick={onAddTask} aria-label={`${t('tasks.newInFolder')} – ${folder.name}`} title={t('tasks.new')}>
+              <Icon name="plus" /> {t('tasks.newInFolder')}
+            </button>
+            <button type="button" className="btn btn-sm btn-ghost" onClick={onAddFolder} aria-label={`${t('folders.newIn')} – ${folder.name}`} title={t('folders.new')}>
+              <Icon name="folder" /> {t('folders.newIn')}
+            </button>
+            {pasteLabel && (
+              <button type="button" className="btn btn-sm btn-ghost" onClick={onPaste} aria-label={`${t('tasks.paste')} – ${folder.name}`} title={pasteLabel} data-testid={`paste-folder-${folder.id}`}>
+                <Icon name="clipboard-check" /> {t('tasks.paste')}
+              </button>
+            )}
+          </>
+        )}
+        {canUpdate && (
+          <button type="button" className="btn btn-sm" onClick={onEdit} aria-label={`${t('common.edit')} ${folder.name}`}>
+            <Icon name="edit" />
+          </button>
+        )}
+        {canDelete && (
+          <button type="button" className="btn btn-sm btn-danger-ghost" onClick={onDelete} aria-label={`${t('common.delete')} ${folder.name}`}>
+            <Icon name="trash" />
+          </button>
+        )}
+      </div>
+    </li>
+  );
+}
+
 interface ProjectData {
   project: Project;
   revisions: Revision[];
+  folders: TaskFolder[];
   milestones: Milestone[];
   tasks: Task[];
 }
@@ -264,14 +368,30 @@ export function ProjectDetailPage() {
   const canReadMilestones = useCan(SECTION.milestones);
   const canReadTasks = useCan(SECTION.tasks);
   const state = useAsync<ProjectData>(async () => {
-    const [project, revisions, milestones, tasks] = await Promise.all([
+    const [project, revisions, folders, milestones, tasks] = await Promise.all([
       projectsApi.get(projectId),
       canReadRevisions ? projectsApi.revisions(projectId) : Promise.resolve([]),
+      canReadTasks ? projectsApi.folders(projectId) : Promise.resolve([]),
       canReadMilestones ? projectsApi.milestones(projectId) : Promise.resolve([]),
       canReadTasks ? projectsApi.tasks(projectId) : Promise.resolve([]),
     ]);
-    return { project, revisions, milestones, tasks: tasks.sort(byOrder) };
+    return { project, revisions, folders, milestones, tasks: tasks.sort(byOrder) };
   }, [projectId, canReadRevisions, canReadMilestones, canReadTasks]);
+  // Contatori dei badge delle tab: si riallineano dopo ogni scrittura che può cambiarli
+  const counts = useAsync(() => projectsApi.counts(projectId), [projectId]);
+  const reloadCounts = counts.reload;
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const stop = onApiMutation((_method, url) => {
+      if (!/^\/(projects|tasks|folders|issues|offers|meetings|comments|attachments)\b/.test(url)) return;
+      clearTimeout(timer);
+      timer = setTimeout(() => void reloadCounts(), 300);
+    });
+    return () => {
+      stop();
+      clearTimeout(timer);
+    };
+  }, [reloadCounts]);
   // Un progetto chiuso nel frattempo (PROJECT_CLOSED): messaggio localizzato e ricarica in sola lettura
   const fail = (error: unknown) => {
     notifyError(error);
@@ -297,9 +417,13 @@ export function ProjectDetailPage() {
   const canDeleteMilestone = useCan(SECTION.milestones, 'delete');
   const [editingProject, setEditingProject] = useState(false);
   const [copyingProject, setCopyingProject] = useState(false);
-  const [taskDialog, setTaskDialog] = useState<{ task: Task | null; revisionId: number | null } | null>(null);
+  const [taskDialog, setTaskDialog] = useState<{ task: Task | null; revisionId: number | null; folderId: number | null } | null>(null);
   const [revisionDialog, setRevisionDialog] = useState<Revision | 'new' | null>(null);
   const [milestoneDialog, setMilestoneDialog] = useState<Milestone | 'new' | null>(null);
+  const [folderDialog, setFolderDialog] = useState<{ folder: TaskFolder | null; revisionId: number | null; parentId: number | null } | null>(null);
+  const [collapsed, setCollapsed] = useState<ReadonlySet<number>>(new Set());
+  const clip = useTaskClipboard((s) => s.clip);
+  const clearClipboard = useTaskClipboard((s) => s.clear);
 
   const data = state.data;
   const client = data?.project.client_id ? clients.find((c) => c.id === data.project.client_id) : undefined;
@@ -310,10 +434,11 @@ export function ProjectDetailPage() {
   );
 
   const patch = (update: Partial<ProjectData>) => state.setData((current) => (current ? { ...current, ...update } : current));
-  // Le ore del progetto sono calcolate dal backend: si ricaricano dopo le modifiche ai task
+  // Le ore del progetto (e i totali delle cartelle) sono calcolate dal backend: si ricaricano dopo le modifiche ai task
   const refreshProject = async () => {
     try {
-      patch({ project: await projectsApi.get(projectId) });
+      const [project, folders] = await Promise.all([projectsApi.get(projectId), canReadTasks ? projectsApi.folders(projectId) : Promise.resolve(undefined)]);
+      patch(folders ? { project, folders } : { project });
     } catch {
       // il dato resta quello precedente
     }
@@ -336,18 +461,20 @@ export function ProjectDetailPage() {
 
   const groups = useMemo(() => {
     if (!data) return [];
-    const result: { revision: Revision | null; tasks: Task[] }[] = data.revisions.map((revision) => ({
-      revision,
-      tasks: data.tasks.filter((task) => task.revision_id === revision.id),
-    }));
-    const loose = data.tasks.filter((task) => task.revision_id === null || !data.revisions.some((r) => r.id === task.revision_id));
-    if (loose.length > 0 || result.length === 0) result.push({ revision: null, tasks: loose });
+    const known = new Set(data.revisions.map((revision) => revision.id));
+    const make = (revision: Revision | null, tasks: Task[]) => ({ revision, tasks, tree: buildRevisionTree(data.folders, tasks, revision?.id ?? null) });
+    const result = data.revisions.map((revision) => make(revision, data.tasks.filter((task) => task.revision_id === revision.id)));
+    const loose = data.tasks.filter((task) => task.revision_id === null || !known.has(task.revision_id));
+    const looseFolders = data.folders.some((folder) => folder.revision_id === null || !known.has(folder.revision_id));
+    if (loose.length > 0 || looseFolders || result.length === 0) result.push(make(null, loose));
     return result;
   }, [data]);
 
   if (!data) return <AsyncContent state={state}>{() => null}</AsyncContent>;
   const { project } = data;
   const open = project.status === 'open';
+  // Con revisioni lo stato del progetto deriva da esse (si apre/chiude dalle revisioni)
+  const hasRevisions = data.revisions.length > 0;
 
   const setStatus = async (status: 'open' | 'closed') => {
     if (status === 'closed' && !(await confirmDialog({ title: t('projects.close'), message: t('projects.closeConfirm', { name: project.name }), confirmLabel: t('projects.close') })))
@@ -402,10 +529,76 @@ export function ProjectDetailPage() {
     }
   };
 
-  const copyTask = async (task: Task) => {
+  // «Copia task» mette il task in memoria: «Incolla task» lo duplica dove ci si trova (anche in un altro progetto)
+  const copyTask = (task: Task) => {
+    useTaskClipboard.getState().copy(task, project.name);
+    toast.success(t('tasks.copiedToClipboard', { name: task.name }));
+  };
+
+  const pasteTask = async (revisionId: number | null, folderId: number | null) => {
+    if (!clip) return;
+    const { id, body } = pasteRequest(clip, { projectId: project.id, revisionId, folderId }, t('tasks.copySuffix'));
     try {
-      upsertTask(await tasksApi.copy(task.id, `${task.name} (${t('tasks.copySuffix')})`));
-      toast.success(t('tasks.copied'));
+      upsertTask(await tasksApi.copy(id, body));
+      void refreshTasks();
+      toast.success(t('tasks.pasted'));
+    } catch (error) {
+      if (isApiError(error) && error.status === 404 && error.message.toLowerCase().includes('task')) {
+        clearClipboard();
+        toast.error(t('tasks.pasteGone'));
+      } else {
+        fail(error);
+      }
+    }
+  };
+
+  const moveFolder = async (siblings: FolderNode[], node: FolderNode, direction: -1 | 1) => {
+    const ordered = siblings.map((item) => item.folder);
+    const index = ordered.findIndex((folder) => folder.id === node.folder.id);
+    const target = index + direction;
+    if (target < 0 || target >= ordered.length) return;
+    [ordered[index], ordered[target]] = [ordered[target], ordered[index]];
+    try {
+      const changed = ordered.map((folder, position) => ({ folder, position })).filter(({ folder, position }) => folder.sort_order !== position);
+      const updated = await mapLimit(changed, 4, ({ folder, position }) => foldersApi.update(folder.id, { sort_order: position }));
+      const byId = new Map(updated.map((folder) => [folder.id, folder]));
+      patch({ folders: data.folders.map((folder) => byId.get(folder.id) ?? folder) });
+    } catch (error) {
+      fail(error);
+      void state.reload();
+    }
+  };
+
+  const deleteFolder = async (folder: TaskFolder) => {
+    if (!(await confirmDialog({ title: t('folders.delete'), message: t('folders.deleteConfirm', { name: folder.name }), danger: true, confirmLabel: t('common.delete') })))
+      return;
+    try {
+      await foldersApi.remove(folder.id);
+      toast.success(t('common.deleted'));
+      await state.reload();
+    } catch (error) {
+      fail(error);
+    }
+  };
+
+  const toggleFolder = (id: number) =>
+    setCollapsed((current) => {
+      const next = new Set(current);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+
+  const changeRevisionStatus = async (revision: Revision, status: ProjectStatus) => {
+    if (status === 'closed') {
+      const last = data.revisions.filter((item) => item.status === 'open').length === 1;
+      const message = last ? t('revisions.closeLastConfirm', { code: revision.code, name: project.name }) : t('revisions.closeConfirm', { code: revision.code });
+      if (!(await confirmDialog({ title: t('revisions.close'), message, confirmLabel: t('revisions.close') }))) return;
+    }
+    try {
+      const saved = await projectsApi.updateRevision(project.id, revision.id, { status });
+      patch({ revisions: data.revisions.map((item) => (item.id === saved.id ? saved : item)) });
+      await refreshProject();
+      toast.success(status === 'closed' ? t('revisions.closedDone') : t('revisions.reopenedDone'));
     } catch (error) {
       fail(error);
     }
@@ -447,8 +640,10 @@ export function ProjectDetailPage() {
       await projectsApi.removeRevision(project.id, revision.id);
       patch({
         revisions: data.revisions.filter((item) => item.id !== revision.id),
+        folders: data.folders.map((folder) => (folder.revision_id === revision.id ? { ...folder, revision_id: null } : folder)),
         tasks: data.tasks.map((task) => (task.revision_id === revision.id ? { ...task, revision_id: null } : task)),
       });
+      void refreshProject();
       toast.success(t('common.deleted'));
     } catch (error) {
       fail(error);
@@ -467,6 +662,64 @@ export function ProjectDetailPage() {
       fail(error);
     }
   };
+
+  const pasteLabel = clip ? t('tasks.pasteHint', { name: clip.name, project: clip.project_name }) : null;
+
+  // Task di un livello (radice della revisione o dentro una cartella), con la loro indentazione
+  const renderTasks = (tasks: Task[], depth: number) =>
+    tasks.map((task, index) => (
+      <TaskRow
+        key={task.id}
+        task={task}
+        projectId={project.id}
+        editable={open}
+        owner={userLabel(task.task_owner_id, users, me)}
+        links={linkSummary(task, tasksById)}
+        first={index === 0}
+        last={index === tasks.length - 1}
+        depth={depth}
+        onMove={(direction) => void moveTask(tasks, task, direction)}
+        onEdit={() => setTaskDialog({ task, revisionId: task.revision_id, folderId: task.folder_id })}
+        onCopy={() => copyTask(task)}
+        onDelete={() => void deleteTask(task)}
+      />
+    ));
+
+  // Cartelle di un livello: riga con i totali, poi (se aperta) sottocartelle e task contenuti
+  const renderFolders = (nodes: FolderNode[], revisionId: number | null) =>
+    nodes.map((node, index) => {
+      const isCollapsed = collapsed.has(node.folder.id);
+      return (
+        <Fragment key={`folder-${node.folder.id}`}>
+          <FolderRow
+            node={node}
+            editable={open}
+            collapsed={isCollapsed}
+            first={index === 0}
+            last={index === nodes.length - 1}
+            pasteLabel={pasteLabel}
+            onToggle={() => toggleFolder(node.folder.id)}
+            onMove={(direction) => void moveFolder(nodes, node, direction)}
+            onAddTask={() => setTaskDialog({ task: null, revisionId, folderId: node.folder.id })}
+            onAddFolder={() => setFolderDialog({ folder: null, revisionId, parentId: node.folder.id })}
+            onPaste={() => void pasteTask(revisionId, node.folder.id)}
+            onEdit={() => setFolderDialog({ folder: node.folder, revisionId, parentId: node.folder.parent_id })}
+            onDelete={() => void deleteFolder(node.folder)}
+          />
+          {!isCollapsed && (
+            <>
+              {renderFolders(node.folders, revisionId)}
+              {renderTasks(node.tasks, node.depth + 1)}
+              {node.folders.length === 0 && node.tasks.length === 0 && (
+                <li className="text-muted text-small" style={{ marginLeft: `${(node.depth + 1) * 1.25}rem`, padding: '0.4rem 0' }}>
+                  {t('folders.empty')}
+                </li>
+              )}
+            </>
+          )}
+        </Fragment>
+      );
+    });
 
   return (
     <section>
@@ -500,7 +753,7 @@ export function ProjectDetailPage() {
                 <Icon name="copy" /> {t('templates.saveFromProject')}
               </button>
             )}
-            {open && canUpdateProject && (
+            {open && canUpdateProject && !hasRevisions && (
               <button type="button" className="btn" onClick={() => void setStatus('closed')}>
                 <Icon name="lock" /> {t('projects.close')}
               </button>
@@ -515,8 +768,10 @@ export function ProjectDetailPage() {
       />
       {!open && (
         <ClosedBanner
+          message={hasRevisions ? t('project.closedByRevisions') : undefined}
           action={
-            canUpdateProject && (
+            canUpdateProject &&
+            !hasRevisions && (
               <button type="button" className="btn btn-sm" onClick={() => void setStatus('open')}>
                 {t('projects.reopen')}
               </button>
@@ -556,21 +811,34 @@ export function ProjectDetailPage() {
         </div>
       </div>
       <div className="tabs" role="tablist" aria-label={t('projectTabs.label')}>
-        {tabs.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            role="tab"
-            id={`project-tab-${item.id}`}
-            aria-selected={tab === item.id}
-            aria-controls="project-tab-panel"
-            className={tab === item.id ? 'tab active' : 'tab'}
-            data-testid={`project-tab-${item.id}`}
-            onClick={() => navigate(item.id === 'overview' ? `/projects/${project.id}` : `/projects/${project.id}/${item.id}`, { replace: true })}
-          >
-            {t(item.labelKey)}
-          </button>
-        ))}
+        {tabs.map((item) => {
+          const count = tabCount(item.id, counts.data);
+          return (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              id={`project-tab-${item.id}`}
+              aria-selected={tab === item.id}
+              aria-controls="project-tab-panel"
+              className={tab === item.id ? 'tab active' : 'tab'}
+              data-testid={`project-tab-${item.id}`}
+              onClick={() => navigate(item.id === 'overview' ? `/projects/${project.id}` : `/projects/${project.id}/${item.id}`, { replace: true })}
+            >
+              {t(item.labelKey)}
+              {count !== null && (
+                <span
+                  className={count === 0 ? 'tab-count tab-count-neutral is-zero' : 'tab-count tab-count-neutral'}
+                  data-testid={`project-tab-count-${item.id}`}
+                  title={t(`projectTabs.count.${item.id as TabWithCount}`, { count })}
+                  aria-label={t(`projectTabs.count.${item.id as TabWithCount}`, { count })}
+                >
+                  {count}
+                </span>
+              )}
+            </button>
+          );
+        })}
       </div>
       <div id="project-tab-panel" role="tabpanel" aria-labelledby={`project-tab-${tab}`}>
         {tab === 'interventions' && <InterventionsTab project={project} open={open} onFail={fail} />}
@@ -597,58 +865,77 @@ export function ProjectDetailPage() {
           <div className="panel-header">
             <h2>{t('tasks.title')}</h2>
             <div className="row-actions">
+              {clip && (
+                <span className="text-muted text-small task-clipboard-note" data-testid="task-clipboard">
+                  <Icon name="clipboard-check" size={14} /> {clip.name}
+                  <button type="button" className="btn btn-sm btn-ghost" onClick={clearClipboard} aria-label={t('tasks.clipboardClear')} title={t('tasks.clipboardClear')}>
+                    <Icon name="x" size={14} />
+                  </button>
+                </span>
+              )}
               {open && canUpdateTask && data.tasks.some(hasLinks) && (
                 <button type="button" className="btn btn-sm" onClick={() => void recalculateDates()} title={t('tasks.recalcDatesHint')}>
                   <Icon name="refresh" /> {t('tasks.recalcDates')}
                 </button>
               )}
               {open && canCreateTask && (
-                <button type="button" className="btn btn-primary btn-sm" onClick={() => setTaskDialog({ task: null, revisionId: null })}>
+                <button type="button" className="btn btn-sm" onClick={() => setFolderDialog({ folder: null, revisionId: null, parentId: null })} data-testid="folder-new">
+                  <Icon name="folder" /> {t('folders.new')}
+                </button>
+              )}
+              {open && canCreateTask && pasteLabel && (
+                <button type="button" className="btn btn-sm" onClick={() => void pasteTask(null, null)} title={pasteLabel} data-testid="task-paste">
+                  <Icon name="clipboard-check" /> {t('tasks.paste')}
+                </button>
+              )}
+              {open && canCreateTask && (
+                <button type="button" className="btn btn-primary btn-sm" onClick={() => setTaskDialog({ task: null, revisionId: null, folderId: null })}>
                   <Icon name="plus" /> {t('tasks.new')}
                 </button>
               )}
             </div>
           </div>
-          {data.tasks.length === 0 && <EmptyState>{t('tasks.empty')}</EmptyState>}
+          {data.tasks.length === 0 && data.folders.length === 0 && <EmptyState>{t('tasks.empty')}</EmptyState>}
           {groups
-            .filter((group) => group.tasks.length > 0 || group.revision !== null)
+            .filter((group) => group.tasks.length > 0 || group.tree.folders.length > 0 || group.revision !== null)
             .map((group) => (
               <div className="task-group" key={group.revision?.id ?? 'none'}>
                 <h3 className="task-group-title">
                   {group.revision ? (
                     <>
                       <span className="badge badge-neutral">{group.revision.code}</span> {group.revision.title}
+                      {group.revision.status === 'closed' && (
+                        <span className="badge badge-project-closed">
+                          <Icon name="lock" size={12} /> {t('revisionStatus.closed')}
+                        </span>
+                      )}
                     </>
                   ) : (
                     t('tasks.noRevision')
                   )}
                   <span className="text-muted text-small"> · {t('tasks.count', { count: group.tasks.length })}</span>
                   {group.revision && open && canCreateTask && (
-                    <button type="button" className="btn btn-sm btn-ghost" onClick={() => setTaskDialog({ task: null, revisionId: group.revision!.id })}>
+                    <button type="button" className="btn btn-sm btn-ghost" onClick={() => setTaskDialog({ task: null, revisionId: group.revision!.id, folderId: null })}>
                       <Icon name="plus" /> {t('tasks.newInRevision')}
                     </button>
                   )}
+                  {group.revision && open && canCreateTask && (
+                    <button type="button" className="btn btn-sm btn-ghost" onClick={() => setFolderDialog({ folder: null, revisionId: group.revision!.id, parentId: null })}>
+                      <Icon name="folder" /> {t('folders.new')}
+                    </button>
+                  )}
+                  {group.revision && open && canCreateTask && pasteLabel && (
+                    <button type="button" className="btn btn-sm btn-ghost" onClick={() => void pasteTask(group.revision!.id, null)} title={pasteLabel} data-testid={`paste-revision-${group.revision.id}`}>
+                      <Icon name="clipboard-check" /> {t('tasks.paste')}
+                    </button>
+                  )}
                 </h3>
-                {group.tasks.length === 0 ? (
+                {group.tasks.length === 0 && group.tree.folders.length === 0 ? (
                   <p className="text-muted text-small">{t('tasks.emptyRevision')}</p>
                 ) : (
                   <ul className="task-list">
-                    {group.tasks.map((task, index) => (
-                      <TaskRow
-                        key={task.id}
-                        task={task}
-                        projectId={project.id}
-                        editable={open}
-                        owner={userLabel(task.task_owner_id, users, me)}
-                        links={linkSummary(task, tasksById)}
-                        first={index === 0}
-                        last={index === group.tasks.length - 1}
-                        onMove={(direction) => void moveTask(group.tasks, task, direction)}
-                        onEdit={() => setTaskDialog({ task, revisionId: task.revision_id })}
-                        onCopy={() => void copyTask(task)}
-                        onDelete={() => void deleteTask(task)}
-                      />
-                    ))}
+                    {renderFolders(group.tree.folders, group.revision?.id ?? null)}
+                    {renderTasks(group.tree.tasks, 0)}
                   </ul>
                 )}
               </div>
@@ -674,12 +961,25 @@ export function ProjectDetailPage() {
             ) : (
               <ul className="simple-list">
                 {data.revisions.map((revision) => (
-                  <li key={revision.id}>
+                  <li key={revision.id} data-testid={`revision-${revision.id}`}>
                     <div>
-                      <strong>{revision.code}</strong> {revision.title}
+                      <strong>{revision.code}</strong> {revision.title}{' '}
+                      <span className={revision.status === 'open' ? 'badge badge-project-open' : 'badge badge-project-closed'} data-testid={`revision-status-${revision.id}`}>
+                        {revision.status === 'closed' && <Icon name="lock" size={12} />} {t(`revisionStatus.${revision.status}`)}
+                      </span>
                       {revision.notes && <p className="text-muted text-small">{revision.notes}</p>}
                     </div>
                     <div className="row-actions">
+                      {canUpdateRevision && (revision.status === 'closed' || open) && (
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          onClick={() => void changeRevisionStatus(revision, revision.status === 'open' ? 'closed' : 'open')}
+                          data-testid={`revision-toggle-${revision.id}`}
+                        >
+                          <Icon name={revision.status === 'open' ? 'lock' : 'refresh'} /> {revision.status === 'open' ? t('revisions.close') : t('revisions.reopen')}
+                        </button>
+                      )}
                       {open && canUpdateRevision && (
                         <button type="button" className="btn btn-sm" onClick={() => setRevisionDialog(revision)} aria-label={`${t('common.edit')} ${revision.code}`}>
                           <Icon name="edit" />
@@ -745,6 +1045,7 @@ export function ProjectDetailPage() {
       {editingProject && (
         <ProjectDialog
           project={project}
+          statusFromRevisions={hasRevisions}
           onClose={() => setEditingProject(false)}
           onSaved={(saved) => {
             patch({ project: saved });
@@ -767,14 +1068,31 @@ export function ProjectDetailPage() {
           project={project}
           task={taskDialog.task}
           revisions={data.revisions}
+          folders={data.folders}
           milestones={data.milestones}
           tasks={data.tasks}
           defaultRevisionId={taskDialog.revisionId}
+          defaultFolderId={taskDialog.folderId}
           onClose={() => setTaskDialog(null)}
           onSaved={(task) => {
             upsertTask(task);
             void refreshTasks();
             setTaskDialog(null);
+          }}
+        />
+      )}
+      {folderDialog && (
+        <FolderDialog
+          projectId={project.id}
+          folder={folderDialog.folder}
+          folders={data.folders}
+          revisions={data.revisions}
+          defaultRevisionId={folderDialog.revisionId}
+          defaultParentId={folderDialog.parentId}
+          onClose={() => setFolderDialog(null)}
+          onSaved={() => {
+            setFolderDialog(null);
+            void state.reload();
           }}
         />
       )}
@@ -789,6 +1107,7 @@ export function ProjectDetailPage() {
                 ? data.revisions.map((item) => (item.id === revision.id ? revision : item))
                 : [...data.revisions, revision],
             });
+            void refreshProject();
             setRevisionDialog(null);
           }}
         />

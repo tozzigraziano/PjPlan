@@ -355,6 +355,11 @@ export function ClientDetailPage() {
                             <Icon name="folder" /> {project.code ? `${project.code} · ` : ''}
                             {project.name}
                           </Link>
+                          {project.client_code && (
+                            <span className="badge badge-neutral" data-testid={`client-project-client-code-${project.id}`} title={t('projects.clientCode')}>
+                              {t('projects.clientCode')}: {project.client_code}
+                            </span>
+                          )}
                           <span className="text-muted text-small">
                             {t('projects.plannedHoursShort', { hours: formatHours(project.planned_hours, lang) })}
                           </span>

@@ -6,13 +6,13 @@ Every task starts with a planned hour budget («Planned hours») and accumulates
 
 **Do not create copies or child tasks just to split the work.** To distribute the work over time you use *allocation slots* ([Slot planning](#slot-planning)); to handle an interruption you shorten or move the slots ([Interruptions](#interruptions)).
 
-The «Copy task» button exists for a different purpose: it creates a new **independent** task with the same definition data (name with a "copy" suffix, description, planned hours, dates, place, exceptions, notes), open, with zero logged hours and without slots or comments. Use it for similar jobs, not to split a task.
+The «Copy task» button does **not duplicate right away**: it puts the task **in memory**. Then, in a project overview, «Paste task» (next to the task creation buttons) creates the copy where you are, even in **another project** ([Copying and pasting a task](#tasks-hours-copy-paste)). The copy is a new **independent** task with the same definition data (name, description, planned hours, dates, place, exceptions, notes), open, with zero logged hours and without slots or comments. Use it for similar jobs, not to split a task.
 
 ## Task fields {#fields}
 
 The task form («New task» or «Edit task») collects:
 
-- **Name** (required), «Revision», «Status» and «Task owner» (who supervises progress and changes; recipient of some notifications).
+- **Name** (required), «Revision», «Folder» (shown if the project has folders; it lists those of the chosen revision), «Status» and «Task owner» (who supervises progress and changes; recipient of some notifications).
 - **«Planned hours»**: the hour budget (fractions of an hour too, in steps of 0.25).
 - **Optional dates:** «Start date» and «Due date». A task may have neither, for flexible planning.
 - **«Time slot»:** start and end of the expected daily time range (informational, for detailed planning).
@@ -21,6 +21,29 @@ The task form («New task» or «Edit task») collects:
 - **«Linked milestone»:** a link recorded for reference; it does not affect dates.
 - **«Start linked to tasks»** and **«End linked to tasks»:** you can choose **more than one task** in each list (a checkbox per task, with search by name; the chosen tasks appear as labels above the list). Only tasks of the same project are allowed, never the task itself, and without cycles (A after B and B after A). See [Task links and date recalculation](#tasks-hours-links).
 - **«Annotation»:** a short plain-text note, collected in the «Annotations» view ([Annotations](#advanced-views-annotations)). Description and notes support Markdown.
+
+## Task folders {#folders}
+
+For projects with many tasks you can organise them in **hierarchical folders** (parent folders and subfolders), for example "Assembly" › "Group" › "Carpentry" with the work tasks at the bottom. Folders are **organisational groupings**, not tasks: they have no hours of their own and are not meant to split work, so the formulas of the hours model do not change.
+
+- **Where they live.** Folders belong to a revision (or to «No revision») and appear in the task list of the project overview, before the tasks of the root. The arrow to the left of the name collapses or expands them.
+- **Creating.** «New folder» (above the tasks, or next to a revision title) creates a folder in the root; «Subfolder» on a folder row creates one inside it; the «Task» button on the folder row creates a task already placed there. In the task form the «Folder» field lets you move it (it lists the folders of the chosen revision; when you change the revision the task goes back to the root of the new revision).
+- **Editing.** «Edit folder» changes name, «Revision» and «Parent folder» (the revision root is called «— Revision root —»); the up/down arrows reorder sibling folders. A subfolder always follows the revision of its parent; changing the revision of a folder also moves its subfolders and tasks. A folder cannot be moved into itself or into one of its subfolders and there are at most 10 levels.
+- **Deleting.** «Delete folder» **does not delete the tasks**: the subfolders and tasks it contains move up to the parent level.
+- **The folder hour budget.** A folder row shows the task count and the three bars with the **total of the contained tasks, subfolders included**: planned, allocated (sum of the slots) and logged hours, with any excess highlighted. It is a computed sum: each task sits in a single folder, so hours are never counted twice and the project «Planned hours» stay the sum of the tasks.
+- **In the task detail** the full path ("Assembly / Group / Carpentry") appears under «Folder» and in the breadcrumb at the top.
+- **Permissions and closed projects.** Folders use the task permissions (read, create, update, delete) and, like tasks, cannot be changed in closed projects. Folders are included in the project copy and in the JSON export/import.
+
+## Copying and pasting a task {#copy-paste}
+
+«Copy task» (on the task row and in the task detail) **puts the task in memory** without duplicating it; the name of the copied task appears next to the creation buttons of the task panel, with an X to clear the memory. The memory lasts as long as the browser tab (it survives a reload and is cleared when the user changes).
+
+**«Paste task»** appears, while a task is in memory, next to «New task», on the row of every revision and on that of every folder: the copy is created **at that point** (the revision and folder you are in), even in a **different project** from the source. In the same project the name gets the "(copy)" suffix; in another project the name stays unchanged.
+
+- The copy is a new independent task: «Open» status, **logged hours at zero**, no slots, comments or attachments; it keeps planned hours, dates, time slot, place, owner and exceptions.
+- **In the same project** the milestone, the address and the links between tasks are kept too (as before). **In another project** the milestone and the links are not carried over (they belong to the source project); the client address and plant are kept only if the two projects have the same client, while company sites always stay.
+- The destination project must be **open** (otherwise: «The project is closed: reopen it before making changes.») and you need the create permission on tasks; you can however copy **from** a closed project.
+- If the copied task has been deleted in the meantime «The copied task no longer exists: copy the task again.» appears and the memory is cleared.
 
 ## Task links and date recalculation {#links}
 

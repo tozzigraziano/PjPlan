@@ -408,8 +408,8 @@ Work is organised on four levels:
 
 - **Client**: the party you work for ([Clients](#registries-clients)).
 - **Project**: an engagement, with its own manager, dates and archives.
-- **Revision**: a grouping of tasks within the project (for example "Rev. A", "Rev. B"). It is optional.
-- **Task**: the unit of work with its hour budget ([Tasks and the hours model](#tasks-hours)).
+- **Revision**: a grouping of tasks within the project (for example "Rev. A", "Rev. B"). It is optional and can be open or closed ([Open and closed revisions](#projects-revisions)).
+- **Task**: the unit of work with its hour budget ([Tasks and the hours model](#tasks-hours)). Inside a revision tasks can be organised in nested **folders** ([Task folders](#tasks-hours-folders)).
 
 You navigate from the «Projects» list (on the left the client navigator, a status filter and the search field) or from the client page; the breadcrumb at the top lets you go up a level. By default the list shows «Open» projects; the status filter also lets you see «Closed» ones or «All».
 
@@ -419,7 +419,7 @@ You navigate from the «Projects» list (on the left the client navigator, a sta
 
 1. In «Projects» press «New project» (or do it from a client page).
 2. In «Start from» choose «Empty project» or a template ([Templates](#projects-templates)).
-3. Fill in name, «Code» (**our** project code, unique), «Client code» (the identification code assigned by the client, if any, optional), «Client» (optional), «Project manager» (the project manager who supervises the project), description, «General information» (supports Markdown) and notes. The status also appears when editing.
+3. Fill in name, «Code» (**our** project code, unique), «Client code» (the identification code assigned by the client, if any, optional), «Client» (optional), «Project manager» (the project manager who supervises the project), description, «General information» (supports Markdown) and notes. The status also appears when editing (read-only if the project has revisions: [Open and closed revisions](#projects-revisions)).
 4. Press «Create».
 
 The project's «Planned hours» are not entered: they are always the **sum of the planned hours of its tasks**. Start and end dates are not entered either: see [Project dates](#projects-dates).
@@ -430,7 +430,7 @@ The project's «Planned hours» are not entered: they are always the **sum of th
 
 The «Code» identifies the project in your organisation and **cannot be used by two projects**: the comparison ignores upper/lower case and spaces at the ends (bc-1 and  ABC-1  are the same code). If you try to save a code that is already in use the field shows «This code is already used by another project: choose a different one.» and the project is not saved. The check also applies to creating from a template, to copying a project and to the import. An empty code is allowed and can repeat.
 
-The «Client code» is a separate free field: it is not subject to the check and can repeat. It appears in the project list and page, in the reports (PDF, email, Markdown) and in the project list search.
+The «Client code» is a separate free field: it is not subject to the check and can repeat. It appears in the project list and page, in the list of projects on the client page (next to the project name), in the reports (PDF, email, Markdown) and in the project list search.
 
 If the data already contained projects with the same code (entered before this check existed), the list shows the «Duplicate code» label next to the name: change the code of one of them. Until you change the code you can still edit the other data of the project.
 
@@ -451,7 +451,7 @@ To quickly create a "twin" project use «Copy project» (from the project page o
 3. Tick «Also copy the assignments (slots)» only if you also want to bring the slots along (resource, dates, hours and overtime); it is off by default. The tick only appears with the permission to create slots.
 4. Press «Create copy»: the new project opens, **open**.
 
-What is copied: client, manager, description, general information and notes; revisions; milestones (same dates and status); tasks with planned hours, description, notes, dates, time slot, place, owner, settings and **links between tasks** (remapped onto the copied tasks). Tasks restart in the «Open» status with **logged hours at zero**. Time logs, comments, attachments, interventions, issues, offers, meetings and updates are **not** copied. The operation is all-or-nothing.
+What is copied: client, manager, description, general information and notes; revisions (which restart **open** in the copy) and task folders; milestones (same dates and status); tasks with planned hours, description, notes, dates, time slot, place, owner, settings, position in the folders and **links between tasks** (remapped onto the copied tasks). Tasks restart in the «Open» status with **logged hours at zero**. Time logs, comments, attachments, interventions, issues, offers, meetings and updates are **not** copied. The operation is all-or-nothing.
 
 <a id="projects-sorting"></a>
 
@@ -475,24 +475,40 @@ Templates let you reuse a work structure.
 
 The project page shows at the top client, project manager, «Planned hours», «Logged hours», «Remaining hours» and «Period» (calculated: [Project dates](#projects-dates)); if present, the «Client code» appears next to the name. Below, the tabs vary according to your permissions: «Overview», «Interventions», «Client issues», «Attachments», «Meeting minutes», «Offers», «Updates», «Comments» and «Report» ([Project archives and sub-modules](#project-modules)).
 
+On the tab bar there are **badges with a counter**, to see at a glance what the project contains without opening every tab: on the «Overview» the **open tasks** (not completed or cancelled), on «Interventions», «Attachments», «Meeting minutes», «Offers», «Updates» and «Comments» the number of items, on «Client issues» only the **active** issues (not closed). A zero counter is shown in grey; hovering the badge tells what it counts. The badges are refreshed after every change and appear only for the sections you have read permission on (with the «Own only» scope the meetings counted are those your resource attends); the «Report» has no counter.
+
 In the «Overview»:
 
-- **Tasks:** listed by revision (and «No revision») with owner, due date, completion, remaining hours and the three bars. From here you can create («New task»), edit, copy and delete a task and change its order with the up/down arrows.
+- **Tasks:** listed by revision (and «No revision») with owner, due date, completion, remaining hours and the three bars. From here you can create («New task»), edit, copy and delete a task and change its order with the up/down arrows. «Copy task» puts the task in memory and «Paste task» duplicates it where you are ([Copying and pasting a task](#tasks-hours-copy-paste)). Tasks can sit inside **folders** («New folder»), which show the total hours of the tasks they contain ([Task folders](#tasks-hours-folders)).
 - **Contributing resources:** the list of the resources that contributed to the project, i.e. with logged hours or with slots on its tasks. For each resource you see name, type and «Role», the «Logged hours» (sum of the time logs on the project's tasks), the «Allocated hours» (sum of the slots) and the tasks on which it has time logs or assignments, with a link to the task. A resource with only slots and no hours worked appears with 0 h logged. You need read permission on resources and on time logs or slots: without one of the two the related hours show "—"; with the «Own only» scope you only see your own resource.
-- **Revisions:** «New revision» (code, title, notes). When you delete a revision its tasks remain in the project as «No revision».
+- **Revisions:** «New revision» (code, title, notes and «Status»). Each revision is «Open» or «Closed» and is closed or reopened with its button ([Open and closed revisions](#projects-revisions)). When you delete a revision its tasks remain in the project as «No revision».
 - **Milestones:** «New milestone» with name, date, notes and the «Completed» tick. A task can be linked to a milestone.
 - «General information» is free Markdown text, useful for references and background notes.
+
+<a id="projects-revisions"></a>
+
+### Open and closed revisions
+
+The project status (open/closed) is set **on the revisions**, not in the project data:
+
+- Each revision has a «Status»: «Open» (default) or «Closed». You change it from the revision form or with the «Close revision» and «Reopen revision» buttons in the «Revisions» list of the overview.
+- **The project is open while at least one revision is open** and becomes **closed when all the revisions are closed**. When you close the last open revision the confirmation warns you that the project will become read-only.
+- A project closed through its revisions is reopened by reopening **one** revision (the «Reopen revision» button stays available even when the project is closed); the closed-project banner reminds you. Closed projects accept neither new revisions nor other changes to them.
+- If the project has revisions, «Close project» does not appear and the «Status» field in the project edit is read-only; trying to force it is rejected with the message «The project status follows its revisions: open or close them instead of the project.».
+- A project **without revisions** keeps using «Close project» and «Reopen project» ([Closing and reopening a project](#projects-closing)).
+- A closed revision does not lock its tasks by itself: read-only mode applies when the project (that is, all the revisions) is closed.
+- In data created before this feature, a closed project with revisions had revisions without a status: at start-up they are all closed, so the project stays closed.
 
 <a id="projects-closing"></a>
 
 ### Closing and reopening a project
 
-When the work is finished (or has to be frozen) press «Close project» and confirm.
+When the work is finished (or has to be frozen) press «Close project» and confirm. This button exists only for projects **without revisions**: if the project has revisions its status comes from them ([Open and closed revisions](#projects-revisions)).
 
 - The project becomes **read-only**: the banner «Closed project: contents are read-only.» appears, the edit buttons disappear and every write attempt is rejected with the message «The project is closed: reopen it before making changes.».
 - Its tasks no longer appear among the «Tasks to allocate» and its slots cannot be edited in planning.
 - The page, reports and exports remain available for consultation.
-- To edit it again use «Reopen project».
+- To edit it again use «Reopen project» (if it has revisions: «Reopen revision» on one of them).
 
 Deleting a project (with confirmation) also removes revisions, tasks, slots and time logs: it is permanent.
 
@@ -508,7 +524,7 @@ Every task starts with a planned hour budget («Planned hours») and accumulates
 
 **Do not create copies or child tasks just to split the work.** To distribute the work over time you use *allocation slots* ([Slot planning](#slot-planning)); to handle an interruption you shorten or move the slots ([Interruptions](#interruptions)).
 
-The «Copy task» button exists for a different purpose: it creates a new **independent** task with the same definition data (name with a "copy" suffix, description, planned hours, dates, place, exceptions, notes), open, with zero logged hours and without slots or comments. Use it for similar jobs, not to split a task.
+The «Copy task» button does **not duplicate right away**: it puts the task **in memory**. Then, in a project overview, «Paste task» (next to the task creation buttons) creates the copy where you are, even in **another project** ([Copying and pasting a task](#tasks-hours-copy-paste)). The copy is a new **independent** task with the same definition data (name, description, planned hours, dates, place, exceptions, notes), open, with zero logged hours and without slots or comments. Use it for similar jobs, not to split a task.
 
 <a id="tasks-hours-fields"></a>
 
@@ -516,7 +532,7 @@ The «Copy task» button exists for a different purpose: it creates a new **inde
 
 The task form («New task» or «Edit task») collects:
 
-- **Name** (required), «Revision», «Status» and «Task owner» (who supervises progress and changes; recipient of some notifications).
+- **Name** (required), «Revision», «Folder» (shown if the project has folders; it lists those of the chosen revision), «Status» and «Task owner» (who supervises progress and changes; recipient of some notifications).
 - **«Planned hours»**: the hour budget (fractions of an hour too, in steps of 0.25).
 - **Optional dates:** «Start date» and «Due date». A task may have neither, for flexible planning.
 - **«Time slot»:** start and end of the expected daily time range (informational, for detailed planning).
@@ -525,6 +541,33 @@ The task form («New task» or «Edit task») collects:
 - **«Linked milestone»:** a link recorded for reference; it does not affect dates.
 - **«Start linked to tasks»** and **«End linked to tasks»:** you can choose **more than one task** in each list (a checkbox per task, with search by name; the chosen tasks appear as labels above the list). Only tasks of the same project are allowed, never the task itself, and without cycles (A after B and B after A). See [Task links and date recalculation](#tasks-hours-links).
 - **«Annotation»:** a short plain-text note, collected in the «Annotations» view ([Annotations](#advanced-views-annotations)). Description and notes support Markdown.
+
+<a id="tasks-hours-folders"></a>
+
+### Task folders
+
+For projects with many tasks you can organise them in **hierarchical folders** (parent folders and subfolders), for example "Assembly" › "Group" › "Carpentry" with the work tasks at the bottom. Folders are **organisational groupings**, not tasks: they have no hours of their own and are not meant to split work, so the formulas of the hours model do not change.
+
+- **Where they live.** Folders belong to a revision (or to «No revision») and appear in the task list of the project overview, before the tasks of the root. The arrow to the left of the name collapses or expands them.
+- **Creating.** «New folder» (above the tasks, or next to a revision title) creates a folder in the root; «Subfolder» on a folder row creates one inside it; the «Task» button on the folder row creates a task already placed there. In the task form the «Folder» field lets you move it (it lists the folders of the chosen revision; when you change the revision the task goes back to the root of the new revision).
+- **Editing.** «Edit folder» changes name, «Revision» and «Parent folder» (the revision root is called «— Revision root —»); the up/down arrows reorder sibling folders. A subfolder always follows the revision of its parent; changing the revision of a folder also moves its subfolders and tasks. A folder cannot be moved into itself or into one of its subfolders and there are at most 10 levels.
+- **Deleting.** «Delete folder» **does not delete the tasks**: the subfolders and tasks it contains move up to the parent level.
+- **The folder hour budget.** A folder row shows the task count and the three bars with the **total of the contained tasks, subfolders included**: planned, allocated (sum of the slots) and logged hours, with any excess highlighted. It is a computed sum: each task sits in a single folder, so hours are never counted twice and the project «Planned hours» stay the sum of the tasks.
+- **In the task detail** the full path ("Assembly / Group / Carpentry") appears under «Folder» and in the breadcrumb at the top.
+- **Permissions and closed projects.** Folders use the task permissions (read, create, update, delete) and, like tasks, cannot be changed in closed projects. Folders are included in the project copy and in the JSON export/import.
+
+<a id="tasks-hours-copy-paste"></a>
+
+### Copying and pasting a task
+
+«Copy task» (on the task row and in the task detail) **puts the task in memory** without duplicating it; the name of the copied task appears next to the creation buttons of the task panel, with an X to clear the memory. The memory lasts as long as the browser tab (it survives a reload and is cleared when the user changes).
+
+**«Paste task»** appears, while a task is in memory, next to «New task», on the row of every revision and on that of every folder: the copy is created **at that point** (the revision and folder you are in), even in a **different project** from the source. In the same project the name gets the "(copy)" suffix; in another project the name stays unchanged.
+
+- The copy is a new independent task: «Open» status, **logged hours at zero**, no slots, comments or attachments; it keeps planned hours, dates, time slot, place, owner and exceptions.
+- **In the same project** the milestone, the address and the links between tasks are kept too (as before). **In another project** the milestone and the links are not carried over (they belong to the source project); the client address and plant are kept only if the two projects have the same client, while company sites always stay.
+- The destination project must be **open** (otherwise: «The project is closed: reopen it before making changes.») and you need the create permission on tasks; you can however copy **from** a closed project.
+- If the copied task has been deleted in the meantime «The copied task no longer exists: copy the task again.» appears and the memory is cleared.
 
 <a id="tasks-hours-links"></a>
 
@@ -658,6 +701,8 @@ Open «Work» › «Planning» (shortcut <kbd>g</kbd> <kbd>l</kbd>). The page ha
 - **Legend** of the colours above the grid.
 
 Slots are bars coloured by project, with the task name and hours. Filters and time window are stored in the page address. Without edit permissions the page is read-only.
+
+**The «Projects» filter does not hide the other projects.** When you choose a project, the **assignments of the same resources on tasks of other projects stay visible** with a **neutral** colouring (grey, dashed border) and a dedicated legend entry, so you can see where the resources are already busy and where to place the new slots. Slots of other projects are **view-only** under this filter: they cannot be dragged, resized or selected for deletion, and a click opens the task they belong to. The panel of tasks to allocate and the overload warnings keep considering all the slots of the resource. Choosing «All» brings back the normal colours.
 
 <a id="slot-planning-drag-drop"></a>
 
@@ -1266,7 +1311,7 @@ The «Administration» › «Import/Export» page (path `/admin/data`) lets you 
 ### Exporting
 
 1. Press «Export JSON».
-2. A file is downloaded with projects, revisions, milestones, tasks, slots, time logs, comments, project archives (interventions, issues, attachments, offers and lines, updates, meetings), resources with absences, permits and travel blocks, resource types, clients with addresses, sites, local holidays, templates and settings.
+2. A file is downloaded with projects, revisions (with their status), task folders, milestones, tasks, slots, time logs, comments, project archives (interventions, issues, attachments, offers and lines, updates, meetings), resources with absences, permits and travel blocks, resource types, clients with addresses, sites, local holidays, templates and settings.
 3. **Not included** are users, password hashes, tokens or secrets. References to users (project manager, task owner, authors) travel as email addresses.
 
 The file has a versioned format (`pjplan-export`, version 1).
@@ -1428,7 +1473,7 @@ A non-existent address shows «Page not found».
 
 ### Projects and archives
 
-**I cannot edit a project.** If the banner «Closed project: contents are read-only.» appears, reopen it with «Reopen project».
+**I cannot edit a project.** If the banner «Closed project: contents are read-only.» appears, reopen it with «Reopen project». If the project has revisions the button is not there: the status comes from the revisions and it is enough to reopen one with «Reopen revision» ([Open and closed revisions](#projects-revisions)).
 
 **An attachment does not open.** If it is a «File kept on the server» use «Download»; if «The stored file is no longer available on the server.» appears, the file was removed from the server (or the attachment comes from a JSON import, which does not include files): upload it again with «Choose file…». If instead it is a plain link and the value is not an http(s) URL, it is shown as text (for example a network path) and has to be opened outside the application.
 
@@ -1507,7 +1552,8 @@ A non-existent address shows «Page not found».
 - **Closed project**: read-only project.
 - **Project manager**: role that manages projects, tasks and slots; also the manager of a project.
 - **Task owner**: user who supervises a task's progress and changes and receives some notifications.
-- **Revision**: grouping of a project's tasks.
+- **Revision**: grouping of a project's tasks, open or closed; the project status derives from the revisions.
+- **Folder**: hierarchical grouping of tasks inside a revision; it has no hours of its own and shows the total of the tasks it contains.
 - **Resource**: person (or equipment) to whom work is assigned; different from the user, to whom it can be linked.
 - **Site**: work location (company or client), used for local holidays and on the map; it is not chosen in the task form.
 - **Overload**: day on which the sum of the allocated hours exceeds the resource's capacity (declared overtime included); a mere overlap of slots is not one.

@@ -7,7 +7,7 @@ La pagina «Amministrazione» › «Import/Export» (percorso `/admin/data`) per
 ## Esportare {#export}
 
 1. Premi «Esporta JSON».
-2. Viene scaricato un file con progetti, revisioni, milestone, task, slot, consuntivi, commenti, archivi di progetto (interventi, segnalazioni, allegati, offerte e righe, aggiornamenti, riunioni), risorse con assenze, permessi e blocchi trasferte, tipi risorsa, clienti con indirizzi, sedi, festività locali, template e impostazioni.
+2. Viene scaricato un file con progetti, revisioni (con il loro stato), cartelle dei task, milestone, task, slot, consuntivi, commenti, archivi di progetto (interventi, segnalazioni, allegati, offerte e righe, aggiornamenti, riunioni), risorse con assenze, permessi e blocchi trasferte, tipi risorsa, clienti con indirizzi, sedi, festività locali, template e impostazioni.
 3. **Non sono inclusi** utenti, hash delle password, token né segreti. I riferimenti a utenti (project manager, responsabile del task, autori) viaggiano come indirizzi email.
 
 Il file ha un formato versionato (`pjplan-export`, versione 1).

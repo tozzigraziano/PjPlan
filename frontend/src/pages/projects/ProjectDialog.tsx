@@ -47,12 +47,14 @@ export function UserSelect({
 interface ProjectDialogProps {
   project: Project | null;
   defaultClientId?: number | null;
+  /** Il progetto ha revisioni: lo stato deriva da esse e qui è in sola lettura. */
+  statusFromRevisions?: boolean;
   onClose: () => void;
   onSaved: (project: Project) => void;
 }
 
 /** Creazione (da progetto vuoto o da template) e modifica di un progetto. */
-export function ProjectDialog({ project, defaultClientId = null, onClose, onSaved }: ProjectDialogProps) {
+export function ProjectDialog({ project, defaultClientId = null, statusFromRevisions = false, onClose, onSaved }: ProjectDialogProps) {
   const { t } = useI18n();
   const clients = useLookup('clients') ?? [];
   const canUseTemplates = useCan(SECTION.templates);
@@ -90,7 +92,7 @@ export function ProjectDialog({ project, defaultClientId = null, onClose, onSave
       project_manager_id: form.project_manager_id,
       notes: form.notes || null,
       general_info: form.general_info || null,
-      ...(project ? { status: form.status } : {}),
+      ...(project && form.status !== project.status ? { status: form.status } : {}),
     };
     try {
       let saved: Project;
@@ -158,8 +160,8 @@ export function ProjectDialog({ project, defaultClientId = null, onClose, onSave
           <UserSelect value={form.project_manager_id} onChange={(id) => set('project_manager_id', id)} />
         </Field>
         {project && (
-          <Field label={t('common.status')}>
-            <select value={form.status} onChange={(e) => set('status', e.target.value as ProjectStatus)}>
+          <Field label={t('common.status')} hint={statusFromRevisions ? t('projects.statusFromRevisions') : undefined}>
+            <select value={form.status} onChange={(e) => set('status', e.target.value as ProjectStatus)} disabled={statusFromRevisions} name="project-status">
               <option value="open">{t('projectStatus.open')}</option>
               <option value="closed">{t('projectStatus.closed')}</option>
             </select>
