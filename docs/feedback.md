@@ -324,3 +324,17 @@
 - Succede: Attualmente il filtro progetti nasconde anche le attività di altri progetti che sono assegnati alla risorsa rendendo difficile capire dove posso inserire gli slot.
 - Atteso: La pagina di pianificazione dovrebbe visualizzare, magari con una colorazione neutra, anche le attività di altri progetti assegnati alla risorsa, rendendo chiaro dove è possibile inserire gli slot.
 - Tipo: miglioria — Priorità: media
+
+### 48. Task Parent Folders
+- [ ] Completato
+- Dove: /tasks/:id
+- Succede: Attualmente i task sono direttamente sotto la root della revisione del progetto.
+- Atteso: Dovrebbe essere possibile organizzare i task in strutture gerarchiche, con cartelle padre e sotto-task. Ad esempio un task di assemblaggio meccanico potrebbe essere sotto le cartelle padre "Assemblaggio/Nome Gruppo/Carpenteria"... Nella riga delle cartelle deve essere visibile il monte ore totale dei sotto-task con ore allocate e consuntivate.
+- Tipo: miglioria — Priorità: media
+
+### 49. Assegnazione task a risorsa senza creare uno slot
+- [ ] Completato
+- Dove: /tasks/:id
+- Succede: Attualmente la risorsa vede solo i task assegnati ma per assegnarli devo creare almeno uno slot per quella risorsa.
+- Atteso: Può essere utile permettere l'assegnazione di un task a una risorsa anche senza creare uno slot, in modo che la risorsa possa vedere e lavorare sul task senza dover necessariamente avere uno slot pianificato (ad esempio quando ha del tempo libero non ancora pianificato).
+- Tipo: miglioria — Priorità: media
