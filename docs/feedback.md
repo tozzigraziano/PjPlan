@@ -357,5 +357,47 @@
 - [ ] Completato
 - Dove: /planning
 - Succede: Attualmente non esiste un modo semplice per segnalare bug direttamente dall'interfaccia.
-- Atteso: Dovrebbe essere possibile segnalare bug direttamente dalla pagina di pianificazione, magari con un pulsante dedicato che apra un modulo di segnalazione.
+- Atteso: Dovrebbe essere possibile segnalare bug direttamente da qualsiasi pagina dell'interfaccia, magari con un pulsante dedicato che apra un modulo di segnalazione. Vengono precompilate alcune informazioni utili per la segnalazione, come la pagina corrente e lo stato dell'interfaccia. Le segnalazioni dovrebbero essere inviate al team di sviluppo senza dover essere inviate tramite email o altri canali esterni, magari utilizzando un sistema di notifiche interno che le riporta. Se in fase di integrazione della funzione di segnalazione bug ci sono elementi da decidere su come svilupparlo e farlo funzionare l'agente deve chiedere conferma all'utente su come procedere.
+- Tipo: miglioria — Priorità: media
+
+### 53. Revisione Progetti
+- [ ] Completato
+- Dove: /projects/:id
+- Succede: Quando devo scorrere i progetti per verificare lo stato di avanzamento o le informazioni dettagliate devo sempre tornare alla vista principale dei progetti.
+- Atteso: Sarebbe utilie avere da dentro i progetti dei pulsanti di navigazione per andare al progetto precedente o successivo, in base al codice progetto interno. Direi di aggiungere non due ma 4 pulsanti: precedente, successivo, precedente aperto, successivo aperto.
+- Tipo: miglioria — Priorità: media
+
+### 54. Chiusura Progetto
+- [ ] Completato
+- Dove: /projects/:id
+- Succede: Attualmente la chiusura di un progetto è collegata alla chiusura delle revisioni ed è corretto che sia così. Il problema è che con tutte le revisioni chiuse non posso aggiungere nuove revisioni.
+- Atteso: Devo avere la possibilità di aggiungere nuove revisioni anche quando il progetto è chiuso, senza dover riaprire una revisione esistente per far comparire il pulsante di aggiunta.
+- Tipo: bug — Priorità: media
+
+### 55. Calcolo Task
+- [ ] Completato
+- Dove: /tasks/:id
+- Succede: Attualmente se inserisco la data di scadenza di un task senza impostare quella di inizio il sistema non riesce a calcolare la scadenza dei task collegati.
+- Atteso: Il sistema dovrebbe essere in grado di calcolare correttamente la scadenza dei task collegati anche se la data di inizio non è stata impostata, basandosi sulla data di scadenza disponibile, in base alle ore allocate e alle ore rimanenti nel monte ore (per le ore rimanenti deve considerare in base alle impostazioni per il luogo di lavoro).
+- Tipo: bug — Priorità: media
+
+### 56. Elenco Task da assegnare in Pianificazione
+- [ ] Completato
+- Dove: /planning
+- Succede: Attualmente l'elenco dei task e non filtro la vista mostra i task da assegnare di tutti i progetti in un unico elenco continuo.
+- Atteso: Sarebbe utile creare dei raggruppamenti dei task da assegnare per progetto, in modo da avere una visione più chiara e organizzata dei task che devono essere gestiti nella pianificazione.
+- Tipo: miglioria — Priorità: media
+
+### 57. Interventi su Progetto
+- [ ] Completato
+- Dove: /tasks/:id
+- Succede: Attualmente quando il progetto risulta chiuso non è possibile aggiungere o modificare le voci di intervento.
+- Atteso: Le voci di intervento dovrebbero poter essere aggiunte o modificate anche quando il progetto è chiuso, senza dover riaprire il progetto stesso.
+- Tipo: miglioria — Priorità: media
+
+### 58. Formato delle Ore
+- [ ] Completato
+- Dove: ovunque vengano visualizzate le ore
+- Succede: Attualmente le ore vengono visualizzate in formato decimale, ad esempio 1,5 ore invece di 01:30.
+- Atteso: Le ore dovrebbero essere visualizzate in un formato chiaro e coerente, ad esempio hh:mm, per facilitare la lettura e la gestione dei task. Quando applichi questa modifica è importante gestire la conversione corretta delle ore già inserite in formato decimale.
 - Tipo: miglioria — Priorità: media
