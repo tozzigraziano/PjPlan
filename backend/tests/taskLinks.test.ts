@@ -1,10 +1,16 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
-import { computeLinkedDates, dependentsClosure, findLinkCycle, type LinkEdge, type LinkTask } from '../src/lib/taskLinks';
+import { computeLinkedDates as compute, dependentsClosure, findLinkCycle, type LinkEdge, type LinkTask } from '../src/lib/taskLinks';
 import { migrateLegacyTaskLinks } from '../src/services/taskLinks';
 import { buildApp, loginAs, prisma, resetDb } from './helpers';
 
 const app = buildApp();
+
+// I test di calcolo confrontano solo le date: i flag startAuto/dueAuto sono verificati a parte
+const computeLinkedDates: typeof compute = (...args) => {
+  const result = compute(...args);
+  return { ...result, changes: result.changes.map((c) => ({ taskId: c.taskId, startDate: c.startDate, dueDate: c.dueDate })) as typeof result.changes };
+};
 
 const task = (id: number, startDate: string | null, dueDate: string | null, editable = true): LinkTask => ({
   id,
@@ -122,6 +128,64 @@ describe('task links: pure date calculation', () => {
       { taskId: 2, startDate: '2027-03-05', dueDate: '2027-03-30' },
     ]);
   });
+
+  describe('calculated dates are recalculated, manual ones are kept', () => {
+    // B: inizio collegato ad A (scade ven 5/3), ore pianificate 8 h su 8 h/giorno
+    const a = task(1, null, '2027-03-05');
+    const b = (extra: Partial<LinkTask>): LinkTask => ({ ...task(2, '2027-03-08', '2027-04-30'), plannedHours: 8, dailyHours: 8, ...extra });
+
+    it('shrinks a due date written by the calculation when the hours go down, but keeps a manual one', () => {
+      const auto = compute([a, b({ dueAuto: true, startAuto: true })], [start(2, 1)], new Set([2])).changes;
+      expect(auto).toEqual([{ taskId: 2, startDate: '2027-03-08', dueDate: '2027-03-08', startAuto: true, dueAuto: true }]);
+      expect(compute([a, b({})], [start(2, 1)], new Set([2])).changes).toEqual([]);
+    });
+
+    it('does not overwrite the dates just typed by the user, whatever the links say', () => {
+      const tasks = [a, { ...b({ startDate: '2027-03-22', dueDate: '2027-03-26' }), pinStart: true, pinDue: true }, task(3, '2027-04-05', '2027-04-09')];
+      const edges = [start(2, 1), end(2, 3)];
+      expect(compute(tasks, edges, new Set([2])).changes).toEqual([]);
+    });
+
+    it('recalculates the due date from the successors when the task has both links', () => {
+      const tasks = [a, b({ dueAuto: true, startAuto: true, dueDate: '2027-04-30' }), task(3, '2027-03-24', '2027-03-26')];
+      expect(compute(tasks, [start(2, 1), end(2, 3)], new Set([2])).changes[0]).toMatchObject({ startDate: '2027-03-08', dueDate: '2027-03-23' });
+    });
+  });
+
+  describe('linked tasks with only one date (feedback 55)', () => {
+    // il task 2 ha solo la scadenza (ven 19/3) e fa da sorgente per il task 1, che deve finire prima del suo inizio
+    const source = (extra: Partial<LinkTask> = {}): LinkTask => ({ ...task(2, null, '2027-03-19'), plannedHours: 24, dailyHours: 8, ...extra });
+    const dependent = () => task(1, null, null);
+    const run = (src: LinkTask, options = {}) =>
+      computeLinkedDates([dependent(), src], [end(1, 2)], new Set([1]), options).changes;
+
+    it('derives the missing start of the source from its due date and hours, without writing it', () => {
+      // 24 h / 8 h = 3 giorni lavorativi → inizio mer 17 → il task 1 finisce mar 16
+      expect(run(source())).toEqual([{ taskId: 1, startDate: '2027-03-16', dueDate: '2027-03-16' }]);
+    });
+
+    it('uses the remaining hours, the capacity of the assigned resources and the holidays of the plant', () => {
+      // rimanenti 40 − 16 = 24 h con 12 h/giorno = 2 giorni: ven 19 e (gio 18 festivo) mer 17 → task 1 finisce mar 16
+      const holidays = { holidays: () => new Set(['2027-03-18']) };
+      const src = source({ plannedHours: 40, remainingHours: 24, assignedDailyHours: 12 });
+      expect(run(src, holidays)).toEqual([{ taskId: 1, startDate: '2027-03-16', dueDate: '2027-03-16' }]);
+      // senza festivo parte gio 18 → task 1 finisce mer 17
+      expect(run(src)[0].dueDate).toBe('2027-03-17');
+    });
+
+    it('does not count the hours already covered by slots and starts no later than the first slot', () => {
+      // 16 h su 24 sono negli slot (primo slot lun 8/3): restano 8 h = 1 giorno, ma l'inizio non è dopo il primo slot
+      expect(run(source({ allocatedHours: 16, slotStart: '2027-03-08', slotEnd: '2027-03-12' }))[0].dueDate).toBe('2027-03-05');
+    });
+
+    it('derives the missing due date of a predecessor from its start date and remaining hours', () => {
+      const tasks = [{ ...task(2, '2027-03-01', null), plannedHours: 24, dailyHours: 8 }, task(3, null, null)];
+      // lun 1 + 3 giorni lavorativi → mer 3 → il successore parte gio 4
+      expect(computeLinkedDates(tasks, [start(3, 2)], new Set([3])).changes).toEqual([
+        { taskId: 3, startDate: '2027-03-04', dueDate: '2027-03-04' },
+      ]);
+    });
+  });
 });
 
 describe('task links: API', () => {
@@ -192,6 +256,50 @@ describe('task links: API', () => {
     // con 6 h/giorno 30 h = 5 giorni: ricalcolo esplicito dopo aver svuotato l'inizio
     await request(app).put(`/api/v1/tasks/${t.id}`).set(auth).send({ start_date: null });
     expect(await get(t.id)).toMatchObject({ start_date: '2027-04-06', due_date: '2027-04-12' });
+  });
+
+  it('propagates from a task with only the due date, using the remaining hours', async () => {
+    const { create, get } = await project();
+    // 40 h pianificate − 24 consuntivate = 16 h rimanenti = 2 giorni di 8 h: lun 19 e ven 16 → A parte ven 16
+    const a = await create({ name: 'A', due_date: '2027-04-19', planned_hours: 40 });
+    await prisma.task.update({ where: { id: a.id }, data: { loggedHours: 24 } });
+    const b = await create({ name: 'B', end_linked_to_ids: [a.id] });
+    expect(await get(b.id)).toMatchObject({ due_date: '2027-04-15' });
+    // la data dedotta non viene scritta sul task sorgente
+    expect(await get(a.id)).toMatchObject({ start_date: null, due_date: '2027-04-19' });
+  });
+
+  it('recalculates calculated dates when hours go down and lets the user set dates by hand', async () => {
+    const { auth, create, get } = await project();
+    const a = await create({ name: 'A', start_date: '2027-03-29', due_date: '2027-04-02' });
+    const b = await create({ name: 'B', planned_hours: 80, start_linked_to_ids: [a.id] });
+    // 80 h / 8 h = 10 giorni lavorativi da lun 5 aprile
+    expect(await get(b.id)).toMatchObject({ start_date: '2027-04-05', due_date: '2027-04-16' });
+    const put = (body: object) => request(app).put(`/api/v1/tasks/${b.id}`).set(auth).send(body);
+    await put({ planned_hours: 8 });
+    expect(await get(b.id)).toMatchObject({ start_date: '2027-04-05', due_date: '2027-04-05' });
+    // modifica manuale (il modulo rinvia tutte le date): la scadenza indicata resta, anche salvando di nuovo
+    await put({ start_date: '2027-04-05', due_date: '2027-05-14' });
+    expect(await get(b.id)).toMatchObject({ start_date: '2027-04-05', due_date: '2027-05-14' });
+    await put({ name: 'B2', start_date: '2027-04-05', due_date: '2027-05-14' });
+    expect(await get(b.id)).toMatchObject({ start_date: '2027-04-05', due_date: '2027-05-14' });
+    // anche l'inizio si può spostare a mano nonostante il collegamento
+    await put({ start_date: '2027-04-12', due_date: '2027-05-14' });
+    expect(await get(b.id)).toMatchObject({ start_date: '2027-04-12', due_date: '2027-05-14' });
+  });
+
+  it('reset: true rebuilds the manual dates of linked tasks from the links and the hours', async () => {
+    const { auth, create, get } = await project();
+    const a = await create({ name: 'A', start_date: '2027-03-29', due_date: '2027-04-02' });
+    const b = await create({ name: 'B', planned_hours: 8, start_linked_to_ids: [a.id] });
+    await request(app).put(`/api/v1/tasks/${b.id}`).set(auth).send({ start_date: '2027-04-05', due_date: '2027-05-14' });
+    const calc = (body: object) => request(app).post('/api/v1/utils/calculate-dates').set(auth).send(body);
+    await calc({ project_id: (await prisma.task.findUniqueOrThrow({ where: { id: b.id } })).projectId });
+    expect(await get(b.id)).toMatchObject({ due_date: '2027-05-14' });
+    const res = await calc({ project_id: (await prisma.task.findUniqueOrThrow({ where: { id: b.id } })).projectId, reset: true });
+    expect(res.status).toBe(200);
+    expect(await get(b.id)).toMatchObject({ start_date: '2027-04-05', due_date: '2027-04-05' });
+    expect(await get(a.id)).toMatchObject({ start_date: '2027-03-29', due_date: '2027-04-02' });
   });
 
   it('exposes and validates the task_daily_hours setting', async () => {

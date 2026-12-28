@@ -414,6 +414,7 @@ export const en: Record<keyof typeof it, string> = {
   'tasks.linksBadge': 'Linked',
   'tasks.recalcDates': 'Recalculate dates',
   'tasks.recalcDatesHint': 'Recalculates start and due dates from the links between tasks and the planned hours.',
+  'tasks.recalcConfirm': 'The dates of tasks with links, including those entered by hand, will be rebuilt from the links and the remaining hours. Continue?',
   'tasks.recalcDone': 'Dates recalculated: {count} tasks updated',
   'tasks.recalcNone': 'Dates are already consistent with the links',
   'tasks.recalcSkipped': 'Project closed: no date changed',

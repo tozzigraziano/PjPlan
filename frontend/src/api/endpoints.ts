@@ -261,7 +261,7 @@ export const attachmentsApi = {
 
 export const utilsApi = {
   warnings: (params?: { from?: string; days?: number }) => api.get<Warnings>('/utils/warnings', params),
-  calculateDates: (body: { project_id: number } | { task_id: number }) =>
+  calculateDates: (body: ({ project_id: number } | { task_id: number }) & { reset?: boolean }) =>
     api.post<CalculateDatesResult>('/utils/calculate-dates', body),
 };
 

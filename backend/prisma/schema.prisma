@@ -535,6 +535,9 @@ model Task {
   description       String?
   startDate         DateTime?    @map("start_date") @db.Date
   dueDate           DateTime?    @map("due_date") @db.Date
+  /// Date scritte dal calcolo dei collegamenti (non dall'utente): sono ricalcolate a ogni modifica di ore/date collegate.
+  startDateAuto     Boolean      @default(false) @map("start_date_auto")
+  dueDateAuto       Boolean      @default(false) @map("due_date_auto")
   timeSlotStart     DateTime?    @map("time_slot_start") @db.Time(0)
   timeSlotEnd       DateTime?    @map("time_slot_end") @db.Time(0)
   plannedHours      Float        @default(0) @map("planned_hours")

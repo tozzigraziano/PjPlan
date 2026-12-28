@@ -37,7 +37,7 @@ const warningsQuerySchema = z.object({
 });
 
 const calculateDatesSchema = z
-  .strictObject({ project_id: idSchema.optional(), task_id: idSchema.optional() })
+  .strictObject({ project_id: idSchema.optional(), task_id: idSchema.optional(), reset: z.boolean().optional() })
   .refine((body) => (body.project_id === undefined) !== (body.task_id === undefined), {
     message: 'Provide exactly one of project_id or task_id',
   });
@@ -84,13 +84,14 @@ export function createUtilsRouter(deps: AppDeps): Router {
    * ore giornaliere per luogo di esecuzione, setting `task_daily_hours`), propagando ai task dipendenti. Con task_id: quel task e quelli che ne dipendono; con project_id:
    * tutto il progetto. Un progetto chiuso non viene toccato (`skipped: true`). Risposta: `changed` (task con date
    * variate, con valori prima/dopo), `conflicts` (task con vincoli incompatibili, lasciati invariati).
+   * Con `reset: true` anche le date inserite a mano dei task con collegamenti si rifanno da collegamenti e ore.
    */
   router.post('/calculate-dates', requirePermission(SECTION.tasks, 'update'), async (req: Request, res: Response) => {
     const body = calculateDatesSchema.parse(req.body);
     const result = await prisma.$transaction(async (tx) => {
       const projectId = body.project_id ?? (await findTask(tx, body.task_id!)).projectId;
       if (body.project_id !== undefined) await findProject(tx, projectId);
-      return recalculateDates(tx, env, projectId, body.task_id !== undefined ? [body.task_id] : 'all');
+      return recalculateDates(tx, env, projectId, body.task_id !== undefined ? [body.task_id] : 'all', undefined, body.reset === true);
     });
     sendOk(res, result);
   });

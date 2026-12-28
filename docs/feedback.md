@@ -375,7 +375,7 @@
 - Tipo: bug — Priorità: media
 
 ### 55. Calcolo Task
-- [ ] Completato
+- [x] Completato
 - Dove: /tasks/:id
 - Succede: Attualmente se inserisco la data di scadenza di un task senza impostare quella di inizio il sistema non riesce a calcolare la scadenza dei task collegati.
 - Atteso: Il sistema dovrebbe essere in grado di calcolare correttamente la scadenza dei task collegati anche se la data di inizio non è stata impostata, basandosi sulla data di scadenza disponibile, in base alle ore allocate e alle ore rimanenti nel monte ore (per le ore rimanenti deve considerare in base alle impostazioni per il luogo di lavoro).
@@ -384,8 +384,8 @@
 ### 56. Elenco Task da assegnare in Pianificazione
 - [ ] Completato
 - Dove: /planning
-- Succede: Attualmente l'elenco dei task e non filtro la vista mostra i task da assegnare di tutti i progetti in un unico elenco continuo.
-- Atteso: Sarebbe utile creare dei raggruppamenti dei task da assegnare per progetto, in modo da avere una visione più chiara e organizzata dei task che devono essere gestiti nella pianificazione.
+- Succede: Attualmente l'elenco dei task e non filtro la vista mostra i task da assegnare di tutti i progetti in un unico elenco continuo basato sulla scadenza.
+- Atteso: Sarebbe utile poter continuare a visualizzare i task da assegnare per scadenza come ad oggi ma anche di poter switchare ad una vista che crei dei raggruppamenti dei task da assegnare per progetto, in modo da avere una visione più chiara e organizzata dei task che devono essere gestiti nella pianificazione.
 - Tipo: miglioria — Priorità: media
 
 ### 57. Interventi su Progetto

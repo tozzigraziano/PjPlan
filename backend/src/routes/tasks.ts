@@ -2,7 +2,7 @@ import { Router, type Request, type Response } from 'express';
 import { LocationType, TaskStatus, type Prisma, type Task } from '@prisma/client';
 import { z } from 'zod';
 import type { AppDeps } from '../deps';
-import { toDbDate, toDbTime } from '../lib/dates';
+import { toDbDate, toDbTime, toISODate } from '../lib/dates';
 import { SECTION } from '../lib/permissions';
 import { computeProgress } from '../lib/progress';
 import { sendOk } from '../lib/response';
@@ -95,12 +95,24 @@ const same = <T>(v: T): T => v;
  * Salva i collegamenti indicati nel body e, se cambiano collegamenti o date, ricalcola le date del task e dei
  * task che ne dipendono (stessa transazione). Restituisce il task aggiornato.
  */
-async function applyLinks(tx: Prisma.TransactionClient, env: AppDeps['env'], task: Task, body: TaskBody): Promise<Task> {
+async function applyLinks(
+  tx: Prisma.TransactionClient,
+  env: AppDeps['env'],
+  task: Task,
+  body: TaskBody,
+  changed: { start: boolean; due: boolean; pin?: boolean } = { start: body.start_date !== undefined, due: body.due_date !== undefined },
+): Promise<Task> {
   const linksGiven = body.start_linked_to_ids !== undefined || body.end_linked_to_ids !== undefined;
   await replaceTaskLinks(tx, task, { start: body.start_linked_to_ids, end: body.end_linked_to_ids });
   const hoursChanged = body.planned_hours !== undefined || body.location_type !== undefined;
-  if (!linksGiven && !hoursChanged && body.start_date === undefined && body.due_date === undefined) return task;
-  await recalculateDates(tx, env, task.projectId, [task.id]);
+  if (!linksGiven && !hoursChanged && !changed.start && !changed.due) return task;
+  // Una data appena modificata a mano (PUT) non viene sovrascritta dal calcolo; una data svuotata invece si ricalcola
+  const pin = {
+    taskId: task.id,
+    start: changed.pin === true && changed.start && task.startDate !== null,
+    due: changed.pin === true && changed.due && task.dueDate !== null,
+  };
+  await recalculateDates(tx, env, task.projectId, [task.id], pin);
   return tx.task.findUniqueOrThrow({ where: { id: task.id } });
 }
 
@@ -272,10 +284,16 @@ export function createTasksRouter(deps: AppDeps): Router {
       const plannedHours = body.planned_hours ?? current.plannedHours;
       const status = body.status ?? current.status;
       const progress = computeProgress(plannedHours, current.loggedHours, status);
+      // Solo le date cambiate davvero contano come modifica manuale (il modulo le rinvia sempre tutte)
+      const dateChanged = (given: string | null | undefined, stored: Date | null): boolean =>
+        given !== undefined && given !== (stored ? toISODate(stored) : null);
+      const manual = { start: dateChanged(body.start_date, current.startDate), due: dateChanged(body.due_date, current.dueDate), pin: true };
       const updated = await tx.task.update({
         where: { id },
         data: {
           ...refs,
+          ...(manual.start ? { startDateAuto: false } : {}),
+          ...(manual.due ? { dueDateAuto: false } : {}),
           name: body.name,
           description: body.description,
           plannedHours,
@@ -291,7 +309,7 @@ export function createTasksRouter(deps: AppDeps): Router {
           sortOrder: body.sort_order,
         },
       });
-      return applyLinks(tx, deps.env, updated, body);
+      return applyLinks(tx, deps.env, updated, body, manual);
     });
     sendOk(res, await serializeTaskWithAllocation(prisma, task));
   });

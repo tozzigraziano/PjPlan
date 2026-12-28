@@ -413,6 +413,7 @@ export const it = {
   'tasks.linksBadge': 'Collegato',
   'tasks.recalcDates': 'Ricalcola date',
   'tasks.recalcDatesHint': 'Ricalcola inizio e scadenza dai collegamenti tra task e dalle ore pianificate.',
+  'tasks.recalcConfirm': 'Le date dei task con collegamenti, comprese quelle inserite a mano, verranno rifatte dai collegamenti e dalle ore rimanenti. Continuare?',
   'tasks.recalcDone': 'Date ricalcolate: {count} task aggiornati',
   'tasks.recalcNone': 'Le date sono già coerenti con i collegamenti',
   'tasks.recalcSkipped': 'Progetto chiuso: nessuna data modificata',

@@ -745,8 +745,9 @@ export function ProjectDetailPage() {
   };
 
   const recalculateDates = async () => {
+    if (!(await confirmDialog({ title: t('tasks.recalcDates'), message: t('tasks.recalcConfirm'), confirmLabel: t('tasks.recalcDates') }))) return;
     try {
-      const result = await utilsApi.calculateDates({ project_id: project.id });
+      const result = await utilsApi.calculateDates({ project_id: project.id, reset: true });
       const byId = new Map(data.tasks.map((item) => [item.id, item]));
       const outcome = recalcOutcome(result);
       if (outcome === 'skipped') toast.warning(t('tasks.recalcSkipped'));

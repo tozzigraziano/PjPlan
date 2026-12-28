@@ -4,7 +4,7 @@ import type { Env } from '../config/env';
 import { addDays, toDbDate, toISODate } from '../lib/dates';
 import { unprocessable } from '../lib/errors';
 import { CLOSED_TASK_STATUSES } from '../lib/progress';
-import { computeLinkedDates, dependentsClosure, findLinkCycle, type LinkEdge } from '../lib/taskLinks';
+import { computeLinkedDates, dependentsClosure, findLinkCycle, slotSummaries, type LinkEdge } from '../lib/taskLinks';
 import { getDefaultCountry, loadHolidays, type Db } from './calendar';
 import { getTaskDailyHours } from './taskDailyHours';
 
@@ -113,12 +113,16 @@ export async function recalculateDates(
   env: Pick<Env, 'DEFAULT_COUNTRY'>,
   projectId: number,
   seeds: number[] | 'all',
+  /** Date appena indicate a mano su un task: in questo calcolo non vengono sovrascritte. */
+  pin?: { taskId: number; start: boolean; due: boolean },
+  /** Ricalcolo esplicito: tutte le date dei task con collegamenti sono considerate calcolate e rifatte dalle ore. */
+  reset = false,
 ): Promise<RecalculationResult> {
   const project = await tx.project.findUnique({ where: { id: projectId }, select: { status: true } });
   if (project?.status === 'closed') {
     return { project_id: projectId, skipped: true, reason: 'PROJECT_CLOSED', changed: [], conflicts: [] };
   }
-  const [tasks, edges, dailyHours, country] = await Promise.all([
+  const [tasks, edges, dailyHours, country, slots] = await Promise.all([
     tx.task.findMany({
       where: { projectId },
       select: {
@@ -126,8 +130,11 @@ export async function recalculateDates(
         name: true,
         startDate: true,
         dueDate: true,
+        startDateAuto: true,
+        dueDateAuto: true,
         status: true,
         plannedHours: true,
+        loggedHours: true,
         locationType: true,
         plantId: true,
         saturdayWork: true,
@@ -139,22 +146,55 @@ export async function recalculateDates(
     projectEdges(tx, projectId),
     getTaskDailyHours(tx),
     getDefaultCountry(tx, env),
+    tx.allocationSlot.findMany({
+      where: { task: { projectId } },
+      select: {
+        taskId: true,
+        resourceId: true,
+        startDate: true,
+        endDate: true,
+        allocatedHours: true,
+        loadPct: true,
+        resource: { select: { hoursPerDay: true } },
+      },
+    }),
   ]);
   const scope = seeds === 'all' ? new Set(tasks.map((task) => task.id)) : dependentsClosure(edges, seeds);
-  const known = tasks.flatMap((task) => [task.startDate, task.dueDate]).filter((d): d is Date => d !== null).map(toISODate).sort();
+  const slotInfo = slotSummaries(
+    slots.map((slot) => ({
+      taskId: slot.taskId,
+      resourceId: slot.resourceId,
+      startDate: toISODate(slot.startDate),
+      endDate: toISODate(slot.endDate),
+      allocatedHours: slot.allocatedHours,
+      loadPct: slot.loadPct,
+      hoursPerDay: slot.resource.hoursPerDay,
+    })),
+  );
+  const known = [
+    ...tasks.flatMap((task) => [task.startDate, task.dueDate]).filter((d): d is Date => d !== null).map(toISODate),
+    ...[...slotInfo.values()].flatMap((info) => [info.slotStart, info.slotEnd]),
+  ].sort();
   // Finestra delle festività: dalle date note fino a ~3 anni dopo, per coprire anche i task lunghi o i calcoli a catena
   const calendar =
     known.length > 0
       ? await loadHolidays(tx, country, addDays(known[0], -400), addDays(known[known.length - 1], 1100))
       : { holidays: new Set<string>(), plantHolidays: new Map<number, Set<string>>() };
   const holidaysByPlant = new Map<number | null, ReadonlySet<string>>();
+  const linked = new Set(edges.flatMap((edge) => [edge.taskId, edge.linkedTaskId]));
   const { changes, conflicts } = computeLinkedDates(
     tasks.map((task) => ({
       id: task.id,
       startDate: task.startDate ? toISODate(task.startDate) : null,
       dueDate: task.dueDate ? toISODate(task.dueDate) : null,
       editable: !CLOSED_TASK_STATUSES.includes(task.status),
+      startAuto: task.startDateAuto || (reset && linked.has(task.id)),
+      dueAuto: task.dueDateAuto || (reset && linked.has(task.id)),
+      pinStart: pin?.taskId === task.id && pin.start,
+      pinDue: pin?.taskId === task.id && pin.due,
       plannedHours: task.plannedHours,
+      remainingHours: Math.max(0, task.plannedHours - task.loggedHours),
+      ...slotInfo.get(task.id),
       dailyHours: dailyHours.value[task.locationType],
       saturdayWork: task.saturdayWork,
       sundayWork: task.sundayWork,
@@ -187,8 +227,11 @@ export async function recalculateDates(
       data: {
         startDate: change.startDate ? toDbDate(change.startDate) : null,
         dueDate: change.dueDate ? toDbDate(change.dueDate) : null,
+        startDateAuto: change.startAuto,
+        dueDateAuto: change.dueAuto,
       },
     });
+    if (oldStart === change.startDate && oldDue === change.dueDate) continue;
     changed.push({
       task_id: change.taskId,
       task_name: before.name,
