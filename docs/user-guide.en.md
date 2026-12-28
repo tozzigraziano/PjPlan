@@ -93,13 +93,23 @@ The central idea is the **hour budget**: every task starts with its planned hour
 
 ### Interface layout
 
-- **Fixed header:** application name (takes you back to the home page), language selector, theme, notification bell ([Notifications](#comments-notifications-bell)), user menu, «Sign out» and the link to the guide (book icon).
+- **Fixed header:** application name (takes you back to the home page) with the installed version next to it (for example `v1.2.0`, which opens the «What's new» page), language selector, theme, notification bell ([Notifications](#comments-notifications-bell)), user menu, «Sign out» and the link to the guide (book icon).
 - **Side menu**, organised in groups: «Work» (Dashboard, My assignments, Planning, Projects), «Views» (Gantt, Kanban board, Resource load, Controls calendar, Alerts, Task review, Annotations, Activity map), «Registry» (Clients, Resources, Leave requests, Holidays, Templates) and «Administration» (Users, Permissions, Resource types, Import/Export). A group with no usable items does not appear.
 - **Breadcrumb** above the title: shows where you are (for example Clients › client › project › task) and lets you go back up.
 - **Tablets and smartphones:** the menu opens with the three-line button in the header and closes after each choice; tables and planning scroll horizontally.
 - **Accessibility:** the first link reachable with the Tab key is «Skip to content»; statuses are indicated by text labels as well as by colour; task bars have a text alternative.
 
 **The menu depends on permissions.** You only see the items for which your role has at least read permission on the sections involved. Permissions are re-read when the window comes back to the foreground. If you manually open an address you are not allowed to see, «Access denied» appears; if the role has no section at all, a notice appears asking you to contact an administrator. The server remains the authority anyway: hiding an item is not the only protection.
+
+<a id="getting-started-whats-new"></a>
+
+### What's new and the installed version
+
+The installed version appears in the header, next to the application name (on narrow screens, at the bottom of the side menu). Clicking it, or opening the address `/whats-new`, opens the «What's new» page: it is available to **every authenticated user**, with no particular permission, and shows the version in use («In use») and the notes of the latest versions, split into sections («Added», «Changed», «Fixed», «Removed»).
+
+- When the application is updated to a newer version, **all active users** receive a notification that leads to this page ([When a notification arrives](#comments-notifications-types)). It arrives only once per version: restarting the application does not repeat it.
+- The notes are written in Italian, even if you use the interface in English.
+- Whoever administers the installation also finds the available updates: see [Updates](#admin-data-updates).
 
 <a id="getting-started-shortcuts"></a>
 
@@ -1115,6 +1125,7 @@ The bell icon in the header shows the number of unread notifications (out of the
 | Issue assigned | The assignee user | A client issue is assigned to them | Project's «Client issues» tab |
 | Planned hours exceeded | Task owner and project's project manager (not the author) | A time log takes the logged hours beyond the planned ones | Task |
 | Assignment conflict | Task owner, project manager and users linked to the resource (not the author) | A slot is saved with a `RESOURCE_OVERLOAD` warning (sum of hours beyond capacity; a mere overlap does not notify) | Task |
+| Application updated | All active users | The application starts with a version newer than the last announced one, that is after an update (no notification on first installation) | «What's new» |
 
 Notifications are personal: everyone sees only their own.
 
@@ -1369,7 +1380,7 @@ It is not a continuous synchronisation tool: for the same reason (new records on
 
 ### Application settings
 
-The «Administration» › «Application settings» page (path `/admin/settings`) is visible to whoever has read permission on the `settings` section; changing values also requires update permission (by default only the administrator). It contains the **daily hours of tasks** and the **attachment** settings ([Notes and attached documents](#project-modules-attachments)); each group is stored with «Save».
+The «Administration» › «Application settings» page (path `/admin/settings`) is visible to whoever has read permission on the `settings` section; changing values also requires update permission (by default only the administrator). It contains the **daily hours of tasks** and the **attachment** settings ([Notes and attached documents](#project-modules-attachments)); each group is stored with «Save». At the bottom there is the «Updates» section ([Updates](#admin-data-updates)).
 
 | Setting | Meaning |
 | --- | --- |
@@ -1381,6 +1392,36 @@ The «Administration» › «Application settings» page (path `/admin/settings`
 Why allowed folders: copying a path means the **server** reads that file; without a closed list, a user could have any server file copied and downloaded. With an empty list nothing is copied and the page warns with «Copying is enabled but the list is empty: no typed path will be copied.». These rules also apply: only regular files within the size limit are copied (`ATTACHMENTS_MAX_MB` variable, 25 MB by default); a disk root is not allowed, nor folders that contain the dedicated folder or are inside it.
 
 The default country for holidays stays on the «Holidays» page ([Default country](#holidays-default-country)).
+
+<a id="admin-data-updates"></a>
+
+### Updates
+
+At the bottom of the «Application settings» page there is the «Updates» section, visible to those who have read permission on the `settings` section. **Starting** an update also requires update permission (by default only the administrator); those who can only read see the information but not the «Update» button.
+
+The section shows:
+
+- «Installed version» (with the commit identifier, when known);
+- «Update mode»: **«From the application: update agent running»**, **«From the application: update agent not reachable»** or **«Manual: updating from this page is not configured»** (chosen at installation time with the `UPDATER_MODE` variable, `agent` or `none`, the default);
+- «Latest published version» with its date, the «Release notes» and the «Open the release on GitHub» link.
+
+**Checking for news.** The application reads the latest **stable** release (drafts and pre-releases are ignored) from the configured GitHub repository (`GITHUB_REPO`; if the repository is private a read-only token is needed in `UPDATE_CHECK_TOKEN`). The result is kept in memory for one hour (five minutes if the check failed); «Check for updates» repeats the check immediately, but at most once per minute. If the server has no Internet access, or GitHub limits the requests, the reason is shown and the rest of the page keeps working.
+
+**Updating from the application** (agent mode only):
+
+1. Press «Update»: the «Update the application?» window appears, reminding you that the application will be **unavailable for a few tens of seconds**, that an **automatic backup** is taken first and that, **if anything fails, the previous version is restored**.
+2. By confirming with «Update», the application does not run anything by itself: it writes a request that is picked up by an **update agent installed on the server**. You can update **only to the latest published version and only if it is newer** than the installed one (no going back to earlier versions, no arbitrary versions) and **one request at a time**.
+3. The page shows the progress, refreshed every few seconds, with the current phase («Backup», «Download», «Image», «Restart», «Check») and the agent's message. During the restart the page may not get an answer for a moment: this is normal and is reported.
+4. When the update ends the page **reloads by itself** on the new version and all users receive the application-updated notification ([What's new](#getting-started-whats-new)).
+5. If the update fails, «The update failed.» appears, with the indication that the previous version has been restored (if the rollback took place) and the agent's «Last log lines». After an error you can try again with «Update».
+
+If the agent is not reachable the «Update» button is disabled and the page explains why: check that the update service is running on the server. If an update is already in progress (even one started by another administrator) another one cannot be started.
+
+**Manual mode.** Without an agent (for example on TrueNAS) there is no button: the page states that the update is available and invites you to update from the TrueNAS apps interface (or your platform's) by changing the image tag to the new version.
+
+**Notice.** Those with read permission on `settings` see at the top of every page a notice with the text "Update available: vX.Y.Z" and the «Go to updates» button. The check happens at sign-in and then every 6 hours. «Dismiss» hides it **for that version** (the choice is remembered in this browser): it comes back when an even newer version is released.
+
+The technical settings (`UPDATER_MODE`, `UPDATER_DIR`, `GITHUB_REPO`, `UPDATE_CHECK_TOKEN`) are server environment variables, not fields of this page.
 
 <a id="admin-data-other-admin"></a>
 
@@ -1420,7 +1461,7 @@ This table lists all the application's screens, the path (address) used to reach
 | Administration | Users | `/admin/users` | `users` | User management ([User management](#roles-permissions-users)) |
 | Administration | Permissions | `/admin/permissions` | `permissions` | Permissions matrix ([The permissions matrix](#roles-permissions-matrix)) |
 | Administration | Resource types | `/admin/resource-types` | `resource_types` | Resource types ([Resource types](#roles-permissions-resource-types)) |
-| Administration | Application settings | `/admin/settings` | `settings` | Daily hours of tasks and attachment settings ([Application settings](#admin-data-settings)) |
+| Administration | Application settings | `/admin/settings` | `settings` | Daily hours of tasks, attachment settings and updates ([Application settings](#admin-data-settings), [Updates](#admin-data-updates)) |
 | Administration | Import/Export | `/admin/data` | `import_export` (export or create) | JSON copy of the data ([JSON Import/Export](#admin-data)) |
 
 <a id="screens-index-detail"></a>
@@ -1433,6 +1474,7 @@ They have no menu item: you reach them from lists, from notifications or from th
 | --- | --- | --- | --- |
 | Sign-in | `/login` | None | Sign-in page; with a valid session it leads to the home page |
 | Guide | `/guide` | Sign-in only | This guide, available to every authenticated user in the interface language |
+| What's new | `/whats-new` | Sign-in only | Installed version and notes of the latest versions ([What's new](#getting-started-whats-new)); the application-updated notification leads here |
 | Project page | `/projects/:projectId` | `projects` | With the archive and report tabs, according to permissions |
 | Task page | `/projects/:projectId/tasks/:taskId` | `projects`, `tasks` | Bars, slots, time log, attachments, comments, reports |
 | Link to a task | `/tasks/:taskId` | `tasks` | Redirects to the task page (used by notifications) |

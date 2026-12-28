@@ -1,0 +1,12 @@
+# Build locale dai sorgenti invece di scaricare l'immagine:
+#   docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
+# L'immagine costruita prende il nome/tag di PJPLAN_IMAGE:PJPLAN_TAG (usato anche da backup e restore).
+# APP_VERSION / APP_COMMIT sono facoltative (default "dev" e vuoto).
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        APP_VERSION: ${APP_VERSION:-dev}
+        APP_COMMIT: ${APP_COMMIT:-}

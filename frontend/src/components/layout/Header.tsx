@@ -4,7 +4,9 @@ import { authApi } from '../../api/endpoints';
 import { setAccessToken } from '../../api/http';
 import { useI18n } from '../../i18n';
 import { notifyError } from '../../lib/errors';
+import { versionLabel } from '../../lib/updates';
 import { useAuthStore } from '../../stores/auth';
+import { useAppVersion } from '../../stores/system';
 import { toast } from '../../stores/toast';
 import { useUiStore } from '../../stores/ui';
 import { Icon } from '../Icon';
@@ -76,6 +78,7 @@ export function Header() {
   const { theme, toggleTheme, setLang, sidebarOpen, setSidebarOpen } = useUiStore();
   const [menuOpen, setMenuOpen] = useState(false);
   const [changingPassword, setChangingPassword] = useState(false);
+  const version = useAppVersion();
 
   return (
     <header className="app-header">
@@ -93,6 +96,11 @@ export function Header() {
         <img src="/favicon.svg" alt="" width={26} height={26} />
         <span>{t('app.name')}</span>
       </Link>
+      {version && (
+        <Link to="/whats-new" className="app-version" title={t('whatsNew.versionTitle')} data-testid="app-version">
+          {versionLabel(version.version)}
+        </Link>
+      )}
       <div className="header-spacer" />
       <div className="header-actions">
         <div className="lang-switch" role="group" aria-label={t('header.language')}>

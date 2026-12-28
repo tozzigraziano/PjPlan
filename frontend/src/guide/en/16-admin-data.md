@@ -42,7 +42,7 @@ It is not a continuous synchronisation tool: for the same reason (new records on
 
 ## Application settings {#settings}
 
-The «Administration» › «Application settings» page (path `/admin/settings`) is visible to whoever has read permission on the `settings` section; changing values also requires update permission (by default only the administrator). It contains the **daily hours of tasks** and the **attachment** settings ([Notes and attached documents](#project-modules-attachments)); each group is stored with «Save».
+The «Administration» › «Application settings» page (path `/admin/settings`) is visible to whoever has read permission on the `settings` section; changing values also requires update permission (by default only the administrator). It contains the **daily hours of tasks** and the **attachment** settings ([Notes and attached documents](#project-modules-attachments)); each group is stored with «Save». At the bottom there is the «Updates» section ([Updates](#admin-data-updates)).
 
 | Setting | Meaning |
 | --- | --- |
@@ -54,6 +54,34 @@ The «Administration» › «Application settings» page (path `/admin/settings`
 Why allowed folders: copying a path means the **server** reads that file; without a closed list, a user could have any server file copied and downloaded. With an empty list nothing is copied and the page warns with «Copying is enabled but the list is empty: no typed path will be copied.». These rules also apply: only regular files within the size limit are copied (`ATTACHMENTS_MAX_MB` variable, 25 MB by default); a disk root is not allowed, nor folders that contain the dedicated folder or are inside it.
 
 The default country for holidays stays on the «Holidays» page ([Default country](#holidays-default-country)).
+
+## Updates {#updates}
+
+At the bottom of the «Application settings» page there is the «Updates» section, visible to those who have read permission on the `settings` section. **Starting** an update also requires update permission (by default only the administrator); those who can only read see the information but not the «Update» button.
+
+The section shows:
+
+- «Installed version» (with the commit identifier, when known);
+- «Update mode»: **«From the application: update agent running»**, **«From the application: update agent not reachable»** or **«Manual: updating from this page is not configured»** (chosen at installation time with the `UPDATER_MODE` variable, `agent` or `none`, the default);
+- «Latest published version» with its date, the «Release notes» and the «Open the release on GitHub» link.
+
+**Checking for news.** The application reads the latest **stable** release (drafts and pre-releases are ignored) from the configured GitHub repository (`GITHUB_REPO`; if the repository is private a read-only token is needed in `UPDATE_CHECK_TOKEN`). The result is kept in memory for one hour (five minutes if the check failed); «Check for updates» repeats the check immediately, but at most once per minute. If the server has no Internet access, or GitHub limits the requests, the reason is shown and the rest of the page keeps working.
+
+**Updating from the application** (agent mode only):
+
+1. Press «Update»: the «Update the application?» window appears, reminding you that the application will be **unavailable for a few tens of seconds**, that an **automatic backup** is taken first and that, **if anything fails, the previous version is restored**.
+2. By confirming with «Update», the application does not run anything by itself: it writes a request that is picked up by an **update agent installed on the server**. You can update **only to the latest published version and only if it is newer** than the installed one (no going back to earlier versions, no arbitrary versions) and **one request at a time**.
+3. The page shows the progress, refreshed every few seconds, with the current phase («Backup», «Download», «Image», «Restart», «Check») and the agent's message. During the restart the page may not get an answer for a moment: this is normal and is reported.
+4. When the update ends the page **reloads by itself** on the new version and all users receive the application-updated notification ([What's new](#getting-started-whats-new)).
+5. If the update fails, «The update failed.» appears, with the indication that the previous version has been restored (if the rollback took place) and the agent's «Last log lines». After an error you can try again with «Update».
+
+If the agent is not reachable the «Update» button is disabled and the page explains why: check that the update service is running on the server. If an update is already in progress (even one started by another administrator) another one cannot be started.
+
+**Manual mode.** Without an agent (for example on TrueNAS) there is no button: the page states that the update is available and invites you to update from the TrueNAS apps interface (or your platform's) by changing the image tag to the new version.
+
+**Notice.** Those with read permission on `settings` see at the top of every page a notice with the text "Update available: vX.Y.Z" and the «Go to updates» button. The check happens at sign-in and then every 6 hours. «Dismiss» hides it **for that version** (the choice is remembered in this browser): it comes back when an even newer version is released.
+
+The technical settings (`UPDATER_MODE`, `UPDATER_DIR`, `GITHUB_REPO`, `UPDATE_CHECK_TOKEN`) are server environment variables, not fields of this page.
 
 ## Other administration pages {#other-admin}
 

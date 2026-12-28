@@ -26,7 +26,7 @@ This table lists all the application's screens, the path (address) used to reach
 | Administration | Users | `/admin/users` | `users` | User management ([User management](#roles-permissions-users)) |
 | Administration | Permissions | `/admin/permissions` | `permissions` | Permissions matrix ([The permissions matrix](#roles-permissions-matrix)) |
 | Administration | Resource types | `/admin/resource-types` | `resource_types` | Resource types ([Resource types](#roles-permissions-resource-types)) |
-| Administration | Application settings | `/admin/settings` | `settings` | Daily hours of tasks and attachment settings ([Application settings](#admin-data-settings)) |
+| Administration | Application settings | `/admin/settings` | `settings` | Daily hours of tasks, attachment settings and updates ([Application settings](#admin-data-settings), [Updates](#admin-data-updates)) |
 | Administration | Import/Export | `/admin/data` | `import_export` (export or create) | JSON copy of the data ([JSON Import/Export](#admin-data)) |
 
 ## Detail and service screens {#detail}
@@ -37,6 +37,7 @@ They have no menu item: you reach them from lists, from notifications or from th
 | --- | --- | --- | --- |
 | Sign-in | `/login` | None | Sign-in page; with a valid session it leads to the home page |
 | Guide | `/guide` | Sign-in only | This guide, available to every authenticated user in the interface language |
+| What's new | `/whats-new` | Sign-in only | Installed version and notes of the latest versions ([What's new](#getting-started-whats-new)); the application-updated notification leads here |
 | Project page | `/projects/:projectId` | `projects` | With the archive and report tabs, according to permissions |
 | Task page | `/projects/:projectId/tasks/:taskId` | `projects`, `tasks` | Bars, slots, time log, attachments, comments, reports |
 | Link to a task | `/tasks/:taskId` | `tasks` | Redirects to the task page (used by notifications) |

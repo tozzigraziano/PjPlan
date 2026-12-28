@@ -141,7 +141,10 @@ async function main(): Promise<void> {
 
   const { createApp } = await import('../src/app.js');
   const { createHttpServer } = await import('../src/http.js');
-  const server = createHttpServer(createApp()).listen(options.port, () => {
+  const { announceVersion } = await import('../src/services/versionAnnouncement.js');
+  const app = createApp();
+  const server = createHttpServer(app).listen(options.port, () => {
+    void announceVersion(app.locals.deps);
     console.log(`PjPlan dev stack ready: API http://localhost:${options.port}/api/v1 (PostgreSQL on port ${dbPort})`);
     console.log(`Data directory: ${options.dataDir}`);
     console.log(`Admin login: ${adminEmail}${process.env.ADMIN_PASSWORD ? '' : ` / ${DEV_DEFAULT_ADMIN_PASSWORD}`}`);

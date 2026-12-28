@@ -6,4 +6,6 @@ export interface AppDeps {
   env: Env;
   prisma: PrismaClient;
   notifier: Notifier;
+  /** fetch usato per il controllo delle release GitHub (sostituibile nei test). */
+  fetchFn?: typeof fetch;
 }

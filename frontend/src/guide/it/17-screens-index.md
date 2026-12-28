@@ -26,7 +26,7 @@ Questa tabella elenca tutte le schermate dell'applicazione, il percorso (indiriz
 | Amministrazione | Utenti | `/admin/users` | `users` | Gestione utenti ([Gestione utenti](#roles-permissions-users)) |
 | Amministrazione | Permessi | `/admin/permissions` | `permissions` | Matrice dei permessi ([La matrice dei permessi](#roles-permissions-matrix)) |
 | Amministrazione | Tipi risorsa | `/admin/resource-types` | `resource_types` | Tipi di risorsa ([Tipi risorsa](#roles-permissions-resource-types)) |
-| Amministrazione | Impostazioni applicazione | `/admin/settings` | `settings` | Ore giornaliere dei task e impostazioni degli allegati ([Impostazioni applicazione](#admin-data-settings)) |
+| Amministrazione | Impostazioni applicazione | `/admin/settings` | `settings` | Ore giornaliere dei task, impostazioni degli allegati e aggiornamenti ([Impostazioni applicazione](#admin-data-settings), [Aggiornamenti](#admin-data-updates)) |
 | Amministrazione | Import/Export | `/admin/data` | `import_export` (esportazione o creazione) | Copia dei dati in JSON ([Import/Export JSON](#admin-data)) |
 
 ## Schermate di dettaglio e di servizio {#detail}
@@ -37,6 +37,7 @@ Non hanno una voce di menu: si raggiungono dagli elenchi, dalle notifiche o dal 
 | --- | --- | --- | --- |
 | Accesso | `/login` | Nessuno | Pagina di accesso; con una sessione valida porta alla pagina iniziale |
 | Guida | `/guide` | Solo l'accesso | Questa guida, disponibile a ogni utente autenticato nella lingua dell'interfaccia |
+| Novità | `/whats-new` | Solo l'accesso | Versione installata e note delle ultime versioni ([Novità](#getting-started-whats-new)); vi rimanda la notifica di applicazione aggiornata |
 | Scheda progetto | `/projects/:projectId` | `projects` | Con le schede (tab) di archivi e report, in base ai permessi |
 | Scheda task | `/projects/:projectId/tasks/:taskId` | `projects`, `tasks` | Barre, slot, consuntivo, allegati, commenti, report |
 | Collegamento a un task | `/tasks/:taskId` | `tasks` | Reindirizza alla scheda del task (usato dalle notifiche) |

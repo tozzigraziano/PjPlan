@@ -42,6 +42,7 @@ L'icona a campana nell'header mostra il numero delle notifiche non lette (dalle 
 | Segnalazione assegnata | L'utente assegnatario | Una segnalazione cliente gli viene assegnata | Tab «Segnalazioni cliente» del progetto |
 | Ore pianificate superate | Responsabile del task e project manager del progetto (non l'autore) | Un consuntivo porta le ore registrate oltre le pianificate | Task |
 | Conflitto di assegnazione | Responsabile del task, project manager e utenti collegati alla risorsa (non l'autore) | Si salva uno slot con avviso `RESOURCE_OVERLOAD` (somma delle ore oltre la capacità; la semplice sovrapposizione non notifica) | Task |
+| Applicazione aggiornata | Tutti gli utenti attivi | L'applicazione si avvia con una versione più recente dell'ultima annunciata, cioè dopo un aggiornamento (alla prima installazione non c'è nessuna notifica) | «Novità» |
 
 Le notifiche sono personali: ognuno vede solo le proprie.
 

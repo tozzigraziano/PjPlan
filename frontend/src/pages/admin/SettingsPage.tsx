@@ -13,6 +13,7 @@ import { SECTION } from '../../lib/permissions';
 import { useAsync } from '../../lib/useAsync';
 import { useCan } from '../../stores/auth';
 import { toast } from '../../stores/toast';
+import { UpdatesPanel } from './UpdatesPanel';
 
 interface AttachmentSettingsData {
   mode: AttachmentsMode;
@@ -214,6 +215,7 @@ export function SettingsPage() {
         <h2>{t('settings.attachments.title')}</h2>
         <AsyncContent state={state}>{(data) => <AttachmentSettingsForm key={JSON.stringify(data)} initial={data} onSaved={state.setData} />}</AsyncContent>
       </div>
+      <UpdatesPanel />
     </section>
   );
 }

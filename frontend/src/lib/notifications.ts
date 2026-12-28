@@ -10,6 +10,7 @@ export const NOTIFICATION_TYPES = [
   'issue_assigned',
   'task_over_planned',
   'assignment_conflict',
+  'app_updated',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -67,6 +68,10 @@ export function describeNotification(
       const match = /^Assignment conflict on task "(.*?)":/s.exec(message);
       return match ? { key: 'notif.assignment_conflict', params: { task: match[1] } } : fallback;
     }
+    case 'app_updated': {
+      const match = /^Application updated to version (\S+)$/.exec(message);
+      return match ? { key: 'notif.app_updated', params: { version: match[1] } } : fallback;
+    }
     default:
       return fallback;
   }
@@ -86,7 +91,7 @@ export function notificationText(
 }
 
 /** Percorsi interni a cui può rimandare una notifica (il link del server non viene mai seguito se esterno). */
-const INTERNAL_LINK = /^\/(tasks\/\d+|projects\/\d+(\/[a-z-]+)?|leave-requests)$/;
+const INTERNAL_LINK = /^\/(tasks\/\d+|projects\/\d+(\/[a-z-]+)?|leave-requests|whats-new)$/;
 
 /** Destinazione nell'app di una notifica, oppure null se il link manca o non è interno/riconosciuto. */
 export function notificationTarget(link: string | null | undefined): string | null {

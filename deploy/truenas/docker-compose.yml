@@ -1,0 +1,240 @@
+# PjPlan su TrueNAS SCALE: stack autonomo (PostgreSQL + app + Caddy HTTPS + backup) in UN SOLO file.
+# Si incolla in Apps -> Discover Apps -> Custom App -> "Install via YAML" (TrueNAS 24.10 "Electric Eel" o successivo,
+# app basate su Docker Compose). Guida passo-passo: docs/install-truenas.md.
+#
+# Va tenuto allineato a docker-compose.yml (stessi servizi e variabili): lo verifica scripts/check-compose-sync.mjs.
+# Differenze volute rispetto al compose principale:
+#   - dati su dataset (bind mount) invece che su volumi nominati, tranne i certificati propri ("certs");
+#   - porte 8080/8443 (la 80/443 sono dell'interfaccia di TrueNAS);
+#   - nessun agente di aggiornamento (UPDATER_MODE=none): si aggiorna cambiando il tag dell'immagine e "Redeploy";
+#   - nessun file esterno (.env, ./updater): i valori sono scritti qui.
+#
+# ============================== DA MODIFICARE PRIMA DI INSTALLARE ==============================
+# 1. Percorso dei dataset: sostituisci OVUNQUE "/mnt/tank/pjplan" con il tuo (es. /mnt/miopool/pjplan) e crea i dataset
+#    <percorso>/db, <percorso>/attachments, <percorso>/backups, <percorso>/caddy (vedi la guida per i permessi).
+#    (In alternativa imposta la variabile PJPLAN_DATA, se la tua versione di TrueNAS la accetta.)
+# 2. Segreti: con "Trova e sostituisci" dell'editor sostituisci ogni occorrenza di
+#      CAMBIA_PASSWORD_DB       con una password casuale (solo lettere e numeri: entra nella DATABASE_URL)
+#      CAMBIA_JWT_ACCESS        con una stringa casuale lunga (es. openssl rand -hex 48)
+#      CAMBIA_JWT_REFRESH       con un'altra stringa casuale lunga e DIVERSA dalla precedente
+#      CAMBIA_PASSWORD_ADMIN    con la password iniziale dell'amministratore (min. 8 caratteri)
+#    e ADMIN_EMAIL con la tua email. Non committare né condividere il file dopo aver inserito i segreti.
+# 3. Nome host: sostituisci CAMBIA_HOST con il nome DNS o l'IP di TrueNAS con cui gli utenti apriranno l'app
+#    (PJPLAN_HOST e CORS_ORIGIN, che deve essere ESATTAMENTE l'URL https con la porta: https://CAMBIA_HOST:8443).
+# 4. Versione: il tag dell'immagine (${PJPLAN_TAG:-latest}) sostituiscilo con una versione precisa, es. 1.2.3.
+# ===============================================================================================
+
+x-pjplan-image: &pjplan-image ${PJPLAN_IMAGE:-ghcr.io/tozzigraziano/pjplan}:${PJPLAN_TAG:-latest}
+
+services:
+  db:
+    image: ${POSTGRES_IMAGE:-postgres:16}
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: pjplan
+      POSTGRES_PASSWORD: CAMBIA_PASSWORD_DB
+      POSTGRES_DB: pjplan
+      TZ: Europe/Rome
+    volumes:
+      - ${PJPLAN_DATA:-/mnt/tank/pjplan}/db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pjplan -d pjplan"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+  # Assegna all'utente dell'app (uid 10001) i dataset condivisi con l'host; termina subito
+  init-perms:
+    image: *pjplan-image
+    user: "0:0"
+    restart: "no"
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["chown 10001:10001 /data/attachments /backups 2>/dev/null || true"]
+    healthcheck:
+      disable: true
+    volumes:
+      - ${PJPLAN_DATA:-/mnt/tank/pjplan}/attachments:/data/attachments
+      - ${PJPLAN_DATA:-/mnt/tank/pjplan}/backups:/backups
+
+  app:
+    image: *pjplan-image
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      init-perms:
+        condition: service_completed_successfully
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      TZ: Europe/Rome
+      DATABASE_URL: postgresql://pjplan:CAMBIA_PASSWORD_DB@db:5432/pjplan?schema=public
+      JWT_ACCESS_SECRET: CAMBIA_JWT_ACCESS
+      JWT_REFRESH_SECRET: CAMBIA_JWT_REFRESH
+      ADMIN_EMAIL: admin@example.com
+      ADMIN_PASSWORD: CAMBIA_PASSWORD_ADMIN
+      CORS_ORIGIN: https://CAMBIA_HOST:8443
+      ATTACHMENTS_MAX_MB: "25"
+      IMPORT_MAX_BODY_MB: "50"
+      LOG_LEVEL: info
+      DEFAULT_COUNTRY: IT
+      SERVE_FRONTEND: "true"
+      TRUST_PROXY: "true"
+      UPDATER_MODE: none
+      GITHUB_REPO: tozzigraziano/PjPlan
+      UPDATE_CHECK_TOKEN: ""
+    volumes:
+      - ${PJPLAN_DATA:-/mnt/tank/pjplan}/attachments:/data/attachments
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+  caddy:
+    image: ${CADDY_IMAGE:-caddy:2}
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    ports:
+      - "8080:80"
+      - "8443:443"
+    environment:
+      PJPLAN_HOST: CAMBIA_HOST
+      TLS_MODE: internal
+      HTTPS_PORT: "8443"
+      ACME_DNS_DIRECTIVE: ""
+    volumes:
+      - ${PJPLAN_DATA:-/mnt/tank/pjplan}/caddy/data:/data
+      - ${PJPLAN_DATA:-/mnt/tank/pjplan}/caddy/config:/config
+      - certs:/certs:ro
+    configs:
+      - source: caddyfile
+        target: /etc/caddy/Caddyfile
+      - source: tls_internal
+        target: /etc/caddy/tls/internal.conf
+      - source: tls_acme
+        target: /etc/caddy/tls/acme.conf
+      - source: tls_dns
+        target: /etc/caddy/tls/dns.conf
+      - source: tls_custom
+        target: /etc/caddy/tls/custom.conf
+
+  backup:
+    image: *pjplan-image
+    restart: unless-stopped
+    entrypoint: ["/usr/bin/tini", "--", "/app/deploy/backup/backup-loop.sh"]
+    depends_on:
+      db:
+        condition: service_healthy
+      # Parte dopo l'app così il primo backup trova già lo schema applicato
+      app:
+        condition: service_healthy
+      init-perms:
+        condition: service_completed_successfully
+    environment:
+      TZ: Europe/Rome
+      DATABASE_URL: postgresql://pjplan:CAMBIA_PASSWORD_DB@db:5432/pjplan?schema=public
+      BACKUP_TIME: "03:00"
+      BACKUP_KEEP_DAILY: "7"
+      BACKUP_KEEP_WEEKLY: "4"
+      BACKUP_KEEP_MONTHLY: "6"
+    healthcheck:
+      disable: true
+    volumes:
+      - ${PJPLAN_DATA:-/mnt/tank/pjplan}/attachments:/data/attachments:ro
+      - ${PJPLAN_DATA:-/mnt/tank/pjplan}/backups:/backups
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+  # Ripristino guidato (non parte con "up"; su TrueNAS si lancia con "docker run", vedi docs/install-truenas.md)
+  restore:
+    image: *pjplan-image
+    profiles: ["tools"]
+    entrypoint: ["/usr/bin/tini", "--", "/app/deploy/backup/restore.sh"]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://pjplan:CAMBIA_PASSWORD_DB@db:5432/pjplan?schema=public
+    healthcheck:
+      disable: true
+    volumes:
+      - ${PJPLAN_DATA:-/mnt/tank/pjplan}/attachments:/data/attachments
+      - ${PJPLAN_DATA:-/mnt/tank/pjplan}/backups:/backups:ro
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+volumes:
+  # Certificato/chiave propri (TLS_MODE=custom): cert.pem e key.pem, vedi docs/install-truenas.md
+  certs:
+
+# I "$$" diventano "$" dopo l'interpolazione di Compose: i {$VAR} sono variabili d'ambiente lette da Caddy
+configs:
+  caddyfile:
+    content: |
+      {
+        admin off
+        # Il reindirizzamento HTTP -> HTTPS è esplicito (sotto) per rispettare la porta pubblicata
+        auto_https disable_redirects
+      }
+
+      :80 {
+        # Certificato radice della CA interna di Caddy (TLS_MODE=internal), da installare sui client
+        @rootca path /pjplan-root-ca.crt
+        handle @rootca {
+          root * /data/caddy/pki/authorities/local
+          rewrite * /root.crt
+          header Content-Disposition "attachment; filename=pjplan-root-ca.crt"
+          header Content-Type application/x-x509-ca-cert
+          file_server
+        }
+        handle {
+          redir https://{$$PJPLAN_HOST}:{$$HTTPS_PORT}{uri} permanent
+        }
+      }
+
+      {$$PJPLAN_HOST} {
+        import /etc/caddy/tls/{$$TLS_MODE}.conf
+
+        # Allegati (25 MB) e import JSON (50 MB) di default
+        request_body {
+          max_size 64MB
+        }
+        encode zstd gzip
+
+        header {
+          X-Content-Type-Options nosniff
+          X-Frame-Options DENY
+          Referrer-Policy strict-origin-when-cross-origin
+          Permissions-Policy "camera=(), microphone=(), geolocation=()"
+          -Server
+        }
+
+        # Il WebSocket (/api/v1/ws) passa dallo stesso reverse proxy
+        reverse_proxy app:3000
+      }
+  tls_internal:
+    content: |
+      tls internal
+  tls_acme:
+    content: |
+      # Certificato Let's Encrypt automatico (HTTP-01): richiede il dominio pubblico e la porta 80 raggiungibile
+      header Strict-Transport-Security "max-age=31536000"
+  tls_dns:
+    content: |
+      # Let's Encrypt con DNS-01: serve un'immagine di Caddy con il plugin DNS (CADDY_IMAGE) e ACME_DNS_DIRECTIVE
+      tls {
+        dns {$$ACME_DNS_DIRECTIVE}
+      }
+      header Strict-Transport-Security "max-age=31536000"
+  tls_custom:
+    content: |
+      # Certificato proprio: /certs/cert.pem e /certs/key.pem (volume "certs")
+      tls /certs/cert.pem /certs/key.pem
+      header Strict-Transport-Security "max-age=31536000"

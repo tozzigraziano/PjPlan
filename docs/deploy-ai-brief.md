@@ -1,5 +1,7 @@
 # Brief per l'IA: installazione e aggiornamento di PjPlan (VM e TrueNAS)
 
+> **Documento superato.** Questo brief ha guidato la Fase 6 ed è stato **realizzato**: le decisioni vigenti sono nella sezione «Fase 6 – Distribuzione e aggiornamenti» di `docs/roadmap.md` e la documentazione operativa è nelle guide `docs/deploy-overview.md`, `docs/install-linux.md`, `docs/install-windows.md`, `docs/install-truenas.md` e `docs/release-process.md`. Dove il brief differisce (ad esempio `UPDATER_MODE=none|agent` invece di `sidecar`, agente sull'host al posto del contenitore «updater», `deploy/backup.sh` e `restore.sh` come wrapper dei servizi del compose) fanno fede le guide e gli script. Il testo che segue è conservato solo come storico.
+
 Documento da dare in input a un assistente IA per generare tutto ciò che serve a installare PjPlan in produzione e a gestirne gli aggiornamenti. Non contiene codice di deploy: descrive requisiti, vincoli e consegne attese. Prima di scrivere codice leggere `docs/project-specs.md`, `.github/copilot-instructions.md` e `backend/.env.example`.
 
 ## 1. Obiettivo

@@ -93,13 +93,23 @@ L'idea centrale è il **monte ore**: ogni task nasce con le ore pianificate, le 
 
 ### Struttura dell'interfaccia
 
-- **Header fisso:** nome dell'applicazione (riporta alla pagina iniziale), selettore lingua, tema, campanella delle notifiche ([Notifiche](#comments-notifications-bell)), menu utente, «Esci» e il collegamento alla guida (icona libro).
+- **Fisso in alto (header):** nome dell'applicazione (riporta alla pagina iniziale) con accanto la versione installata (per esempio `v1.2.0`, che apre la pagina «Novità»), selettore lingua, tema, campanella delle notifiche ([Notifiche](#comments-notifications-bell)), menu utente, «Esci» e il collegamento alla guida (icona libro).
 - **Menu laterale**, organizzato in gruppi: «Lavoro» (Dashboard, Le mie assegnazioni, Pianificazione, Progetti), «Viste» (Gantt, Bacheca Kanban, Carico risorse, Calendario controlli, Avvisi, Revisione attività, Annotazioni, Mappa attività), «Anagrafiche» (Clienti, Risorse, Ferie e permessi, Festività, Template) e «Amministrazione» (Utenti, Permessi, Tipi risorsa, Import/Export). Un gruppo senza voci utilizzabili non compare.
 - **Percorso (breadcrumb)** sopra il titolo: mostra dove ti trovi (ad esempio Clienti › cliente › progetto › task) e permette di risalire.
 - **Tablet e smartphone:** il menu si apre con il pulsante a tre righe nell'header e si richiude dopo ogni scelta; tabelle e pianificazione scorrono in orizzontale.
 - **Accessibilità:** il primo collegamento raggiungibile con il tasto Tab è «Vai al contenuto»; gli stati sono indicati da etichette di testo oltre che dal colore; le barre dei task hanno un'alternativa testuale.
 
 **Il menu dipende dai permessi.** Vedi solo le voci per cui il tuo ruolo ha almeno il permesso di lettura sulle sezioni coinvolte. I permessi vengono riletti quando la finestra torna in primo piano. Se apri a mano un indirizzo non consentito compare «Accesso negato»; se il ruolo non ha alcuna sezione compare un avviso che invita a contattare un amministratore. Il server resta comunque l'autorità: nascondere una voce non è l'unica protezione.
+
+<a id="getting-started-whats-new"></a>
+
+### Novità e versione installata
+
+La versione installata compare nell'header, accanto al nome dell'applicazione (sugli schermi stretti, in fondo al menu laterale). Cliccandola, o aprendo l'indirizzo `/whats-new`, si apre la pagina «Novità»: è disponibile a **ogni utente autenticato**, senza permessi particolari, e mostra la versione in uso («In uso») e le note delle ultime versioni, divise per sezioni («Aggiunto», «Modificato», «Corretto», «Rimosso»).
+
+- Quando l'applicazione viene aggiornata a una versione più recente, **tutti gli utenti attivi** ricevono una notifica che rimanda a questa pagina ([Quando arriva una notifica](#comments-notifications-types)). La notifica arriva una sola volta per versione: riavviare l'applicazione non la ripete.
+- Le note sono scritte in italiano, anche se usi l'interfaccia in inglese.
+- Chi amministra l'installazione trova in più gli aggiornamenti disponibili: vedi [Aggiornamenti](#admin-data-updates).
 
 <a id="getting-started-shortcuts"></a>
 
@@ -1115,6 +1125,7 @@ L'icona a campana nell'header mostra il numero delle notifiche non lette (dalle 
 | Segnalazione assegnata | L'utente assegnatario | Una segnalazione cliente gli viene assegnata | Tab «Segnalazioni cliente» del progetto |
 | Ore pianificate superate | Responsabile del task e project manager del progetto (non l'autore) | Un consuntivo porta le ore registrate oltre le pianificate | Task |
 | Conflitto di assegnazione | Responsabile del task, project manager e utenti collegati alla risorsa (non l'autore) | Si salva uno slot con avviso `RESOURCE_OVERLOAD` (somma delle ore oltre la capacità; la semplice sovrapposizione non notifica) | Task |
+| Applicazione aggiornata | Tutti gli utenti attivi | L'applicazione si avvia con una versione più recente dell'ultima annunciata, cioè dopo un aggiornamento (alla prima installazione non c'è nessuna notifica) | «Novità» |
 
 Le notifiche sono personali: ognuno vede solo le proprie.
 
@@ -1369,7 +1380,7 @@ Non è uno strumento di sincronizzazione continua: per lo stesso motivo (nuovi r
 
 ### Impostazioni applicazione
 
-La pagina «Amministrazione» › «Impostazioni applicazione» (percorso `/admin/settings`) è visibile a chi ha il permesso di lettura sulla sezione `settings`; per modificare serve anche il permesso di modifica (per impostazione predefinita solo l'amministratore). Contiene le **ore giornaliere dei task** e le impostazioni degli **allegati** ([Note e documenti allegati](#project-modules-attachments)); ogni gruppo si salva con «Salva».
+La pagina «Amministrazione» › «Impostazioni applicazione» (percorso `/admin/settings`) è visibile a chi ha il permesso di lettura sulla sezione `settings`; per modificare serve anche il permesso di modifica (per impostazione predefinita solo l'amministratore). Contiene le **ore giornaliere dei task** e le impostazioni degli **allegati** ([Note e documenti allegati](#project-modules-attachments)); ogni gruppo si salva con «Salva». In fondo c'è la sezione «Aggiornamenti» ([Aggiornamenti](#admin-data-updates)).
 
 | Impostazione | Significato |
 | --- | --- |
@@ -1381,6 +1392,36 @@ La pagina «Amministrazione» › «Impostazioni applicazione» (percorso `/admi
 Perché le cartelle consentite: copiare un percorso significa che è il **server** a leggere quel file; senza un elenco chiuso, un utente potrebbe farsi copiare e scaricare qualsiasi file del server. Con l'elenco vuoto non si copia nulla e la pagina avvisa con «La copia è attiva ma l'elenco è vuoto: nessun percorso digitato verrà copiato.». Valgono inoltre queste regole: si copiano solo file regolari entro il limite di dimensione (variabile `ATTACHMENTS_MAX_MB`, 25 MB per impostazione predefinita); non sono ammesse la radice del disco né cartelle che contengono la cartella dedicata o sono al suo interno.
 
 Il paese predefinito delle festività resta nella pagina «Festività» ([Paese predefinito](#holidays-default-country)).
+
+<a id="admin-data-updates"></a>
+
+### Aggiornamenti
+
+In fondo alla pagina «Impostazioni applicazione» c'è la sezione «Aggiornamenti», visibile a chi ha il permesso di lettura sulla sezione `settings`. **Avviare** un aggiornamento richiede anche il permesso di modifica (per impostazione predefinita solo l'amministratore); chi può solo leggere vede le informazioni ma non il pulsante «Aggiorna».
+
+La sezione mostra:
+
+- «Versione installata» (con l'identificativo del commit, se noto);
+- «Modalità di aggiornamento»: **«Dall'applicazione: agente di aggiornamento attivo»**, **«Dall'applicazione: agente di aggiornamento non raggiungibile»** oppure **«Manuale: l'aggiornamento da questa pagina non è configurato»** (si sceglie in fase di installazione con la variabile `UPDATER_MODE`, `agent` oppure `none`, predefinita);
+- «Ultima versione pubblicata» con la data, le «Note della versione» e il collegamento «Apri la release su GitHub».
+
+**Controllo delle novità.** L'applicazione legge l'ultima release **stabile** (bozze e pre-release sono ignorate) dal repository GitHub configurato (`GITHUB_REPO`; se il repository è privato serve un token di sola lettura in `UPDATE_CHECK_TOKEN`). Il risultato resta in memoria per un'ora (cinque minuti se il controllo è fallito); «Controlla aggiornamenti» ripete subito il controllo, ma al massimo una volta al minuto. Se il server non ha accesso a Internet, o GitHub limita le richieste, compare il motivo e il resto della pagina continua a funzionare.
+
+**Aggiornare dall'applicazione** (solo modalità con agente):
+
+1. Premi «Aggiorna»: compare la finestra «Aggiornare l'applicazione?», che ricorda che l'applicazione sarà **indisponibile per qualche decina di secondi**, che prima viene fatto un **backup automatico** e che, **in caso di errore, si torna alla versione precedente**.
+2. Confermando con «Aggiorna», l'applicazione non esegue nulla da sola: scrive una richiesta che viene presa in carico da un **agente di aggiornamento installato sul server**. È possibile aggiornare **solo all'ultima versione pubblicata e solo se più recente** di quella installata (niente ritorni a versioni precedenti né versioni arbitrarie) e **una richiesta alla volta**.
+3. La pagina mostra l'avanzamento, aggiornato ogni pochi secondi, con la fase corrente («Backup», «Download», «Immagine», «Riavvio», «Verifica») e il messaggio dell'agente. Durante il riavvio la pagina può non ricevere risposta per qualche istante: è normale e viene segnalato.
+4. A fine aggiornamento la pagina si **ricarica da sola** sulla nuova versione e tutti gli utenti ricevono la notifica di applicazione aggiornata ([Novità](#getting-started-whats-new)).
+5. Se l'aggiornamento non riesce compare «Aggiornamento non riuscito.», con l'indicazione che è stata ripristinata la versione precedente (se il ripristino è avvenuto) e le «Ultime righe del log» dell'agente. Dopo un errore si può riprovare con «Aggiorna».
+
+Se l'agente non è raggiungibile il pulsante «Aggiorna» è disattivato e la pagina spiega perché: verifica che il servizio di aggiornamento sia in esecuzione sul server. Se un aggiornamento è già in corso (anche avviato da un altro amministratore) non se ne può avviare un altro.
+
+**Modalità manuale.** Senza agente (per esempio su TrueNAS) non c'è il pulsante: la pagina indica che l'aggiornamento è disponibile e invita ad aggiornare dall'interfaccia delle app di TrueNAS (o della tua piattaforma) cambiando il tag dell'immagine con la nuova versione.
+
+**Avviso.** Chi ha il permesso di lettura su `settings` vede in alto, in ogni pagina, un avviso con il testo "Aggiornamento disponibile: vX.Y.Z" e il pulsante «Vai agli aggiornamenti». Il controllo avviene all'accesso e poi ogni 6 ore. «Chiudi avviso» lo nasconde **per quella versione** (la scelta è ricordata in questo browser): ricompare quando esce una versione ancora più recente.
+
+Le impostazioni tecniche (`UPDATER_MODE`, `UPDATER_DIR`, `GITHUB_REPO`, `UPDATE_CHECK_TOKEN`) sono variabili d'ambiente del server, non campi di questa pagina.
 
 <a id="admin-data-other-admin"></a>
 
@@ -1420,7 +1461,7 @@ Questa tabella elenca tutte le schermate dell'applicazione, il percorso (indiriz
 | Amministrazione | Utenti | `/admin/users` | `users` | Gestione utenti ([Gestione utenti](#roles-permissions-users)) |
 | Amministrazione | Permessi | `/admin/permissions` | `permissions` | Matrice dei permessi ([La matrice dei permessi](#roles-permissions-matrix)) |
 | Amministrazione | Tipi risorsa | `/admin/resource-types` | `resource_types` | Tipi di risorsa ([Tipi risorsa](#roles-permissions-resource-types)) |
-| Amministrazione | Impostazioni applicazione | `/admin/settings` | `settings` | Ore giornaliere dei task e impostazioni degli allegati ([Impostazioni applicazione](#admin-data-settings)) |
+| Amministrazione | Impostazioni applicazione | `/admin/settings` | `settings` | Ore giornaliere dei task, impostazioni degli allegati e aggiornamenti ([Impostazioni applicazione](#admin-data-settings), [Aggiornamenti](#admin-data-updates)) |
 | Amministrazione | Import/Export | `/admin/data` | `import_export` (esportazione o creazione) | Copia dei dati in JSON ([Import/Export JSON](#admin-data)) |
 
 <a id="screens-index-detail"></a>
@@ -1433,6 +1474,7 @@ Non hanno una voce di menu: si raggiungono dagli elenchi, dalle notifiche o dal 
 | --- | --- | --- | --- |
 | Accesso | `/login` | Nessuno | Pagina di accesso; con una sessione valida porta alla pagina iniziale |
 | Guida | `/guide` | Solo l'accesso | Questa guida, disponibile a ogni utente autenticato nella lingua dell'interfaccia |
+| Novità | `/whats-new` | Solo l'accesso | Versione installata e note delle ultime versioni ([Novità](#getting-started-whats-new)); vi rimanda la notifica di applicazione aggiornata |
 | Scheda progetto | `/projects/:projectId` | `projects` | Con le schede (tab) di archivi e report, in base ai permessi |
 | Scheda task | `/projects/:projectId/tasks/:taskId` | `projects`, `tasks` | Barre, slot, consuntivo, allegati, commenti, report |
 | Collegamento a un task | `/tasks/:taskId` | `tasks` | Reindirizza alla scheda del task (usato dalle notifiche) |

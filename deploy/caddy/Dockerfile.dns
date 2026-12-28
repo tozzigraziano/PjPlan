@@ -1,0 +1,12 @@
+# Caddy con il plugin DNS del tuo provider, per TLS_MODE=dns (certificato Let's Encrypt via DNS-01).
+# Esempio (Cloudflare):
+#   docker build -f deploy/caddy/Dockerfile.dns --build-arg DNS_PLUGIN=github.com/caddy-dns/cloudflare -t pjplan-caddy-dns .
+# poi in .env: CADDY_IMAGE=pjplan-caddy-dns e ACME_DNS_DIRECTIVE="cloudflare IL_TUO_TOKEN"
+ARG CADDY_VERSION=2
+FROM caddy:${CADDY_VERSION}-builder AS builder
+ARG DNS_PLUGIN
+RUN test -n "$DNS_PLUGIN" || (echo "Indica --build-arg DNS_PLUGIN=<modulo del provider>" >&2; exit 1)
+RUN xcaddy build --with ${DNS_PLUGIN}
+
+FROM caddy:${CADDY_VERSION}
+COPY --from=builder /usr/bin/caddy /usr/bin/caddy

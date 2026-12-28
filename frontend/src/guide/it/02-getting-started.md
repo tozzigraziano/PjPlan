@@ -26,13 +26,21 @@ L'idea centrale è il **monte ore**: ogni task nasce con le ore pianificate, le 
 
 ## Struttura dell'interfaccia {#layout}
 
-- **Header fisso:** nome dell'applicazione (riporta alla pagina iniziale), selettore lingua, tema, campanella delle notifiche ([Notifiche](#comments-notifications-bell)), menu utente, «Esci» e il collegamento alla guida (icona libro).
+- **Fisso in alto (header):** nome dell'applicazione (riporta alla pagina iniziale) con accanto la versione installata (per esempio `v1.2.0`, che apre la pagina «Novità»), selettore lingua, tema, campanella delle notifiche ([Notifiche](#comments-notifications-bell)), menu utente, «Esci» e il collegamento alla guida (icona libro).
 - **Menu laterale**, organizzato in gruppi: «Lavoro» (Dashboard, Le mie assegnazioni, Pianificazione, Progetti), «Viste» (Gantt, Bacheca Kanban, Carico risorse, Calendario controlli, Avvisi, Revisione attività, Annotazioni, Mappa attività), «Anagrafiche» (Clienti, Risorse, Ferie e permessi, Festività, Template) e «Amministrazione» (Utenti, Permessi, Tipi risorsa, Import/Export). Un gruppo senza voci utilizzabili non compare.
 - **Percorso (breadcrumb)** sopra il titolo: mostra dove ti trovi (ad esempio Clienti › cliente › progetto › task) e permette di risalire.
 - **Tablet e smartphone:** il menu si apre con il pulsante a tre righe nell'header e si richiude dopo ogni scelta; tabelle e pianificazione scorrono in orizzontale.
 - **Accessibilità:** il primo collegamento raggiungibile con il tasto Tab è «Vai al contenuto»; gli stati sono indicati da etichette di testo oltre che dal colore; le barre dei task hanno un'alternativa testuale.
 
 **Il menu dipende dai permessi.** Vedi solo le voci per cui il tuo ruolo ha almeno il permesso di lettura sulle sezioni coinvolte. I permessi vengono riletti quando la finestra torna in primo piano. Se apri a mano un indirizzo non consentito compare «Accesso negato»; se il ruolo non ha alcuna sezione compare un avviso che invita a contattare un amministratore. Il server resta comunque l'autorità: nascondere una voce non è l'unica protezione.
+
+## Novità e versione installata {#whats-new}
+
+La versione installata compare nell'header, accanto al nome dell'applicazione (sugli schermi stretti, in fondo al menu laterale). Cliccandola, o aprendo l'indirizzo `/whats-new`, si apre la pagina «Novità»: è disponibile a **ogni utente autenticato**, senza permessi particolari, e mostra la versione in uso («In uso») e le note delle ultime versioni, divise per sezioni («Aggiunto», «Modificato», «Corretto», «Rimosso»).
+
+- Quando l'applicazione viene aggiornata a una versione più recente, **tutti gli utenti attivi** ricevono una notifica che rimanda a questa pagina ([Quando arriva una notifica](#comments-notifications-types)). La notifica arriva una sola volta per versione: riavviare l'applicazione non la ripete.
+- Le note sono scritte in italiano, anche se usi l'interfaccia in inglese.
+- Chi amministra l'installazione trova in più gli aggiornamenti disponibili: vedi [Aggiornamenti](#admin-data-updates).
 
 ## Scorciatoie da tastiera {#shortcuts}
 

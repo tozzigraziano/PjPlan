@@ -4,6 +4,7 @@ import { batch2It } from './batch2.it';
 import { batch3It } from './batch3.it';
 import { batch4It } from './batch4.it';
 import { batch5It } from './batch5.it';
+import { systemIt } from './system.it';
 import { viewsIt } from './views.it';
 
 export const it = {
@@ -829,5 +830,6 @@ export const it = {
   ...batch3It,
   ...batch4It,
   ...batch5It,
+  ...systemIt,
   ...guideIt,
 } as const;

@@ -66,10 +66,18 @@ describe('notification localisation', () => {
 });
 
 describe('notification links and unread state', () => {
+  it('localises the application update notification and keeps unknown texts as they are', () => {
+    const updated = make(9, 'app_updated', 'Application updated to version 1.2.0', { link: '/whats-new' });
+    expect(text(updated, 'it')).toBe('L\'applicazione è stata aggiornata alla versione 1.2.0');
+    expect(text(updated, 'en')).toBe('The application has been updated to version 1.2.0');
+    expect(text(make(10, 'app_updated', 'Something else'), 'it')).toBe('Something else');
+  });
+
   it('only follows known internal links', () => {
     expect(notificationTarget('/tasks/12')).toBe('/tasks/12');
     expect(notificationTarget('/projects/3/issues')).toBe('/projects/3/issues');
     expect(notificationTarget('/leave-requests')).toBe('/leave-requests');
+    expect(notificationTarget('/whats-new')).toBe('/whats-new');
     expect(notificationTarget('https://evil.example/tasks/1')).toBeNull();
     expect(notificationTarget('//evil.example')).toBeNull();
     expect(notificationTarget('/admin/users')).toBeNull();

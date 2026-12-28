@@ -665,3 +665,77 @@ export interface ExportDump {
 }
 
 export type ImportSummary = Record<string, number>;
+
+/** Note di una versione (da CHANGELOG.md, GET /system/release-notes). */
+export type ReleaseSectionType = 'added' | 'changed' | 'fixed' | 'removed' | 'other';
+
+export interface ReleaseSection {
+  type: ReleaseSectionType;
+  title: string;
+  items: string[];
+}
+
+export interface ReleaseNotes {
+  version: string;
+  date: string | null;
+  sections: ReleaseSection[];
+}
+
+export type UpdaterMode = 'none' | 'agent';
+
+export interface SystemVersion {
+  version: string;
+  commit: string | null;
+  updater_mode: UpdaterMode;
+  release_notes: ReleaseNotes | null;
+}
+
+export interface ReleaseNotesList {
+  current_version: string;
+  releases: ReleaseNotes[];
+}
+
+export type UpdateCheckError = 'OFFLINE' | 'RATE_LIMITED' | 'NOT_FOUND' | 'UNAUTHORIZED' | 'INVALID_RESPONSE';
+export type UpdateState = 'idle' | 'running' | 'ok' | 'failed' | 'unknown';
+
+export interface LatestRelease {
+  version: string;
+  url: string | null;
+  published_at: Timestamp | null;
+  /** Markdown delle note della release GitHub. */
+  notes: string;
+}
+
+export interface UpdateStatus {
+  id: string | null;
+  state: UpdateState;
+  step: string | null;
+  message: string | null;
+  from_version: string | null;
+  to_version: string | null;
+  started_at: Timestamp | null;
+  finished_at: Timestamp | null;
+  rolled_back: boolean;
+}
+
+export interface PendingUpdateRequest {
+  id: string;
+  target_version: string;
+  from_version: string | null;
+  requested_by: string | null;
+  requested_at: Timestamp | null;
+}
+
+export interface UpdateInfo {
+  current: { version: string; commit: string | null };
+  updater_mode: UpdaterMode;
+  latest: LatestRelease | null;
+  update_available: boolean;
+  check_error: UpdateCheckError | null;
+  checked_at: Timestamp | null;
+  agent: { alive: boolean; last_seen: Timestamp | null } | null;
+  in_progress: boolean;
+  pending_request: PendingUpdateRequest | null;
+  status: UpdateStatus;
+  log: string[];
+}

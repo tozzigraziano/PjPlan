@@ -1,0 +1,234 @@
+# PjPlan: stack di produzione (PostgreSQL + app + Caddy HTTPS + backup).
+# Configurazione: copia .env.example in .env e compilalo (vedi i commenti nel file).
+#
+#   docker compose up -d                       # avvio con l'immagine pubblicata (ghcr.io/tozzigraziano/pjplan)
+#   docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build   # build locale dai sorgenti
+#   docker compose logs -f app                 # log dell'app
+#   docker compose run --rm backup /app/deploy/backup/backup.sh   # backup immediato (in ./backups)
+#   docker compose stop app && docker compose run --rm restore --yes --latest && docker compose start app
+#
+# Richiede Docker Compose >= 2.24 (usa "configs" con contenuto inline: la configurazione di Caddy sta in
+# questo file, così non servono bind mount relativi e il compose si può lanciare da qualunque contesto).
+# Solo volumi nominati per database e allegati (su Windows i bind mount per PostgreSQL sono problematici).
+
+name: pjplan
+
+x-pjplan-image: &pjplan-image ${PJPLAN_IMAGE:-ghcr.io/tozzigraziano/pjplan}:${PJPLAN_TAG:-latest}
+
+services:
+  db:
+    image: ${POSTGRES_IMAGE:-postgres:16}
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: pjplan
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Imposta POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: pjplan
+      TZ: ${TZ:-Europe/Rome}
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pjplan -d pjplan"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+  # Assegna all'utente dell'app (uid 10001) le cartelle condivise con l'host; termina subito
+  init-perms:
+    image: *pjplan-image
+    user: "0:0"
+    restart: "no"
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["chown 10001:10001 /updater /backups 2>/dev/null || true"]
+    healthcheck:
+      disable: true
+    volumes:
+      - ${PJPLAN_UPDATER_DIR:-./updater}:/updater
+      - ${BACKUP_DIR:-./backups}:/backups
+
+  app:
+    image: *pjplan-image
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      init-perms:
+        condition: service_completed_successfully
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      TZ: ${TZ:-Europe/Rome}
+      DATABASE_URL: ${DATABASE_URL:?Imposta DATABASE_URL in .env}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?Imposta JWT_ACCESS_SECRET in .env}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?Imposta JWT_REFRESH_SECRET in .env}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:?Imposta ADMIN_EMAIL in .env}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Imposta ADMIN_PASSWORD in .env}
+      CORS_ORIGIN: ${CORS_ORIGIN:?Imposta CORS_ORIGIN in .env (URL https esatto con cui si apre l'app)}
+      ATTACHMENTS_MAX_MB: ${ATTACHMENTS_MAX_MB:-25}
+      IMPORT_MAX_BODY_MB: ${IMPORT_MAX_BODY_MB:-50}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      DEFAULT_COUNTRY: ${DEFAULT_COUNTRY:-IT}
+      SERVE_FRONTEND: "true"
+      TRUST_PROXY: "true"
+      UPDATER_MODE: ${UPDATER_MODE:-none}
+      GITHUB_REPO: ${GITHUB_REPO:-tozzigraziano/PjPlan}
+      UPDATE_CHECK_TOKEN: ${UPDATE_CHECK_TOKEN:-}
+    volumes:
+      - attachments:/data/attachments
+      - ${PJPLAN_UPDATER_DIR:-./updater}:/updater
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+  caddy:
+    image: ${CADDY_IMAGE:-caddy:2}
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+    environment:
+      PJPLAN_HOST: ${PJPLAN_HOST:-localhost}
+      TLS_MODE: ${TLS_MODE:-internal}
+      HTTPS_PORT: ${HTTPS_PORT:-443}
+      ACME_DNS_DIRECTIVE: ${ACME_DNS_DIRECTIVE:-}
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+      - certs:/certs:ro
+    configs:
+      - source: caddyfile
+        target: /etc/caddy/Caddyfile
+      - source: tls_internal
+        target: /etc/caddy/tls/internal.conf
+      - source: tls_acme
+        target: /etc/caddy/tls/acme.conf
+      - source: tls_dns
+        target: /etc/caddy/tls/dns.conf
+      - source: tls_custom
+        target: /etc/caddy/tls/custom.conf
+
+  backup:
+    image: *pjplan-image
+    restart: unless-stopped
+    entrypoint: ["/usr/bin/tini", "--", "/app/deploy/backup/backup-loop.sh"]
+    depends_on:
+      db:
+        condition: service_healthy
+      # Parte dopo l'app così il primo backup trova già lo schema applicato
+      app:
+        condition: service_healthy
+      init-perms:
+        condition: service_completed_successfully
+    environment:
+      TZ: ${TZ:-Europe/Rome}
+      DATABASE_URL: ${DATABASE_URL:?Imposta DATABASE_URL in .env}
+      BACKUP_TIME: ${BACKUP_TIME:-03:00}
+      BACKUP_KEEP_DAILY: ${BACKUP_KEEP_DAILY:-7}
+      BACKUP_KEEP_WEEKLY: ${BACKUP_KEEP_WEEKLY:-4}
+      BACKUP_KEEP_MONTHLY: ${BACKUP_KEEP_MONTHLY:-6}
+    healthcheck:
+      disable: true
+    volumes:
+      - attachments:/data/attachments:ro
+      - ${BACKUP_DIR:-./backups}:/backups
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+  # Ripristino guidato (non parte con "up"): docker compose run --rm restore --yes --latest
+  restore:
+    image: *pjplan-image
+    profiles: ["tools"]
+    entrypoint: ["/usr/bin/tini", "--", "/app/deploy/backup/restore.sh"]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?Imposta DATABASE_URL in .env}
+    healthcheck:
+      disable: true
+    volumes:
+      - attachments:/data/attachments
+      - ${BACKUP_DIR:-./backups}:/backups:ro
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+volumes:
+  db_data:
+  attachments:
+  caddy_data:
+  caddy_config:
+  # Certificato/chiave propri (TLS_MODE=custom): cert.pem e key.pem, vedi .env.example
+  certs:
+
+# I "$$" diventano "$" dopo l'interpolazione di Compose: i {$VAR} sono variabili d'ambiente lette da Caddy
+configs:
+  caddyfile:
+    content: |
+      {
+        admin off
+        # Il reindirizzamento HTTP -> HTTPS è esplicito (sotto) per rispettare la porta pubblicata
+        auto_https disable_redirects
+      }
+
+      :80 {
+        # Certificato radice della CA interna di Caddy (TLS_MODE=internal), da installare sui client
+        @rootca path /pjplan-root-ca.crt
+        handle @rootca {
+          root * /data/caddy/pki/authorities/local
+          rewrite * /root.crt
+          header Content-Disposition "attachment; filename=pjplan-root-ca.crt"
+          header Content-Type application/x-x509-ca-cert
+          file_server
+        }
+        handle {
+          redir https://{$$PJPLAN_HOST}:{$$HTTPS_PORT}{uri} permanent
+        }
+      }
+
+      {$$PJPLAN_HOST} {
+        import /etc/caddy/tls/{$$TLS_MODE}.conf
+
+        # Allegati (25 MB) e import JSON (50 MB) di default
+        request_body {
+          max_size 64MB
+        }
+        encode zstd gzip
+
+        header {
+          X-Content-Type-Options nosniff
+          X-Frame-Options DENY
+          Referrer-Policy strict-origin-when-cross-origin
+          Permissions-Policy "camera=(), microphone=(), geolocation=()"
+          -Server
+        }
+
+        # Il WebSocket (/api/v1/ws) passa dallo stesso reverse proxy
+        reverse_proxy app:3000
+      }
+  tls_internal:
+    content: |
+      tls internal
+  tls_acme:
+    content: |
+      # Certificato Let's Encrypt automatico (HTTP-01): richiede il dominio pubblico e la porta 80 raggiungibile
+      header Strict-Transport-Security "max-age=31536000"
+  tls_dns:
+    content: |
+      # Let's Encrypt con DNS-01: serve un'immagine di Caddy con il plugin DNS (CADDY_IMAGE) e ACME_DNS_DIRECTIVE
+      tls {
+        dns {$$ACME_DNS_DIRECTIVE}
+      }
+      header Strict-Transport-Security "max-age=31536000"
+  tls_custom:
+    content: |
+      # Certificato proprio: /certs/cert.pem e /certs/key.pem (volume "certs")
+      tls /certs/cert.pem /certs/key.pem
+      header Strict-Transport-Security "max-age=31536000"

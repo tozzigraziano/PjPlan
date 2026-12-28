@@ -26,13 +26,21 @@ The central idea is the **hour budget**: every task starts with its planned hour
 
 ## Interface layout {#layout}
 
-- **Fixed header:** application name (takes you back to the home page), language selector, theme, notification bell ([Notifications](#comments-notifications-bell)), user menu, «Sign out» and the link to the guide (book icon).
+- **Fixed header:** application name (takes you back to the home page) with the installed version next to it (for example `v1.2.0`, which opens the «What's new» page), language selector, theme, notification bell ([Notifications](#comments-notifications-bell)), user menu, «Sign out» and the link to the guide (book icon).
 - **Side menu**, organised in groups: «Work» (Dashboard, My assignments, Planning, Projects), «Views» (Gantt, Kanban board, Resource load, Controls calendar, Alerts, Task review, Annotations, Activity map), «Registry» (Clients, Resources, Leave requests, Holidays, Templates) and «Administration» (Users, Permissions, Resource types, Import/Export). A group with no usable items does not appear.
 - **Breadcrumb** above the title: shows where you are (for example Clients › client › project › task) and lets you go back up.
 - **Tablets and smartphones:** the menu opens with the three-line button in the header and closes after each choice; tables and planning scroll horizontally.
 - **Accessibility:** the first link reachable with the Tab key is «Skip to content»; statuses are indicated by text labels as well as by colour; task bars have a text alternative.
 
 **The menu depends on permissions.** You only see the items for which your role has at least read permission on the sections involved. Permissions are re-read when the window comes back to the foreground. If you manually open an address you are not allowed to see, «Access denied» appears; if the role has no section at all, a notice appears asking you to contact an administrator. The server remains the authority anyway: hiding an item is not the only protection.
+
+## What's new and the installed version {#whats-new}
+
+The installed version appears in the header, next to the application name (on narrow screens, at the bottom of the side menu). Clicking it, or opening the address `/whats-new`, opens the «What's new» page: it is available to **every authenticated user**, with no particular permission, and shows the version in use («In use») and the notes of the latest versions, split into sections («Added», «Changed», «Fixed», «Removed»).
+
+- When the application is updated to a newer version, **all active users** receive a notification that leads to this page ([When a notification arrives](#comments-notifications-types)). It arrives only once per version: restarting the application does not repeat it.
+- The notes are written in Italian, even if you use the interface in English.
+- Whoever administers the installation also finds the available updates: see [Updates](#admin-data-updates).
 
 ## Keyboard shortcuts {#shortcuts}
 

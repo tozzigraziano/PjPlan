@@ -42,6 +42,7 @@ const AnnotationsPage = page(() => import('./pages/review/AnnotationsPage'), 'An
 const MapPage = page(() => import('./pages/map/MapPage'), 'MapPage');
 const CalendarPage = page(() => import('./pages/calendar/CalendarPage'), 'CalendarPage');
 const GuidePage = page(() => import('./pages/guide/GuidePage'), 'GuidePage');
+const WhatsNewPage = page(() => import('./pages/WhatsNewPage'), 'WhatsNewPage');
 
 const read = (...keys: string[]): Requirement[] => keys.map((key) => ({ key, action: 'read' }));
 const guard = (requires: Requirement[], element: ReactNode) => <RequirePermission requires={requires}>{element}</RequirePermission>;
@@ -129,6 +130,8 @@ export default function App() {
             <Route path="no-access" element={<NoAccess />} />
             {/* Guida utente: nessun permesso richiesto, basta essere autenticati */}
             <Route path="guide" element={<GuidePage />} />
+            {/* Novità delle versioni: nessun permesso richiesto */}
+            <Route path="whats-new" element={<WhatsNewPage />} />
             <Route path="*" element={<NotFound />} />
           </Route>
         </Routes>

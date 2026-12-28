@@ -1,0 +1,106 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend (lint, test, build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      # I test avviano un PostgreSQL embedded: non serve alcun servizio database
+      - run: npm test
+      - run: npm run build
+
+  frontend:
+    name: Frontend (lint, test, build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+
+  deploy:
+    name: Script di rilascio e backup, compose, immagine Docker
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Test degli script di rilascio e allineamento del compose TrueNAS
+        run: |
+          node --test "scripts/*.test.mjs"
+          node scripts/check-compose-sync.mjs
+      - name: Sintassi e test degli script di backup e installazione
+        run: |
+          scripts="deploy/docker/*.sh deploy/backup/*.sh deploy/*.sh deploy/updater/*.sh"
+          # shellcheck disable=SC2086
+          for script in $scripts; do bash -n "$script"; done
+          # shellcheck disable=SC2086
+          shellcheck -x -S warning $scripts
+          sh deploy/backup/test-prune.sh
+      - name: Sintassi degli script PowerShell
+        shell: pwsh
+        run: |
+          $failed = $false
+          foreach ($f in Get-ChildItem deploy -Recurse -Filter *.ps1) {
+            $errors = $null; $tokens = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$tokens, [ref]$errors)
+            foreach ($e in $errors) { Write-Host "::error file=$($f.FullName),line=$($e.Extent.StartLineNumber)::$($e.Message)"; $failed = $true }
+          }
+          if ($failed) { exit 1 }
+      - name: Validazione dei workflow (actionlint)
+        run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:latest -color
+      - name: Validazione dei compose
+        run: |
+          docker compose --env-file .env.example config --quiet
+          docker compose -f docker-compose.yml -f docker-compose.build.yml --env-file .env.example config --quiet
+          docker compose -f deploy/truenas/docker-compose.yml config --quiet
+        env:
+          POSTGRES_PASSWORD: ci-test
+          JWT_ACCESS_SECRET: ci-test-access
+          JWT_REFRESH_SECRET: ci-test-refresh
+          ADMIN_PASSWORD: ci-test-password
+      - uses: docker/setup-buildx-action@v4
+      - name: Build dell'immagine (senza push)
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: false
+          tags: pjplan:ci
+          build-args: |
+            APP_VERSION=ci
+            APP_COMMIT=${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

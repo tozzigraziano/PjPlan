@@ -6,6 +6,9 @@
 - [x] **Fase 3:** Core Backend – Anagrafiche, Progetti, Task, Slot e Consuntivo
 - [x] **Fase 4:** Core Frontend – Navigazione, Permessi UI, Gerarchia Progetti e Slot Drag-and-Drop
 - [x] **Fase 5:** Sotto-moduli Progetto, Viste Avanzate, Reportistica, Notifiche e Guida Utente
+- [x] **Fase 6a:** Distribuzione: immagine Docker, compose, HTTPS, backup, release e CI
+- [x] **Fase 6b:** Versione, note di release e aggiornamento dall'app (notifica a tutti, pulsante solo admin)
+- [x] **Fase 6c:** Installatori (Windows, Linux, TrueNAS), agente di aggiornamento e guide di installazione
 
 ---
 
@@ -73,3 +76,27 @@
 - **Criteri di verifica:**
   - Build completa (`backend` + `frontend`) e suite di test verdi.
   - Verifica export PDF/CSV/Excel/JSON e consultazione della guida in-app in IT e EN.
+
+---
+
+## Fase 6 – Distribuzione e aggiornamenti (fuori specifica funzionale)
+
+Decisioni concordate con l'utente (le sezioni 1-3 di `docs/deploy-ai-brief.md` restano valide dove non in conflitto):
+
+- **Un'unica immagine Docker** `ghcr.io/tozzigraziano/pjplan` (struttura A: il backend serve anche `frontend/dist` con `SERVE_FRONTEND=true`), PostgreSQL 16 ufficiale, **Caddy** come proxy HTTPS. Stesso `docker-compose.yml` su **VM Linux**, **VM Windows** (Docker Desktop/WSL2) e **TrueNAS SCALE** (Custom App, variante con percorsi dei dataset e porte alternative; predisposto anche per una possibile futura pubblicazione: immagine versionata, nessun segreto nell'immagine, tutto configurabile da variabili).
+- L'app gira **solo su rete interna** (o Tailscale/VPN): HTTPS con CA interna di Caddy (`tls internal`) di default, dominio + Let's Encrypt (DNS-01) come opzione. Mai esposta direttamente su Internet.
+- **Release = tag `vX.Y.Z`**: GitHub Actions esegue lint + test, pubblica l'immagine (tag `X.Y.Z`, `X.Y`, `latest`) e crea la GitHub Release con le note prese da `CHANGELOG.md`. Le note vengono compilate man mano da chi modifica il codice (sezione `[Unreleased]`, regola in `.github/copilot-instructions.md`).
+- **Aggiornamento**: tutti gli utenti ricevono una notifica «Applicazione aggiornata alla versione X» con le novità; solo l'admin (`settings`/update) vede «Aggiornamento disponibile» e il pulsante «Aggiorna». Il container dell'app **non monta mai** `docker.sock`: scrive una richiesta in una cartella condivisa (`./updater`) e un **agente sull'host** (systemd su Linux, Attività pianificata su Windows) esegue backup → pull → `up -d` → health check → rollback del tag se fallisce. Su TrueNAS (`UPDATER_MODE=none`) l'app mostra solo versione e avviso con le istruzioni.
+- **Backup**: servizio `backup` nel compose (stessa immagine) con `pg_dump` + archivio allegati ogni notte, retention a scalare (7 giornalieri, 4 settimanali, 6 mensili), backup automatico prima di ogni aggiornamento, `restore` guidato; cartella di destinazione configurabile (anche condivisione di rete/dataset TrueNAS) e consiglio di una seconda copia fuori dalla macchina.
+- Nessuna modifica allo schema Prisma (aggiornamenti e storico su file/settings esistenti).
+
+### Fase 6a – Distribuzione: immagine, compose, HTTPS, backup, release e CI
+- **Obiettivi:** `SERVE_FRONTEND` nel backend (opt-in, fallback SPA, nessun impatto su dev/test); `GET /api/v1/health` con versione/commit; `Dockerfile` multi-stage non-root (client `pg_dump` ≥ 16, `prisma`/`tsx` disponibili per `db push` e seed), entrypoint (attesa db, `prisma db push` senza `--accept-data-loss`, seed idempotente, server); `docker-compose.yml` (`db`, `app`, `caddy`, `backup`), `.env.example` di deploy, `.dockerignore`; script di backup/restore; `CHANGELOG.md` + `scripts/release.mjs`; workflow `.github/workflows/ci.yml` e `release.yml`.
+- **Verifica:** lint/test/build backend e frontend verdi, `docker compose config` valido, se possibile `docker build` e avvio dello stack con `curl` su `/api/v1/health` e sul frontend.
+
+### Fase 6b – Versione, note di release e aggiornamento dall'app
+- **Obiettivi:** `GET /api/v1/system/version` e note di release (da `CHANGELOG.md` incluso nell'immagine + controllo GitHub Releases con timeout/cache/offline), protocollo di richiesta/stato dell'aggiornamento con l'agente host (cartella `/updater`), notifica `app_updated` a tutti gli utenti al cambio di versione, pagina/sezione admin con «Controlla aggiornamenti» e «Aggiorna», UI IT/EN, guida utente IT/EN, test.
+
+### Fase 6c – Installatori, agente di aggiornamento e guide
+- **Obiettivi:** `deploy/install.sh` (Linux), `deploy/install.ps1` (Windows), agente di aggiornamento (`deploy/updater/…`), `update`/`backup`/`restore` per le due piattaforme, variante TrueNAS del compose; documentazione in `docs/` (panoramica, installazione Windows, Linux, TrueNAS, HTTPS, backup/ripristino, aggiornamenti, problemi comuni) e aggiornamento di `.github/copilot-instructions.md`.
+- **Stato:** implementata e provata con Docker (script PowerShell su Docker Desktop; script shell in un container Ubuntu, senza systemd): installazione, aggiornamento riuscito, rollback (pull, salute, errore imprevisto, aggiornamento interrotto), backup, ripristino, disinstallazione. **Da provare su un sistema reale prima di spuntare la fase:** servizio systemd, Attività pianificata e firewall di Windows (richiedono amministratore), `winget`, TrueNAS SCALE, download del bundle da una GitHub Release vera (workflow `release.yml`).

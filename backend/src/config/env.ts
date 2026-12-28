@@ -35,6 +35,61 @@ const envSchema = z.object({
     .optional()
     .transform((value) => (value ? value : undefined)),
   LOG_LEVEL: z.enum(['error', 'warn', 'info', 'http', 'verbose', 'debug', 'silly']).default('info'),
+  // Distribuzione: il backend serve anche frontend/dist (con fallback SPA) quando SERVE_FRONTEND=true
+  SERVE_FRONTEND: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
+  // Cartella del build del frontend (default: ../frontend/dist rispetto al backend)
+  FRONTEND_DIST: z
+    .string()
+    .trim()
+    .optional()
+    .transform((value) => (value ? value : undefined)),
+  // Express "trust proxy" (dietro Caddy): false | true | numero di hop | elenco di subnet/IP separati da virgola
+  TRUST_PROXY: z
+    .string()
+    .trim()
+    .default('false')
+    .transform((value): boolean | number | string => {
+      const lower = value.toLowerCase();
+      if (lower === '' || lower === 'false') return false;
+      if (lower === 'true') return true;
+      return /^\d+$/.test(value) ? Number(value) : value;
+    }),
+  // Aggiornamenti: "agent" = un agente sull'host esegue l'aggiornamento (protocollo a file in UPDATER_DIR); "none" = solo avviso
+  UPDATER_MODE: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .default('none')
+    .pipe(z.enum(['none', 'agent']))
+    .catch('none'),
+  // Repository GitHub (owner/nome) da cui leggere l'ultima release
+  GITHUB_REPO: z
+    .string()
+    .trim()
+    .default('')
+    .transform((value) => value || 'tozzigraziano/PjPlan')
+    .pipe(z.string().regex(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/, 'Use the owner/name format')),
+  // Token GitHub di sola lettura, solo per repository privati
+  UPDATE_CHECK_TOKEN: z
+    .string()
+    .trim()
+    .optional()
+    .transform((value) => (value ? value : undefined)),
+  // Cartella condivisa con l'agente di aggiornamento dell'host (richieste, stato, heartbeat, log)
+  UPDATER_DIR: z
+    .string()
+    .trim()
+    .default('')
+    .transform((value) => value || '/updater'),
+  // CHANGELOG.md da cui leggere le note di versione (default: radice del repository / /app nell'immagine)
+  CHANGELOG_PATH: z
+    .string()
+    .trim()
+    .optional()
+    .transform((value) => (value ? value : undefined)),
 });
 
 export type Env = z.infer<typeof envSchema>;

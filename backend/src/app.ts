@@ -3,6 +3,7 @@ import express, { type Express, Router } from 'express';
 import morgan from 'morgan';
 import { loadEnv } from './config/env';
 import type { AppDeps } from './deps';
+import { defaultFrontendDist, mountFrontend } from './lib/frontend';
 import { httpLogStream } from './lib/logger';
 import { prisma as defaultPrisma } from './lib/prisma';
 import { sendError } from './lib/response';
@@ -30,6 +31,7 @@ import { createResourcesRouter } from './routes/resources';
 import { createResourceTypesRouter } from './routes/resourceTypes';
 import { createSettingsRouter } from './routes/settings';
 import { createSlotsRouter } from './routes/slots';
+import { createSystemRouter } from './routes/system';
 import { createProjectTasksRouter, createTasksRouter } from './routes/tasks';
 import { createTemplatesRouter } from './routes/templates';
 import { createTimeLogsRouter } from './routes/timeLogs';
@@ -43,6 +45,7 @@ export function createApp(overrides: Partial<AppDeps> = {}): Express {
     env: overrides.env ?? loadEnv(),
     prisma,
     notifier: overrides.notifier ?? new Notifier(prisma),
+    fetchFn: overrides.fetchFn,
   };
 
   const app = express();
@@ -50,6 +53,7 @@ export function createApp(overrides: Partial<AppDeps> = {}): Express {
   app.locals.deps = deps;
 
   app.disable('x-powered-by');
+  app.set('trust proxy', deps.env.TRUST_PROXY);
   // Il dump di POST /import può essere molto più grande del limite di default: il parser dedicato va prima di quello globale
   app.use('/api/v1/import', express.json({ limit: `${deps.env.IMPORT_MAX_BODY_MB}mb` }));
   // 100 KB (default) non basterebbero per i campi Markdown da 100.000 caratteri con testo non ASCII
@@ -93,8 +97,13 @@ export function createApp(overrides: Partial<AppDeps> = {}): Express {
   api.use('/comments', createCommentsRouter(deps));
   api.use('/notifications', createNotificationsRouter(deps));
   api.use('/settings', createSettingsRouter(deps));
+  api.use('/system', createSystemRouter(deps));
   api.use('/utils', createUtilsRouter(deps));
   app.use('/api/v1', api);
+
+  if (deps.env.SERVE_FRONTEND) {
+    mountFrontend(app, deps.env.FRONTEND_DIST ?? defaultFrontendDist());
+  }
 
   app.use((_req, res) => {
     sendError(res, 404, 'Resource not found', 'NOT_FOUND');

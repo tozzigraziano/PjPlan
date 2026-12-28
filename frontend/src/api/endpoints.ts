@@ -31,12 +31,14 @@ import type {
   ProjectCounts,
   ProjectResource,
   ProjectUpdate,
+  ReleaseNotesList,
   Resource,
   ResourceType,
   Revision,
   Slot,
   SlotEvaluation,
   SlotWriteResult,
+  SystemVersion,
   Task,
   TaskComment,
   TaskFolder,
@@ -45,6 +47,7 @@ import type {
   TimeLogWriteResult,
   TravelBlock,
   User,
+  UpdateInfo,
   Warnings,
   CalculateDatesResult,
 } from './types';
@@ -336,4 +339,12 @@ export const exportsApi = {
     fetchFile('/slots/export', { format, ...params }, `allocation-slots.${format}`),
   dump: () => api.get<ExportDump>('/export'),
   import: (dump: unknown) => api.post<{ imported: ImportSummary }>('/import', dump),
+};
+
+export const systemApi = {
+  version: () => api.get<SystemVersion>('/system/version'),
+  releaseNotes: (limit = 10) => api.get<ReleaseNotesList>('/system/release-notes', { limit }),
+  update: (refresh = false) => api.get<UpdateInfo>('/system/update', refresh ? { refresh: true } : undefined),
+  startUpdate: (targetVersion: string) =>
+    api.post<{ id: string; target_version: string }>('/system/update', { target_version: targetVersion }),
 };

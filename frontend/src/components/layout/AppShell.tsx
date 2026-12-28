@@ -5,11 +5,14 @@ import { filterMenu, hasPermission, landingPath, MENU, type MenuItem, type Requi
 import { SHORTCUTS } from '../../lib/shortcuts';
 import { useAuthStore } from '../../stores/auth';
 import { useAlertsBadge } from '../../stores/alerts';
+import { useSystemStore } from '../../stores/system';
+import { versionLabel } from '../../lib/updates';
 import { useUiStore } from '../../stores/ui';
 import { ConfirmHost } from '../Confirm';
 import { Icon } from '../Icon';
 import { Modal } from '../Modal';
 import { Toasts } from '../Toasts';
+import { UpdateBanner } from '../UpdateBanner';
 import { AccessDenied, Loading } from '../ui';
 import { Breadcrumb } from './Breadcrumb';
 import { Header } from './Header';
@@ -27,6 +30,7 @@ function Sidebar({ items }: { items: MenuItem[] }) {
   const open = useUiStore((state) => state.sidebarOpen);
   const setOpen = useUiStore((state) => state.setSidebarOpen);
   const alertCount = useAlertsBadge();
+  const version = useSystemStore((state) => state.version);
   const groups = (['main', 'views', 'registry', 'admin'] as const)
     .map((group) => ({ group, items: items.filter((item) => item.group === group) }))
     .filter((entry) => entry.items.length > 0);
@@ -54,6 +58,11 @@ function Sidebar({ items }: { items: MenuItem[] }) {
             </ul>
           </div>
         ))}
+        {version && (
+          <NavLink to="/whats-new" className="nav-version" data-testid="nav-version" onClick={() => setOpen(false)}>
+            {t('whatsNew.title')} · {versionLabel(version.version)}
+          </NavLink>
+        )}
       </nav>
       {open && <div className="sidebar-scrim" onClick={() => setOpen(false)} aria-hidden="true" />}
     </>
@@ -151,6 +160,7 @@ export function AppShell() {
       <div className="app-body">
         <Sidebar items={items} />
         <main id="main-content" className="app-main" tabIndex={-1}>
+          <UpdateBanner />
           <Breadcrumb />
           <Suspense fallback={<Loading />}>
             <Outlet />

@@ -33,3 +33,10 @@ backend/storage/
 backend/.pdf-preview/
 frontend/e2e/.tmp/
 
+
+# Installazione di prova nella radice del repository (docker compose up), bundle di deploy generato
+/updater/
+/backups/
+/certs/
+.update-state/
+dist-deploy/

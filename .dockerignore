@@ -1,0 +1,46 @@
+# Il contesto di build contiene solo i sorgenti necessari all'immagine
+.git
+.github
+.gitattributes
+.gitignore
+.vscode
+.idea
+appunti
+docs
+scripts
+
+# Dipendenze e output di build (vengono rigenerati nell'immagine)
+**/node_modules
+**/dist
+**/build
+**/coverage
+**/*.tsbuildinfo
+
+# Segreti e configurazione locale
+**/.env
+**/.env.*
+!**/.env.example
+
+# Dati locali: database embedded, allegati, backup, aggiornamenti
+**/.test-db
+**/.dev-db
+**/.e2e-db
+backend/storage
+backups
+updater
+certs
+
+# Test, anteprime e artefatti
+**/test-results
+**/playwright-report
+frontend/e2e
+backend/tests
+backend/.pdf-preview
+**/*.log
+**/.DS_Store
+**/Thumbs.db
+
+# File di compose e di documentazione non servono dentro l'immagine
+docker-compose*.yml
+Dockerfile
+.dockerignore
