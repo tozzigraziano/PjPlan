@@ -6,6 +6,16 @@ Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e il p
 ## [Unreleased]
 
 ### Aggiunto
+
+### Modificato
+
+### Corretto
+
+### Rimosso
+
+## [0.2.0] - 2026-12-28
+
+### Aggiunto
 - Installazione con Docker: un'unica immagine con HTTPS automatico, database PostgreSQL, backup giornalieri degli archivi e ripristino guidato.
 - Novità: la versione installata compare nell'intestazione e la nuova pagina «Novità» mostra le note delle ultime versioni, disponibile a tutti gli utenti.
 - Aggiornamento dall'app: gli amministratori vedono quando esce una nuova versione (con un avviso chiudibile), possono controllare gli aggiornamenti dalle impostazioni e, se è attivo l'agente di aggiornamento sul server, avviarli con un clic seguendone l'avanzamento, con backup automatico e ritorno alla versione precedente in caso di errore.
@@ -27,5 +37,6 @@ Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e il p
 - Dashboard con indicatori, Gantt, Kanban, carico risorse, calendario controlli, avvisi, revisione attività, annotazioni e mappa delle attività.
 - Esportazione PDF, preparazione email, esportazione CSV/Excel degli slot, import/export JSON dei dati e guida utente in italiano e inglese.
 
-[Unreleased]: https://github.com/tozzigraziano/PjPlan/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/tozzigraziano/PjPlan/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/tozzigraziano/PjPlan/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/tozzigraziano/PjPlan/releases/tag/v0.1.0
