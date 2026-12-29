@@ -6,13 +6,17 @@ Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e il p
 ## [Unreleased]
 
 ### Aggiunto
-- Segnalazione bug: da qualsiasi pagina il pulsante con l'icona a insetto permette a ogni utente di inviare agli amministratori una segnalazione con i dati tecnici della pagina (senza dati sensibili) e uno screenshot facoltativo; gli amministratori ricevono una notifica e le gestiscono nella nuova pagina «Segnalazioni bug».
 
 ### Modificato
 
 ### Corretto
 
 ### Rimosso
+
+## [0.3.0] - 2026-12-29
+
+### Aggiunto
+- Segnalazione bug: da qualsiasi pagina il pulsante con l'icona a insetto permette a ogni utente di inviare agli amministratori una segnalazione con i dati tecnici della pagina (senza dati sensibili) e uno screenshot facoltativo; gli amministratori ricevono una notifica e le gestiscono nella nuova pagina «Segnalazioni bug».
 
 ## [0.2.0] - 2026-12-28
 
@@ -38,6 +42,7 @@ Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e il p
 - Dashboard con indicatori, Gantt, Kanban, carico risorse, calendario controlli, avvisi, revisione attività, annotazioni e mappa delle attività.
 - Esportazione PDF, preparazione email, esportazione CSV/Excel degli slot, import/export JSON dei dati e guida utente in italiano e inglese.
 
-[Unreleased]: https://github.com/tozzigraziano/PjPlan/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/tozzigraziano/PjPlan/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/tozzigraziano/PjPlan/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/tozzigraziano/PjPlan/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/tozzigraziano/PjPlan/releases/tag/v0.1.0
