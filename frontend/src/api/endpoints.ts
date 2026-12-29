@@ -5,6 +5,8 @@ import type {
   Attachment,
   AppSetting,
   AttachmentsConfig,
+  BugReport,
+  BugReportStatus,
   Client,
   ClientAddress,
   CountrySetting,
@@ -309,6 +311,17 @@ export const notificationsApi = {
     api.get<NotificationItem[]>('/notifications', params),
   markRead: (id: number) => api.put<NotificationItem>(`/notifications/${id}/read`),
   markAllRead: () => api.put<{ updated: number }>('/notifications/read-all'),
+};
+
+export const bugReportsApi = {
+  /** `body` è JSON oppure FormData (campi di testo + `file`) con lo screenshot facoltativo. */
+  create: (body: Body | FormData) => api.post<BugReport>('/bug-reports', body),
+  list: (status?: BugReportStatus) => api.get<BugReport[]>('/bug-reports', status ? { status } : undefined),
+  get: (id: number) => api.get<BugReport>(`/bug-reports/${id}`),
+  setStatus: (id: number, status: BugReportStatus) => api.put<BugReport>(`/bug-reports/${id}`, { status }),
+  remove: (id: number) => api.del<Deleted>(`/bug-reports/${id}`),
+  /** Scarico autenticato dello screenshot (`screenshot_url` della segnalazione, relativo all'API). */
+  screenshot: (screenshotUrl: string, fallbackName: string) => fetchFile(screenshotUrl, {}, fallbackName),
 };
 
 export const settingsApi = {

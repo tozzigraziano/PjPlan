@@ -34,6 +34,8 @@ const envSchema = z.object({
     .trim()
     .optional()
     .transform((value) => (value ? value : undefined)),
+  // Segnalazioni di bug: dimensione massima (MB) dello screenshot facoltativo (png/jpeg/webp)
+  BUG_REPORT_SCREENSHOT_MAX_MB: z.coerce.number().positive().max(50).default(5),
   LOG_LEVEL: z.enum(['error', 'warn', 'info', 'http', 'verbose', 'debug', 'silly']).default('info'),
   // Distribuzione: il backend serve anche frontend/dist (con fallback SPA) quando SERVE_FRONTEND=true
   SERVE_FRONTEND: z

@@ -6,6 +6,7 @@ Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e il p
 ## [Unreleased]
 
 ### Aggiunto
+- Segnalazione bug: da qualsiasi pagina il pulsante con l'icona a insetto permette a ogni utente di inviare agli amministratori una segnalazione con i dati tecnici della pagina (senza dati sensibili) e uno screenshot facoltativo; gli amministratori ricevono una notifica e le gestiscono nella nuova pagina «Segnalazioni bug».
 
 ### Modificato
 

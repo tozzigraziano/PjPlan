@@ -83,6 +83,15 @@ If the agent is not reachable the «Update» button is disabled and the page exp
 
 The technical settings (`UPDATER_MODE`, `UPDATER_DIR`, `GITHUB_REPO`, `UPDATE_CHECK_TOKEN`) are server environment variables, not fields of this page.
 
+## Bug reports {#bug-reports}
+
+The «Bug reports» page (`/admin/bug-reports`, in the «Administration» group) collects the reports sent by users ([Reporting a bug](#getting-started-report-bug)). It requires read permission on `bug_reports` (normally only the administrator); sending a report instead requires no permission.
+
+- The **list** shows date, title, author, page and status («Open» or «Closed») and can be filtered by status; «Open» shows the detail with the description, the «Technical data included» and the screenshot, if any, which can be saved with «Download screenshot».
+- «Close report» and «Reopen report» require update permission on `bug_reports`; «Delete report» requires delete permission and also removes the screenshot from the server.
+- Every new report generates a notification for **all active administrators** (also for the author, if an administrator), which leads to this page.
+- Screenshots are kept by the server in the `bug-reports` subfolder of the attachment files folder ([Application settings](#admin-data-settings)). Reports are **not** part of the JSON export and import.
+
 ## Other administration pages {#other-admin}
 
 The «Administration» group also includes «Users», «Permissions» and «Resource types» ([Roles and permissions](#roles-permissions)).

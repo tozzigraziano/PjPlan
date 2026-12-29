@@ -26,8 +26,8 @@ L'idea centrale è il **monte ore**: ogni task nasce con le ore pianificate, le 
 
 ## Struttura dell'interfaccia {#layout}
 
-- **Fisso in alto (header):** nome dell'applicazione (riporta alla pagina iniziale) con accanto la versione installata (per esempio `v1.2.0`, che apre la pagina «Novità»), selettore lingua, tema, campanella delle notifiche ([Notifiche](#comments-notifications-bell)), menu utente, «Esci» e il collegamento alla guida (icona libro).
-- **Menu laterale**, organizzato in gruppi: «Lavoro» (Dashboard, Le mie assegnazioni, Pianificazione, Progetti), «Viste» (Gantt, Bacheca Kanban, Carico risorse, Calendario controlli, Avvisi, Revisione attività, Annotazioni, Mappa attività), «Anagrafiche» (Clienti, Risorse, Ferie e permessi, Festività, Template) e «Amministrazione» (Utenti, Permessi, Tipi risorsa, Import/Export). Un gruppo senza voci utilizzabili non compare.
+- **Fisso in alto (header):** nome dell'applicazione (riporta alla pagina iniziale) con accanto la versione installata (per esempio `v1.2.0`, che apre la pagina «Novità»), selettore lingua, tema, campanella delle notifiche ([Notifiche](#comments-notifications-bell)), menu utente, «Esci», il pulsante «Segnala un bug» (icona insetto, [Segnalare un bug](#getting-started-report-bug)) e il collegamento alla guida (icona libro).
+- **Menu laterale**, organizzato in gruppi: «Lavoro» (Dashboard, Le mie assegnazioni, Pianificazione, Progetti), «Viste» (Gantt, Bacheca Kanban, Carico risorse, Calendario controlli, Avvisi, Revisione attività, Annotazioni, Mappa attività), «Anagrafiche» (Clienti, Risorse, Ferie e permessi, Festività, Template) e «Amministrazione» (Utenti, Permessi, Tipi risorsa, Import/Export, Segnalazioni bug). Un gruppo senza voci utilizzabili non compare.
 - **Percorso (breadcrumb)** sopra il titolo: mostra dove ti trovi (ad esempio Clienti › cliente › progetto › task) e permette di risalire.
 - **Tablet e smartphone:** il menu si apre con il pulsante a tre righe nell'header e si richiude dopo ogni scelta; tabelle e pianificazione scorrono in orizzontale.
 - **Accessibilità:** il primo collegamento raggiungibile con il tasto Tab è «Vai al contenuto»; gli stati sono indicati da etichette di testo oltre che dal colore; le barre dei task hanno un'alternativa testuale.
@@ -41,6 +41,17 @@ La versione installata compare nell'header, accanto al nome dell'applicazione (s
 - Quando l'applicazione viene aggiornata a una versione più recente, **tutti gli utenti attivi** ricevono una notifica che rimanda a questa pagina ([Quando arriva una notifica](#comments-notifications-types)). La notifica arriva una sola volta per versione: riavviare l'applicazione non la ripete.
 - Le note sono scritte in italiano, anche se usi l'interfaccia in inglese.
 - Chi amministra l'installazione trova in più gli aggiornamenti disponibili: vedi [Aggiornamenti](#admin-data-updates).
+
+## Segnalare un bug {#report-bug}
+
+Da **qualsiasi pagina** puoi segnalare un problema agli amministratori, senza email né altri canali esterni: l'icona a insetto nell'header («Segnala un bug», raggiungibile anche con il tasto Tab) è disponibile a **ogni utente autenticato**, senza permessi particolari.
+
+1. Clicca l'icona e compila «Titolo» e «Descrizione»: cosa stavi facendo, cosa è successo e cosa ti aspettavi.
+2. Espandi «Dati tecnici inclusi» per vedere che cosa viaggia con la segnalazione: indirizzo della pagina (percorso e parametri, senza frammento; i parametri che sembrano segreti, come token o password, sono oscurati), titolo della pagina, lingua, tema, dimensione della finestra, browser, versione dell'applicazione e, nella Pianificazione, i filtri attivi (vista, data, progetto, risorse, solo conflitti, risorse nascoste). Sono **in sola lettura** e non includono mai password, token, cookie né il contenuto dei campi.
+3. Facoltativamente allega uno screenshot: scegli un file con «Scegli immagine…» oppure incollalo (<kbd>Ctrl</kbd> + <kbd>V</kbd>) nel modulo. Sono ammessi solo PNG, JPEG e WebP. **Non c'è nessuna cattura automatica**: l'immagine viene allegata solo se la scegli tu, ne vedi l'anteprima e puoi toglierla con «Rimuovi screenshot» prima dell'invio. Controlla che non mostri dati riservati. Il limite di dimensione lo imposta l'amministratore (variabile d'ambiente `BUG_REPORT_SCREENSHOT_MAX_MB`, 5 MB per impostazione predefinita).
+4. Premi «Invia segnalazione»: compare la conferma «Segnalazione inviata agli amministratori. Grazie!».
+
+Gli amministratori ricevono una notifica ([Quando arriva una notifica](#comments-notifications-types)) e gestiscono le segnalazioni nella pagina «Segnalazioni bug» ([Segnalazioni bug](#admin-data-bug-reports)).
 
 ## Scorciatoie da tastiera {#shortcuts}
 

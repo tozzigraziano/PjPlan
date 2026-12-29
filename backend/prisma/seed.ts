@@ -49,6 +49,7 @@ const SECTIONS = [
   'notifications',
   'settings',
   'import_export',
+  'bug_reports',
 ] as const;
 
 type Section = (typeof SECTIONS)[number];

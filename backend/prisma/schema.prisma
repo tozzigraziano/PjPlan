@@ -121,6 +121,13 @@ enum OfferStatus {
   @@map("offer_status")
 }
 
+enum BugReportStatus {
+  open
+  closed
+
+  @@map("bug_report_status")
+}
+
 // ---------------------------------------------------------------------------
 // Utenti e permessi
 // ---------------------------------------------------------------------------
@@ -155,6 +162,7 @@ model User {
   commentMentions     CommentMention[]
   notifications       Notification[]
   refreshTokens       RefreshToken[]
+  bugReports          BugReport[]
 
   @@index([resourceId])
   @@index([role])
@@ -888,6 +896,32 @@ model Notification {
   @@index([userId, isRead])
   @@index([createdAt])
   @@map("notifications")
+}
+
+// Segnalazioni di bug inviate dagli utenti (feedback 52). Lo screenshot facoltativo è un file conservato dal server:
+// i campi screenshot_* sono scritti solo dal backend.
+model BugReport {
+  id             Int             @id @default(autoincrement())
+  reporterUserId Int?            @map("reporter_user_id")
+  title          String
+  description    String          @default("")
+  pageUrl        String?         @map("page_url")
+  pageTitle      String?         @map("page_title")
+  context        Json?
+  status         BugReportStatus @default(open)
+  screenshotPath String?         @map("screenshot_path")
+  screenshotMime String?         @map("screenshot_mime")
+  screenshotSize Int?            @map("screenshot_size")
+  createdAt      DateTime        @default(now()) @map("created_at")
+  updatedAt      DateTime        @updatedAt @map("updated_at")
+  closedAt       DateTime?       @map("closed_at")
+
+  reporter User? @relation(fields: [reporterUserId], references: [id], onDelete: SetNull)
+
+  @@index([reporterUserId])
+  @@index([status])
+  @@index([createdAt])
+  @@map("bug_reports")
 }
 
 // ---------------------------------------------------------------------------

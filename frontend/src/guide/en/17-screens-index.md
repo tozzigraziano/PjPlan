@@ -28,6 +28,7 @@ This table lists all the application's screens, the path (address) used to reach
 | Administration | Resource types | `/admin/resource-types` | `resource_types` | Resource types ([Resource types](#roles-permissions-resource-types)) |
 | Administration | Application settings | `/admin/settings` | `settings` | Daily hours of tasks, attachment settings and updates ([Application settings](#admin-data-settings), [Updates](#admin-data-updates)) |
 | Administration | Import/Export | `/admin/data` | `import_export` (export or create) | JSON copy of the data ([JSON Import/Export](#admin-data)) |
+| Administration | Bug reports | `/admin/bug-reports` | `bug_reports` | Bug reports sent by users ([Bug reports](#admin-data-bug-reports)) |
 
 ## Detail and service screens {#detail}
 

@@ -31,6 +31,7 @@ export const SECTION = {
   notifications: 'notifications',
   settings: 'settings',
   importExport: 'import_export',
+  bugReports: 'bug_reports',
 } as const;
 
 export const OWN_SCOPE = 'own';
@@ -172,6 +173,14 @@ export const MENU: MenuItem[] = [
       { key: SECTION.importExport, action: 'export' },
       { key: SECTION.importExport, action: 'create' },
     ],
+  },
+  {
+    id: 'bug-reports',
+    to: '/admin/bug-reports',
+    labelKey: 'nav.bugReports',
+    icon: 'bug',
+    group: 'admin',
+    requires: [read(SECTION.bugReports)],
   },
 ];
 

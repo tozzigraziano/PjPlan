@@ -60,6 +60,7 @@ Every section has a key. The table explains what it controls and which actions i
 | `notifications` | Notifications | The bell; update permission allows marking as read |
 | `settings` | Settings | «Application settings» page (daily hours of tasks, attachments) and default country for holidays (changing it is normally reserved for the administrator) |
 | `import_export` | Import/Export | Import/Export page: «Export» = exports JSON, «Create» = imports |
+| `bug_reports` | Bug reports | «Bug reports» page: list and detail (read), closing/reopening (update), deletion. Sending a report is allowed to every authenticated user and does not require this key |
 
 ## Resource types and `resource_type:<id>` keys {#resource-types}
 

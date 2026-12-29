@@ -44,6 +44,8 @@ export const SECTION = {
   notifications: 'notifications',
   settings: 'settings',
   importExport: 'import_export',
+  // Lettura/gestione delle segnalazioni di bug (l'invio è consentito a ogni utente autenticato)
+  bugReports: 'bug_reports',
 } as const;
 
 /** data_scope che limita le righe ai dati della risorsa collegata all'utente (users.resource_id). */

@@ -739,3 +739,48 @@ export interface UpdateInfo {
   status: UpdateStatus;
   log: string[];
 }
+
+export type BugReportStatus = 'open' | 'closed';
+
+/** Filtri del planner (query string di /planning) inclusi nel contesto di una segnalazione. */
+export interface BugReportPlannerFilters {
+  view: string;
+  date: string | null;
+  project: string | null;
+  resources: number[];
+  conflicts_only: boolean;
+  show_hidden: boolean;
+}
+
+/** Stato dell'interfaccia raccolto al momento dell'invio (mai token, cookie, password o contenuto dei campi). */
+export interface BugReportContext {
+  route: string;
+  app_version: string | null;
+  language: string;
+  theme: string;
+  viewport: { width: number; height: number };
+  user_agent: string;
+  captured_at: string;
+  planner_filters?: BugReportPlannerFilters;
+}
+
+export interface BugReport {
+  id: number;
+  reporter_user_id: number | null;
+  reporter_email: string | null;
+  title: string;
+  description: string;
+  page_url: string | null;
+  page_title: string | null;
+  status: BugReportStatus;
+  has_screenshot: boolean;
+  screenshot_mime: string | null;
+  screenshot_size: number | null;
+  /** Percorso relativo all'API del download autenticato dello screenshot. */
+  screenshot_url: string | null;
+  /** Presente solo nel dettaglio e nella risposta all'invio. */
+  context?: BugReportContext | null;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+  closed_at: Timestamp | null;
+}

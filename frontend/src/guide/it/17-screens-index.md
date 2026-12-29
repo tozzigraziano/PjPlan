@@ -28,6 +28,7 @@ Questa tabella elenca tutte le schermate dell'applicazione, il percorso (indiriz
 | Amministrazione | Tipi risorsa | `/admin/resource-types` | `resource_types` | Tipi di risorsa ([Tipi risorsa](#roles-permissions-resource-types)) |
 | Amministrazione | Impostazioni applicazione | `/admin/settings` | `settings` | Ore giornaliere dei task, impostazioni degli allegati e aggiornamenti ([Impostazioni applicazione](#admin-data-settings), [Aggiornamenti](#admin-data-updates)) |
 | Amministrazione | Import/Export | `/admin/data` | `import_export` (esportazione o creazione) | Copia dei dati in JSON ([Import/Export JSON](#admin-data)) |
+| Amministrazione | Segnalazioni bug | `/admin/bug-reports` | `bug_reports` | Segnalazioni di bug inviate dagli utenti ([Segnalazioni bug](#admin-data-bug-reports)) |
 
 ## Schermate di dettaglio e di servizio {#detail}
 

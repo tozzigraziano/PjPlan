@@ -10,6 +10,7 @@ import { sendError } from './lib/response';
 import { errorHandler } from './middleware/errorHandler';
 import { createAuthRouter } from './routes/auth';
 import { createAttachmentsConfigRouter, createAttachmentsRouter } from './routes/attachments';
+import { createBugReportsRouter } from './routes/bugReports';
 import { createCommentsRouter, createTaskCommentsRouter } from './routes/comments';
 import { createClientsRouter } from './routes/clients';
 import { createExportsRouter, createSlotsExportRouter } from './routes/exports';
@@ -96,6 +97,7 @@ export function createApp(overrides: Partial<AppDeps> = {}): Express {
   api.use('/folders', createFoldersRouter(deps));
   api.use('/comments', createCommentsRouter(deps));
   api.use('/notifications', createNotificationsRouter(deps));
+  api.use('/bug-reports', createBugReportsRouter(deps));
   api.use('/settings', createSettingsRouter(deps));
   api.use('/system', createSystemRouter(deps));
   api.use('/utils', createUtilsRouter(deps));

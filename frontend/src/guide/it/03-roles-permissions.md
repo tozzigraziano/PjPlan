@@ -60,6 +60,7 @@ Ogni sezione ha una chiave. La tabella spiega cosa controlla e a quali azioni si
 | `notifications` | Notifiche | Campanella; la modifica permette di segnare come lette |
 | `settings` | Impostazioni | Pagina «Impostazioni applicazione» (ore giornaliere dei task, allegati) e paese predefinito delle festività (la modifica è riservata, di norma, all'amministratore) |
 | `import_export` | Import/Export | Pagina Import/Export: «Esportazione» = esporta JSON, «Creazione» = importa |
+| `bug_reports` | Segnalazioni bug | Pagina «Segnalazioni bug»: elenco e dettaglio (lettura), chiusura/riapertura (modifica), eliminazione. Inviare una segnalazione è consentito a ogni utente autenticato e non richiede questa chiave |
 
 ## Tipi risorsa e chiavi `resource_type:<id>` {#resource-types}
 

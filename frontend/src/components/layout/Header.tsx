@@ -10,6 +10,7 @@ import { useAppVersion } from '../../stores/system';
 import { toast } from '../../stores/toast';
 import { useUiStore } from '../../stores/ui';
 import { Icon } from '../Icon';
+import { BugReportDialog } from '../BugReportDialog';
 import { Modal } from '../Modal';
 import { NotificationBell } from '../NotificationBell';
 import { Field } from '../ui';
@@ -78,6 +79,7 @@ export function Header() {
   const { theme, toggleTheme, setLang, sidebarOpen, setSidebarOpen } = useUiStore();
   const [menuOpen, setMenuOpen] = useState(false);
   const [changingPassword, setChangingPassword] = useState(false);
+  const [reporting, setReporting] = useState(false);
   const version = useAppVersion();
 
   return (
@@ -128,6 +130,18 @@ export function Header() {
         >
           <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
         </button>
+        {/* Segnalazione di un bug da qualsiasi pagina (disponibile a ogni utente autenticato) */}
+        <button
+          type="button"
+          className="btn-icon"
+          onClick={() => setReporting(true)}
+          aria-label={t('bugReport.open')}
+          title={t('bugReport.open')}
+          aria-haspopup="dialog"
+          data-testid="bug-report-button"
+        >
+          <Icon name="bug" />
+        </button>
         {/* Collegamento alla guida utente in-app (disponibile a ogni utente autenticato) */}
         <Link to="/guide" className="btn-icon guide-link" aria-label={t('guide.open')} title={t('guide.open')} data-testid="guide-link">
           <Icon name="book" />
@@ -175,6 +189,7 @@ export function Header() {
         </button>
       </div>
       {changingPassword && <ChangePasswordDialog onClose={() => setChangingPassword(false)} />}
+      {reporting && <BugReportDialog onClose={() => setReporting(false)} />}
     </header>
   );
 }

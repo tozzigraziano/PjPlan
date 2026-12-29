@@ -354,10 +354,10 @@
 - Tipo: miglioria — Priorità: media
 
 ### 52. Segnalazione Bug
-- [ ] Completato
+- [x] Completato
 - Dove: /planning
 - Succede: Attualmente non esiste un modo semplice per segnalare bug direttamente dall'interfaccia.
-- Atteso: Dovrebbe essere possibile segnalare bug direttamente da qualsiasi pagina dell'interfaccia, magari con un pulsante dedicato che apra un modulo di segnalazione. Vengono precompilate alcune informazioni utili per la segnalazione, come la pagina corrente e lo stato dell'interfaccia. Le segnalazioni dovrebbero essere inviate al team di sviluppo senza dover essere inviate tramite email o altri canali esterni, magari utilizzando un sistema di notifiche interno che le riporta. Se in fase di integrazione della funzione di segnalazione bug ci sono elementi da decidere su come svilupparlo e farlo funzionare l'agente deve chiedere conferma all'utente su come procedere.
+- Atteso: Dovrebbe essere possibile segnalare bug direttamente da qualsiasi pagina dell'interfaccia, magari con un pulsante dedicato che apra un modulo di segnalazione. Vengono precompilate alcune informazioni utili per la segnalazione, come la pagina corrente e lo stato dell'interfaccia. Le segnalazioni dovrebbero essere inviate all'amministratore senza dover essere inviate tramite email o altri canali esterni, magari utilizzando un sistema di notifiche interno che le riporta. Se in fase di integrazione della funzione di segnalazione bug ci sono elementi da decidere su come svilupparlo e farlo funzionare l'agente deve chiedere conferma all'utente su come procedere.
 - Tipo: miglioria — Priorità: media
 
 ### 53. Revisione Progetti
@@ -400,4 +400,25 @@
 - Dove: ovunque vengano visualizzate le ore
 - Succede: Attualmente le ore vengono visualizzate in formato decimale, ad esempio 1,5 ore invece di 01:30.
 - Atteso: Le ore dovrebbero essere visualizzate in un formato chiaro e coerente, ad esempio hh:mm, per facilitare la lettura e la gestione dei task. Quando applichi questa modifica è importante gestire la conversione corretta delle ore già inserite in formato decimale.
+- Tipo: miglioria — Priorità: media
+
+### 59. Assegnazione a Risorsa
+- [ ] Completato
+- Dove: /tasks/:id
+- Succede: Attualmente quando assegno un task ad una risorsa che ha l'utente e che quindi può loggare al sistema, gli viene assegnato ma la risorsa non riceve alcuna notifica o indicazione del nuovo task.
+- Atteso: La risorsa dovrebbe ricevere una notifica o un'indicazione chiara del nuovo task assegnato, in modo da essere informata tempestivamente e poter gestire il task assegnato.
+- Tipo: miglioria — Priorità: media
+
+### 60. Ferie e Permessi
+- [ ] Completato
+- Dove: /leave
+- Succede: Ci sono troppi campi per poter richiedere ferie o permessi. Ci sono Assenze, Permessi Orari, Blocchi Trasferte, Ferie e Permessi, questo rende difficile capire dove inserire correttamente la richiesta.
+- Atteso: Va benissimo un unico punto di inserimento per ferie e permessi, che semplifichi la richiesta e riduca la confusione tra i vari campi attualmente presenti. Quando seleziono ferie si parla di giornata intera o + giorni, quando seleziono permessi si parla di ore. Per quanto riguarda i Blocchi Trasferte va bene avere un campo separato dedicato a questo tipo di richiesta.
+- Tipo: miglioria — Priorità: media
+
+### 61. Gerarchia
+- [ ] Completato
+- Dove: /users/:id
+- Succede: Attualmente non è chiaro quale sia la gerarchia tra le risorse e i loro superiori. Non è possibile visualizzare facilmente chi riporta a chi.
+- Atteso: Dovrebbe essere possibile visualizzare chiaramente la gerarchia tra le risorse, ad esempio tramite un albero gerarchico o una lista strutturata, in modo da capire rapidamente le relazioni di reporting e di richiesta ferie/permessi delle risorse.
 - Tipo: miglioria — Priorità: media

@@ -16,6 +16,7 @@ const page = <K extends string>(load: () => Promise<Record<K, ComponentType>>, n
 const PermissionsPage = page(() => import('./pages/admin/PermissionsPage'), 'PermissionsPage');
 const DataPage = page(() => import('./pages/admin/DataPage'), 'DataPage');
 const SettingsPage = page(() => import('./pages/admin/SettingsPage'), 'SettingsPage');
+const BugReportsPage = page(() => import('./pages/admin/BugReportsPage'), 'BugReportsPage');
 const ResourceTypesPage = page(() => import('./pages/admin/ResourceTypesPage'), 'ResourceTypesPage');
 const UsersPage = page(() => import('./pages/admin/UsersPage'), 'UsersPage');
 const ClientDetailPage = page(() => import('./pages/ClientsPage'), 'ClientDetailPage');
@@ -113,6 +114,7 @@ export default function App() {
             <Route path="admin/permissions" element={guard(read(SECTION.permissions), <PermissionsPage />)} />
             <Route path="admin/resource-types" element={guard(read(SECTION.resourceTypes), <ResourceTypesPage />)} />
             <Route path="admin/settings" element={guard(read(SECTION.settings), <SettingsPage />)} />
+            <Route path="admin/bug-reports" element={guard(read(SECTION.bugReports), <BugReportsPage />)} />
             <Route
               path="admin/data"
               element={

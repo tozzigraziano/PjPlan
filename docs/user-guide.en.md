@@ -93,8 +93,8 @@ The central idea is the **hour budget**: every task starts with its planned hour
 
 ### Interface layout
 
-- **Fixed header:** application name (takes you back to the home page) with the installed version next to it (for example `v1.2.0`, which opens the «What's new» page), language selector, theme, notification bell ([Notifications](#comments-notifications-bell)), user menu, «Sign out» and the link to the guide (book icon).
-- **Side menu**, organised in groups: «Work» (Dashboard, My assignments, Planning, Projects), «Views» (Gantt, Kanban board, Resource load, Controls calendar, Alerts, Task review, Annotations, Activity map), «Registry» (Clients, Resources, Leave requests, Holidays, Templates) and «Administration» (Users, Permissions, Resource types, Import/Export). A group with no usable items does not appear.
+- **Fixed header:** application name (takes you back to the home page) with the installed version next to it (for example `v1.2.0`, which opens the «What's new» page), language selector, theme, notification bell ([Notifications](#comments-notifications-bell)), user menu, «Sign out», the «Report a bug» button (bug icon, [Reporting a bug](#getting-started-report-bug)) and the link to the guide (book icon).
+- **Side menu**, organised in groups: «Work» (Dashboard, My assignments, Planning, Projects), «Views» (Gantt, Kanban board, Resource load, Controls calendar, Alerts, Task review, Annotations, Activity map), «Registry» (Clients, Resources, Leave requests, Holidays, Templates) and «Administration» (Users, Permissions, Resource types, Import/Export, Bug reports). A group with no usable items does not appear.
 - **Breadcrumb** above the title: shows where you are (for example Clients › client › project › task) and lets you go back up.
 - **Tablets and smartphones:** the menu opens with the three-line button in the header and closes after each choice; tables and planning scroll horizontally.
 - **Accessibility:** the first link reachable with the Tab key is «Skip to content»; statuses are indicated by text labels as well as by colour; task bars have a text alternative.
@@ -110,6 +110,19 @@ The installed version appears in the header, next to the application name (on na
 - When the application is updated to a newer version, **all active users** receive a notification that leads to this page ([When a notification arrives](#comments-notifications-types)). It arrives only once per version: restarting the application does not repeat it.
 - The notes are written in Italian, even if you use the interface in English.
 - Whoever administers the installation also finds the available updates: see [Updates](#admin-data-updates).
+
+<a id="getting-started-report-bug"></a>
+
+### Reporting a bug
+
+From **any page** you can report a problem to the administrators, without email or other external channels: the bug icon in the header («Report a bug», also reachable with the Tab key) is available to **every authenticated user**, with no particular permission.
+
+1. Click the icon and fill in «Title» and «Description»: what you were doing, what happened and what you expected.
+2. Expand «Technical data included» to see what travels with the report: the page address (path and parameters, without the fragment; parameters that look like secrets, such as tokens or passwords, are hidden), page title, language, theme, window size, browser, application version and, in Planning, the active filters (view, date, project, resources, conflicts only, hidden resources). They are **read-only** and never include passwords, tokens, cookies or the content of fields.
+3. Optionally attach a screenshot: choose a file with «Choose image…» or paste it (<kbd>Ctrl</kbd> + <kbd>V</kbd>) into the form. Only PNG, JPEG and WebP are accepted. **There is no automatic capture**: the image is attached only if you choose it, you see its preview and can remove it with «Remove screenshot» before sending. Make sure it does not show confidential data. The size limit is set by the administrator (environment variable `BUG_REPORT_SCREENSHOT_MAX_MB`, 5 MB by default).
+4. Press «Send report»: the confirmation «Report sent to the administrators. Thank you!» appears.
+
+The administrators receive a notification ([When a notification arrives](#comments-notifications-types)) and manage the reports in the «Bug reports» page ([Bug reports](#admin-data-bug-reports)).
 
 <a id="getting-started-shortcuts"></a>
 
@@ -221,6 +234,7 @@ Every section has a key. The table explains what it controls and which actions i
 | `notifications` | Notifications | The bell; update permission allows marking as read |
 | `settings` | Settings | «Application settings» page (daily hours of tasks, attachments) and default country for holidays (changing it is normally reserved for the administrator) |
 | `import_export` | Import/Export | Import/Export page: «Export» = exports JSON, «Create» = imports |
+| `bug_reports` | Bug reports | «Bug reports» page: list and detail (read), closing/reopening (update), deletion. Sending a report is allowed to every authenticated user and does not require this key |
 
 <a id="roles-permissions-resource-types"></a>
 
@@ -1126,6 +1140,7 @@ The bell icon in the header shows the number of unread notifications (out of the
 | Planned hours exceeded | Task owner and project's project manager (not the author) | A time log takes the logged hours beyond the planned ones | Task |
 | Assignment conflict | Task owner, project manager and users linked to the resource (not the author) | A slot is saved with a `RESOURCE_OVERLOAD` warning (sum of hours beyond capacity; a mere overlap does not notify) | Task |
 | Application updated | All active users | The application starts with a version newer than the last announced one, that is after an update (no notification on first installation) | «What's new» |
+| Bug report | All active administrators (also the author, if an administrator) | A user sends a report with «Send report» ([Reporting a bug](#getting-started-report-bug)) | «Bug reports» |
 
 Notifications are personal: everyone sees only their own.
 
@@ -1423,6 +1438,17 @@ If the agent is not reachable the «Update» button is disabled and the page exp
 
 The technical settings (`UPDATER_MODE`, `UPDATER_DIR`, `GITHUB_REPO`, `UPDATE_CHECK_TOKEN`) are server environment variables, not fields of this page.
 
+<a id="admin-data-bug-reports"></a>
+
+### Bug reports
+
+The «Bug reports» page (`/admin/bug-reports`, in the «Administration» group) collects the reports sent by users ([Reporting a bug](#getting-started-report-bug)). It requires read permission on `bug_reports` (normally only the administrator); sending a report instead requires no permission.
+
+- The **list** shows date, title, author, page and status («Open» or «Closed») and can be filtered by status; «Open» shows the detail with the description, the «Technical data included» and the screenshot, if any, which can be saved with «Download screenshot».
+- «Close report» and «Reopen report» require update permission on `bug_reports`; «Delete report» requires delete permission and also removes the screenshot from the server.
+- Every new report generates a notification for **all active administrators** (also for the author, if an administrator), which leads to this page.
+- Screenshots are kept by the server in the `bug-reports` subfolder of the attachment files folder ([Application settings](#admin-data-settings)). Reports are **not** part of the JSON export and import.
+
 <a id="admin-data-other-admin"></a>
 
 ### Other administration pages
@@ -1463,6 +1489,7 @@ This table lists all the application's screens, the path (address) used to reach
 | Administration | Resource types | `/admin/resource-types` | `resource_types` | Resource types ([Resource types](#roles-permissions-resource-types)) |
 | Administration | Application settings | `/admin/settings` | `settings` | Daily hours of tasks, attachment settings and updates ([Application settings](#admin-data-settings), [Updates](#admin-data-updates)) |
 | Administration | Import/Export | `/admin/data` | `import_export` (export or create) | JSON copy of the data ([JSON Import/Export](#admin-data)) |
+| Administration | Bug reports | `/admin/bug-reports` | `bug_reports` | Bug reports sent by users ([Bug reports](#admin-data-bug-reports)) |
 
 <a id="screens-index-detail"></a>
 

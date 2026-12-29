@@ -1005,3 +1005,68 @@
   outline-offset: -2px;
   background: var(--color-primary-soft);
 }
+
+/* Segnalazione bug (feedback 52): dati tecnici, screenshot e dettaglio */
+.bug-details {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-2);
+  padding: 0.5rem 0.75rem;
+  margin-bottom: 0.85rem;
+}
+.bug-details summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.bug-context {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.25rem 1rem;
+  margin: 0.5rem 0 0;
+  font-size: 0.85rem;
+}
+.bug-context > div {
+  display: contents;
+}
+.bug-context dt {
+  color: var(--color-muted);
+}
+.bug-context dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.bug-screenshot {
+  margin-bottom: 0.85rem;
+}
+.bug-screenshot h3,
+.bug-context + h3 {
+  margin: 0.85rem 0 0.4rem;
+}
+.bug-preview {
+  display: block;
+  max-width: 100%;
+  max-height: 320px;
+  margin-top: 0.6rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  object-fit: contain;
+}
+@media (max-width: 480px) {
+  .app-header {
+    gap: 0.25rem;
+    padding: 0 0.4rem;
+  }
+  .header-actions {
+    gap: 0.1rem;
+  }
+  .header-actions .btn-icon {
+    width: 32px;
+    height: 32px;
+  }
+  .lang-switch button {
+    padding: 0.3rem 0.5rem;
+  }
+  .bug-context {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

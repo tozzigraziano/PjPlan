@@ -73,6 +73,15 @@ describe('notification links and unread state', () => {
     expect(text(make(10, 'app_updated', 'Something else'), 'it')).toBe('Something else');
   });
 
+  it('localises the bug report notification and links to the admin page', () => {
+    const report = make(11, 'bug_report', 'New bug report from mario@x.it: Il planner: non carica', { link: '/admin/bug-reports' });
+    expect(describeNotification(report, 'it').params).toEqual({ reporter: 'mario@x.it', title: 'Il planner: non carica' });
+    expect(text(report, 'it')).toBe('Nuova segnalazione di bug da mario@x.it: Il planner: non carica');
+    expect(text(report, 'en')).toBe('New bug report from mario@x.it: Il planner: non carica');
+    expect(notificationTarget('/admin/bug-reports')).toBe('/admin/bug-reports');
+    expect(text(make(12, 'bug_report', 'Other'), 'it')).toBe('Other');
+  });
+
   it('only follows known internal links', () => {
     expect(notificationTarget('/tasks/12')).toBe('/tasks/12');
     expect(notificationTarget('/projects/3/issues')).toBe('/projects/3/issues');

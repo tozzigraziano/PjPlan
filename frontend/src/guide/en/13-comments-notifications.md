@@ -43,6 +43,7 @@ The bell icon in the header shows the number of unread notifications (out of the
 | Planned hours exceeded | Task owner and project's project manager (not the author) | A time log takes the logged hours beyond the planned ones | Task |
 | Assignment conflict | Task owner, project manager and users linked to the resource (not the author) | A slot is saved with a `RESOURCE_OVERLOAD` warning (sum of hours beyond capacity; a mere overlap does not notify) | Task |
 | Application updated | All active users | The application starts with a version newer than the last announced one, that is after an update (no notification on first installation) | «What's new» |
+| Bug report | All active administrators (also the author, if an administrator) | A user sends a report with «Send report» ([Reporting a bug](#getting-started-report-bug)) | «Bug reports» |
 
 Notifications are personal: everyone sees only their own.
 

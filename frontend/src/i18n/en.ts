@@ -4,6 +4,7 @@ import { batch2En } from './batch2.en';
 import { batch3En } from './batch3.en';
 import { batch4En } from './batch4.en';
 import { batch5En } from './batch5.en';
+import { bugReportsEn } from './bugReports.en';
 import { systemEn } from './system.en';
 import { viewsEn } from './views.en';
 
@@ -831,6 +832,7 @@ export const en: Record<keyof typeof it, string> = {
   ...batch3En,
   ...batch4En,
   ...batch5En,
+  ...bugReportsEn,
   ...systemEn,
   ...guideEn,
 };

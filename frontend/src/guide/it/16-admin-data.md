@@ -83,6 +83,15 @@ Se l'agente non è raggiungibile il pulsante «Aggiorna» è disattivato e la pa
 
 Le impostazioni tecniche (`UPDATER_MODE`, `UPDATER_DIR`, `GITHUB_REPO`, `UPDATE_CHECK_TOKEN`) sono variabili d'ambiente del server, non campi di questa pagina.
 
+## Segnalazioni bug {#bug-reports}
+
+La pagina «Segnalazioni bug» (`/admin/bug-reports`, nel gruppo «Amministrazione») raccoglie le segnalazioni inviate dagli utenti ([Segnalare un bug](#getting-started-report-bug)). Serve il permesso di lettura su `bug_reports` (di norma solo l'amministratore); inviare una segnalazione invece non richiede alcun permesso.
+
+- L'**elenco** mostra data, titolo, autore, pagina e stato («Aperta» o «Chiusa») e si filtra per stato; «Apri» mostra il dettaglio con la descrizione, i «Dati tecnici inclusi» e l'eventuale screenshot, che si può salvare con «Scarica screenshot».
+- «Chiudi segnalazione» e «Riapri segnalazione» richiedono il permesso di modifica su `bug_reports`; «Elimina segnalazione» quello di eliminazione ed elimina anche lo screenshot dal server.
+- Ogni nuova segnalazione genera una notifica per **tutti gli amministratori attivi** (anche per l'autore, se è un amministratore), che rimanda a questa pagina.
+- Gli screenshot sono conservati dal server nella sottocartella `bug-reports` della cartella dei file allegati ([Impostazioni applicazione](#admin-data-settings)). Le segnalazioni **non** fanno parte dell'export e dell'import JSON.
+
 ## Altre pagine amministrative {#other-admin}
 
 Il gruppo «Amministrazione» comprende anche «Utenti», «Permessi» e «Tipi risorsa» ([Ruoli e permessi](#roles-permissions)).
